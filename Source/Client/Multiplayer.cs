@@ -207,6 +207,8 @@ namespace Multiplayer.Client
         {
             Log.Message($"Stopping multiplayer session from {new StackTrace().GetFrame(1).GetMethod().FullDescription()}");
 
+            Factions.SharedMapSetupLock.Cancel();
+
             OnMainThread.ClearScheduled();
             LongEventHandler.ClearQueuedEvents();
 
@@ -228,6 +230,7 @@ namespace Multiplayer.Client
 
             game?.OnDestroy();
             game = null;
+            Factions.NativeFloorWealth.ResetSession();
 
             TickPatch.Reset();
             VTRSync.Reset();

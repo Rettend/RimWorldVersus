@@ -12,10 +12,9 @@ namespace Multiplayer.Client
     // Allow different factions' blueprints in the same cell
     // Ignore other factions' blueprints when building
     // Remove all blueprints when something solid is built over them
-    // Don't draw other factions' blueprints
-    // Don't link graphics of different factions' blueprints
+    // Show every faction's blueprints, but don't link different factions' blueprint graphics
 
-    [HarmonyPatch(typeof(GenConstruct), nameof(GenConstruct.CanPlaceBlueprintAt))]
+    [HarmonyPatch(typeof(GenConstruct), nameof(GenConstruct.CanPlaceBlueprintAt_NewTemp))]
     static class CanPlaceBlueprintAtPatch
     {
         static MethodInfo CanPlaceBlueprintOver = AccessTools.Method(typeof(GenConstruct), nameof(GenConstruct.CanPlaceBlueprintOver));
@@ -48,7 +47,7 @@ namespace Multiplayer.Client
         static bool ShouldIgnore1(Thing oldThing) => oldThing.def.IsBlueprint && oldThing.Faction != Faction.OfPlayer;
     }
 
-    [HarmonyPatch(typeof(GenConstruct), nameof(GenConstruct.CanPlaceBlueprintAt))]
+    [HarmonyPatch(typeof(GenConstruct), nameof(GenConstruct.CanPlaceBlueprintAt_NewTemp))]
     static class CanPlaceBlueprintAtPatch2
     {
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> e, MethodBase original)
@@ -276,23 +275,44 @@ namespace Multiplayer.Client
         }
     }
 
-    [HarmonyPatch(typeof(Thing), nameof(Thing.Print))]
-    static class BlueprintPrintPatch
-    {
-        static bool Prefix(Thing __instance)
-        {
-            if (Multiplayer.Client == null || !__instance.def.IsBlueprint) return true;
-            return __instance.Faction == null || __instance.Faction == Multiplayer.RealPlayerFaction;
-        }
-    }
-
-    // LinkGrid is one building per cell, so only the player faction's blueprints are shown and linked
-    [HarmonyPatch(typeof(LinkGrid), nameof(LinkGrid.Notify_LinkerCreatedOrDestroyed))]
+    // Keep the shared link grid complete. Filter blueprint links while printing,
+    // using the blueprint's owner rather than the local client's faction.
+    [HarmonyPatch]
     static class LinkGridBlueprintPatch
     {
-        static bool Prefix(Thing linker)
+        static IEnumerable<MethodBase> TargetMethods()
         {
-            return !linker.def.IsBlueprint || linker.Faction == Multiplayer.RealPlayerFaction;
+            yield return AccessTools.Method(typeof(Graphic_Linked), nameof(Graphic_Linked.ShouldLinkWith));
+            yield return AccessTools.DeclaredMethod(typeof(Graphic_LinkedAsymmetric), nameof(Graphic_Linked.ShouldLinkWith));
+        }
+
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var linkFlagsAt = AccessTools.Method(typeof(LinkGrid), nameof(LinkGrid.LinkFlagsAt));
+            var blueprintLinkFlagsAt = AccessTools.Method(typeof(LinkGridBlueprintPatch), nameof(BlueprintLinkFlagsAt));
+
+            foreach (var instruction in instructions)
+            {
+                if (instruction.Calls(linkFlagsAt))
+                {
+                    yield return new CodeInstruction(OpCodes.Ldarg_2).MoveLabelsFrom(instruction);
+                    yield return new CodeInstruction(OpCodes.Call, blueprintLinkFlagsAt);
+                }
+                else
+                    yield return instruction;
+            }
+        }
+
+        static LinkFlags BlueprintLinkFlagsAt(LinkGrid grid, IntVec3 cell, Thing parent)
+        {
+            if (Multiplayer.Client == null || !parent.def.IsBlueprint)
+                return grid.LinkFlagsAt(cell);
+
+            LinkFlags flags = LinkFlags.None;
+            foreach (var thing in cell.GetThingList(parent.Map))
+                if (thing.def.graphicData != null && (!thing.def.IsBlueprint || thing.Faction == parent.Faction))
+                    flags |= thing.def.graphicData.linkFlags;
+            return flags;
         }
     }
 

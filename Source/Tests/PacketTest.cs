@@ -9,6 +9,10 @@ public class PacketTest
 {
     private static IEnumerable<IPacket> RoundtripPackets()
     {
+        yield return new ClientSharedMapSetupPacket(true, 12, 9);
+        yield return new ClientSharedMapSetupPacket(false, 12, 9);
+        yield return new ServerSharedMapSetupPacket(true, 12, 1234, 9);
+        yield return new ServerSharedMapSetupPacket(false, 12, 1234, 9);
         yield return new ClientCursorPacket(1);
 
         yield return new ClientCursorPacket(2)
@@ -157,8 +161,9 @@ public class PacketTest
 
         yield return new ServerTimeControlPacket(2_123_456, 1000, 1.2f);
 
-        yield return new ServerFreezePacket(true, 1234);
-        yield return new ServerFreezePacket(false, 9876);
+        yield return new ServerFreezePacket(true, 1234, true);
+        yield return new ServerFreezePacket(false, 9876, false);
+        yield return new ServerFreezePacket(true, 575, false);
         yield return ClientFreezePacket.Freeze();
         yield return ClientFreezePacket.Unfreeze();
 

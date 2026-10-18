@@ -1,20 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ModMetaData>
   <packageId>rwmt.Multiplayer</packageId>
-  <name>Multiplayer</name>
+  <name>Versus</name>
   <supportedVersions>
     <li>1.6</li>
   </supportedVersions>
-  <author>RimWorld Multiplayer Team</author>
+  <author>RimWorld Multiplayer Team; Rettend</author>
   <url>https://github.com/rwmt/Multiplayer</url>
   <modVersion></modVersion> <!-- filled out by workshop_bundler.sh -->
-  <description>&lt;b&gt;Important: This mod should be placed right below Core and expansions in the mod list to work properly!
-Requires RimWorld >= 1.6.4491&lt;/b&gt;\n
-Multiplayer mod for RimWorld.
-    
-FAQ - https://hackmd.io/@rimworldmultiplayer/docs/
-Discord - https://discord.gg/S4bxXpv
-  </description>
+  <description>Separate colonies on one map, with three customizable colonists and equal starting supplies for each faction. Includes Multiplayer for shared-map play and ordinary co-op.
+
+Requires RimWorld 1.6 and Prepatcher. Load after Core, expansions, Harmony and Prepatcher.
+
+Based on Multiplayer by the RimWorld Multiplayer Team.</description>
   <modDependencies>
     <li>
       <packageId>zetrith.prepatcher</packageId>

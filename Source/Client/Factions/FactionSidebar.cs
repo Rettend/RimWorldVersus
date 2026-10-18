@@ -20,6 +20,7 @@ namespace Multiplayer.Client
         private static Color factionColor = new Color32(0x00, 0xBC, 0xD8, 255);
         private static bool setupNextMapFromTickZero;
         private static ScenarioDef chosenScenario = ScenarioDefOf.Crashlanded;
+        private static Game scenarioGame;
 
         private static Vector2 joinFactionScroll;
 
@@ -99,7 +100,7 @@ namespace Multiplayer.Client
                 Rect joinButton = new Rect(entryRect.xMax - 75, entryRect.y + 5, 70, 40 - 10);
                 if (Widgets.ButtonText(joinButton, "MpJoin".Translate()))
                 {
-                    var factionHome = Find.Maps.FirstOrDefault(m => m.ParentFaction == playerFaction);
+                    var factionHome = SharedMapFactionArrival.FactionMaps(playerFaction).FirstOrDefault();
                     if (factionHome != null)
                     {
                         Current.Game.CurrentMap = factionHome;
@@ -113,7 +114,7 @@ namespace Multiplayer.Client
                 Rect locateButton = new Rect(entryRect.xMax - 110, entryRect.y+7, 24, 24);
                 if (Widgets.ButtonImage(locateButton, TexButton.OpenInspector))
                 {
-                    var factionHomes = Find.Maps.Where(m => m.ParentFaction == playerFaction).ToList();
+                    var factionHomes = SharedMapFactionArrival.FactionMaps(playerFaction).ToList();
 
                     if (factionHomes.Count == 1)
                     {
@@ -153,6 +154,14 @@ namespace Multiplayer.Client
         }
         private static void DrawFactionCreator(Rect inRect)
         {
+            if (scenarioGame != Current.Game)
+            {
+                scenarioGame = Current.Game;
+                chosenScenario = DefDatabase<ScenarioDef>.AllDefsListForReading
+                    .FirstOrDefault(def => def.scenario == Find.Scenario || def.scenario.name == Find.Scenario.name)
+                    ?? ScenarioDefOf.Crashlanded;
+            }
+
             // Create Faction Headline
             inRect.yMin += 5f;
             using (MpStyle.Set(GameFont.Medium))
@@ -325,9 +334,14 @@ namespace Multiplayer.Client
                 viewRect.width,
                 buttonHeight
             );
-            if (Widgets.ButtonText(createFactionRect, "MpSettleFaction".Translate()) && FactionCreationCanBeStarted())
+            if (Widgets.ButtonText(createFactionRect, "MpSettleFaction".Translate()))
             {
-                OpenConfigurationPages();
+                var tile = SelectedStartingTile();
+                var sharedMap = Find.Maps.FirstOrDefault(m => m.Tile == tile && m.ParentFaction?.IsPlayer == true);
+                if (sharedMap != null && Multiplayer.RealPlayerFaction == Multiplayer.WorldComp.spectatorFaction)
+                    SharedMapFactionPages.Open(sharedMap, factionNameTextField, factionColor, chosenScenario);
+                else if (FactionCreationCanBeStarted())
+                    OpenConfigurationPages();
             }
 
             Rect selectRandomSiteRect = new Rect(
@@ -387,7 +401,7 @@ namespace Multiplayer.Client
 
                 factionCreationDto.factionName = factionNameTextField;
                 factionCreationDto.factionColor = factionColor;
-                factionCreationDto.startingTile = Find.WorldInterface.SelectedTile;
+                factionCreationDto.startingTile = SelectedStartingTile();
                 factionCreationDto.scenarioDef = chosenScenario;
                 factionCreationDto.chooseIdeoInfo = chooseIdeoInfo;
                 factionCreationDto.generateMap = generateMap;
@@ -474,9 +488,15 @@ namespace Multiplayer.Client
 
             return chooseIdeoPage;
         }
+        // Clicking a settlement icon selects its world object, not necessarily
+        // the underlying tile. Prefer that explicit selection over a stale tile.
+        private static PlanetTile SelectedStartingTile() =>
+            Find.WorldSelector.SingleSelectedObject?.Tile ?? Find.WorldInterface.SelectedTile;
+
         private static bool FactionCreationCanBeStarted()
         {
             var tileError = new StringBuilder();
+            var tile = SelectedStartingTile();
 
             if (string.IsNullOrWhiteSpace(factionNameTextField))
             {
@@ -488,12 +508,12 @@ namespace Multiplayer.Client
                 ShowRejectInputMessage("MpTakenFactionName".Translate());
                 return false;
             }
-            else if (Find.WorldInterface.SelectedTile < 0)
+            else if (tile < 0)
             {
                 ShowRejectInputMessage("MustSelectStartingSite".TranslateWithBackup("MustSelectLandingSite"));
                 return false;
             }
-            else if (!TileFinder.IsValidTileForNewSettlement(Find.WorldInterface.SelectedTile, tileError))
+            else if (!TileFinder.IsValidTileForNewSettlement(tile, tileError))
             {
                 ShowRejectInputMessage(tileError.ToString());
                 return false;

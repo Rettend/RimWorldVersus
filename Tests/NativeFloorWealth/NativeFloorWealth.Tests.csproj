@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>12</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublicizeAsReferenceAssemblies>false</PublicizeAsReferenceAssemblies>
+    <RimWorldDir Condition="'$(RimWorldDir)' == ''">C:\GOG Games\RimWorld</RimWorldDir>
+    <ManagedDir>$(RimWorldDir)\RimWorldWin64_Data\Managed</ManagedDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Krafs.Publicizer" Version="2.3.0" />
+    <PackageReference Include="Lib.Harmony" Version="2.4.2" />
+    <Reference Include="Assembly-CSharp" HintPath="$(ManagedDir)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(ManagedDir)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="Unity.Collections" HintPath="$(ManagedDir)\Unity.Collections.dll" Private="false" />
+    <Publicize Include="Assembly-CSharp;Unity.Collections" />
+    <Compile Include="..\..\Source\Client\Factions\TerrainOwnership.cs" Link="TerrainOwnership.cs" />
+    <Compile Include="..\..\Source\Client\Factions\NativeFloorWealth.cs" Link="NativeFloorWealth.cs" />
+    <Compile Include="..\..\Source\Client\Factions\NativeFloorRebuild.cs" Link="NativeFloorRebuild.cs" />
+    <Compile Include="..\..\Source\Client\Patches\EarlyPatchAttribute.cs" Link="EarlyPatchAttribute.cs" />
+    <Compile Include="..\..\Source\Client\Saving\Scribe_Custom.cs" Link="Scribe_Custom.cs" />
+  </ItemGroup>
+  <Target Name="WriteGameReferencePath" AfterTargets="Build">
+    <WriteLinesToFile File="$(TargetDir)game-managed-dir.txt" Lines="$(ManagedDir)" Overwrite="true" />
+  </Target>
+</Project>

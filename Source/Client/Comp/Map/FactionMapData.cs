@@ -15,6 +15,8 @@ public class FactionMapData : IExposable
     public AreaManager areaManager;
     public ZoneManager zoneManager;
     public PlanManager planManager;
+    public StoryState storyState;
+    public DamageWatcher damageWatcher;
 
     // Not saved
     public HaulDestinationManager haulDestinationManager;
@@ -22,6 +24,7 @@ public class FactionMapData : IExposable
     public ResourceCounter resourceCounter;
     public ListerFilthInHomeArea listerFilthInHomeArea;
     public ListerMergeables listerMergeables;
+    public WealthWatcher wealthWatcher;
 
     private FactionMapData() { }
 
@@ -35,6 +38,7 @@ public class FactionMapData : IExposable
         resourceCounter = new ResourceCounter(map);
         listerFilthInHomeArea = new ListerFilthInHomeArea(map);
         listerMergeables = new ListerMergeables(map);
+        wealthWatcher = new WealthWatcher(map);
     }
 
     private FactionMapData(int factionId, Map map) : this(map)
@@ -45,6 +49,8 @@ public class FactionMapData : IExposable
         areaManager = new AreaManager(map);
         zoneManager = new ZoneManager(map);
         planManager = new PlanManager(map);
+        storyState = new StoryState(map);
+        damageWatcher = new DamageWatcher();
     }
 
     public void ExposeData()
@@ -56,6 +62,8 @@ public class FactionMapData : IExposable
         Scribe_Deep.Look(ref areaManager, "areaManager", map);
         Scribe_Deep.Look(ref zoneManager, "zoneManager", map);
         Scribe_Deep.Look(ref planManager, "planManager", map);
+        Scribe_Deep.Look(ref storyState, "storyState", map);
+        Scribe_Deep.Look(ref damageWatcher, "damageWatcher");
 
         if (Scribe.mode == LoadSaveMode.LoadingVars)
         {
@@ -63,6 +71,8 @@ public class FactionMapData : IExposable
             areaManager ??= new AreaManager(map);
             zoneManager ??= new ZoneManager(map);
             planManager ??= new PlanManager(map);
+            storyState ??= new StoryState(map);
+            damageWatcher ??= new DamageWatcher();
         }
 
         ExposeActor.OnPostInit(() => map.PopFaction());
@@ -83,12 +93,15 @@ public class FactionMapData : IExposable
             areaManager = map.areaManager,
             zoneManager = map.zoneManager,
             planManager = map.planManager,
+            storyState = map.storyState,
+            damageWatcher = map.damageWatcher,
 
             haulDestinationManager = map.haulDestinationManager,
             listerHaulables = map.listerHaulables,
             resourceCounter = map.resourceCounter,
             listerFilthInHomeArea = map.listerFilthInHomeArea,
             listerMergeables = map.listerMergeables,
+            wealthWatcher = map.wealthWatcher,
         };
     }
 }

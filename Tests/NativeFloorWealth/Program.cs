@@ -1,0 +1,553 @@
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
+using System.Runtime.InteropServices;
+using System.Xml;
+using HarmonyLib;
+using Multiplayer.Client;
+using Multiplayer.Client.Factions;
+using RimWorld;
+using RimWorld.Planet;
+using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
+using Verse;
+using Mp = Multiplayer.Client.Multiplayer;
+
+var managed = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "game-managed-dir.txt")).Trim();
+AssemblyLoadContext.Default.Resolving += (_, name) =>
+{
+    var path = Path.Combine(managed, name.Name + ".dll");
+    return File.Exists(path) ? AssemblyLoadContext.Default.LoadFromAssemblyPath(path) : null;
+};
+Assembly.GetExecutingAssembly().GetType(nameof(FloorChecks)).GetMethod(nameof(FloorChecks.Run)).Invoke(null, null);
+
+internal static class FloorChecks
+{
+    private static int checks;
+    private static readonly Harmony harmony = new("rwmp.tests.native-floor-wealth");
+    private static Faction host, resident, npc;
+    private static TerrainDef soil, smooth, floor, bridge, other;
+    private static Action terrainEffects;
+
+    public static void Run()
+    {
+        host = NewFaction(10, true);
+        resident = NewFaction(12, true);
+        npc = NewFaction(14, false);
+        Current.Game = New<Game>();
+        Current.Game.World = New<World>();
+        Current.Game.World.factionManager = New<FactionManager>();
+        Find.FactionManager.allFactions = [host, resident, npc];
+        Find.FactionManager.ofPlayer = host;
+        Current.ProgramState = ProgramState.Playing;
+
+        soil = Terrain("Soil", 0);
+        smooth = Terrain("SmoothGranite", 1);
+        floor = Terrain("WoodPlankFloor", 2);
+        bridge = Terrain("Bridge", 3);
+        bridge.isFoundation = true;
+        other = Terrain("ModdedValuableFloor", 4);
+        WealthWatcher.cachedTerrainMarketValue = [0, 3, 4, 8, 11];
+        NativeFloorValuesReset.Postfix();
+
+        NativeInstructions();
+        Lifecycle();
+        NativeSetters();
+        EntryPoints();
+        NativeWealthLoop();
+        Persistence();
+        RebuildAndGravship();
+        ZeroValues();
+        MixedZeroValues();
+        Console.WriteLine($"Passed {checks} floor ownership checks (real native value loop/IL/Scribe; game simulation still requires live verification).");
+    }
+
+    private static void NativeInstructions()
+    {
+        var wealthMethod = AccessTools.Method(typeof(WealthWatcher), "CalculateWealthFloors");
+        var original = PatchProcessor.GetOriginalInstructions(wealthMethod);
+        var patched = NativeOwnedFloorValues.Transpiler(original).ToList();
+        Check(patched.Where(original.Contains).SequenceEqual(original), "Native floor loop, branches, cache reads and fog tests are retained in order.");
+        Check(patched.Count(i => i.Calls(AccessTools.Method(typeof(NativeFloorWealth), nameof(NativeFloorWealth.Value)))) == 2,
+            "Exactly the two native top/foundation values are filtered.");
+        foreach (var method in NativeTerrainStores.TargetMethods())
+        {
+            var native = PatchProcessor.GetOriginalInstructions(method);
+            var owned = NativeTerrainStores.Transpiler(native, method).ToList();
+            int count = native.Count(i => i.opcode == OpCodes.Stelem_Ref);
+            int expected = method.Name switch
+            {
+                nameof(TerrainGrid.SetTerrain) => 5,
+                nameof(TerrainGrid.SetUnderTerrain) => 1,
+                nameof(TerrainGrid.RemoveTopLayer) => 3,
+                nameof(TerrainGrid.SetFoundation) => 1,
+                nameof(TerrainGrid.RemoveFoundation) => 2,
+                nameof(TerrainGrid.SetTempTerrain) => 4,
+                nameof(TerrainGrid.RemoveGravshipTerrainUnsafe) => 5,
+                _ => throw new Exception("Unexpected target")
+            };
+            Check(count == expected && owned.Count(i => i.opcode == OpCodes.Stelem_Ref) == 0,
+                $"Audited native stores are all intercepted: {method.Name} ({expected}, actual {count}).");
+            Check(owned.Where(native.Contains).SequenceEqual(native.Where(i => i.opcode != OpCodes.Stelem_Ref)),
+                $"Native validations, forwarding and terrain-change effects are retained: {method.Name}.");
+        }
+
+        // Detour only the managed floor calculation, never Unity simulation.
+        harmony.CreateClassProcessor(typeof(NativeOwnedFloorValues)).Patch();
+    }
+
+    private static void Lifecycle()
+    {
+        var comp = Map();
+        var grid = comp.map.terrainGrid;
+        var cell = Cell(1);
+        Check(comp.terrainOwnership == null, "Old/untracked maps do not receive a fabricated ledger.");
+        NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
+        Check(comp.terrainOwnership == null, "Generic SetTerrain never claims the ambient host faction.");
+        using (NativeFloorWealth.Construct(comp.map, cell, smooth, host))
+            NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, smooth, grid);
+        Check(Owner(comp, 1, TerrainLayer.Top) == 10, "An explicit player construction owns its layer before any second faction joins.");
+
+        comp.factionData[resident.loadID] = new();
+
+        // Native SetTerrain moves a bare smooth floor under the new top floor.
+        using (NativeFloorWealth.Construct(comp.map, cell, floor, resident))
+        {
+            NativeTerrainStores.StoreSetTerrain(grid.underGrid, 1, smooth, grid);
+            NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
+        }
+        Check(Owner(comp, 1, TerrainLayer.Top) == 12 && Owner(comp, 1, TerrainLayer.Under) == 10,
+            "Covering another faction's smooth floor keeps separate top/under ownership.");
+        using (NativeFloorWealth.Construct(comp.map, cell, bridge, host))
+            NativeFloorWealth.Store(grid.foundationGrid, 1, bridge, grid, false);
+        Check(Owner(comp, 1, TerrainLayer.Foundation) == 10 && Owner(comp, 1, TerrainLayer.Top) == 12,
+            "Bridge/floor ownership is independent at the same cell.");
+        NativeFloorWealth.Store(grid.topGrid, 1, smooth, grid, true);
+        NativeFloorWealth.Store(grid.underGrid, 1, null, grid, true);
+        Check(Owner(comp, 1, TerrainLayer.Top) == 10 && Owner(comp, 1, TerrainLayer.Under) == 0,
+            "Removing or destroying a floor restores the underlying owner's layer.");
+        NativeFloorWealth.Store(grid.foundationGrid, 1, null, grid, false);
+        Check(Owner(comp, 1, TerrainLayer.Foundation) == 0 && Owner(comp, 1, TerrainLayer.Top) == 10,
+            "Foundation removal cannot clear a surviving top owner.");
+        NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
+        Check(Owner(comp, 1, TerrainLayer.Top) == 0, "Unknown replacement cannot retain stale ownership.");
+        using (NativeFloorWealth.Construct(comp.map, cell, floor, resident))
+            NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
+        Check(Owner(comp, 1, TerrainLayer.Top) == 12, "Explicit same-def replacement transfers ownership.");
+        grid.topGrid[1] = other;
+        Check(Owner(comp, 1, TerrainLayer.Top) == 0, "Def identity rejects stale metadata after an unpatched raw grid edit.");
+
+        using (NativeFloorWealth.Construct(comp.map, cell, floor, host))
+        {
+            using (NativeFloorWealth.Construct(comp.map, Cell(2), floor, resident))
+                NativeTerrainStores.StoreSetTerrain(grid.topGrid, 2, floor, grid);
+            NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
+            NativeTerrainStores.StoreSetTerrain(grid.topGrid, 3, floor, grid);
+        }
+        Check(Owner(comp, 1, TerrainLayer.Top) == 10 && Owner(comp, 2, TerrainLayer.Top) == 12 && Owner(comp, 3, TerrainLayer.Top) == 0,
+            "Nested scopes restore correctly and cannot claim a different cell.");
+        IDisposable exceptional = NativeFloorWealth.Construct(comp.map, Cell(4), floor, resident);
+        NativeFrameFloorOwner.Finalizer(exceptional);
+        NativeFrameFloorOwner.Finalizer(exceptional);
+        NativeTerrainStores.StoreSetTerrain(grid.topGrid, 4, floor, grid);
+        Check(Owner(comp, 4, TerrainLayer.Top) == 0, "Exceptional/idempotent scope cleanup cannot leak an owner.");
+        Check(NativeFloorWealth.Construct(comp.map, cell, floor, npc) == null, "NPC construction is not attributed to a player.");
+        Check(npc.IsPlayer == false && npc.loadID == 14, "NPC faction data is unchanged.");
+        NativeTerrainOwnershipReset.Postfix(grid);
+        Check(comp.terrainOwnership == null, "Resetting native grids clears obsolete attribution without a cell scan.");
+    }
+
+    private static void EntryPoints()
+    {
+        var comp = Map();
+        comp.factionData[resident.loadID] = new();
+        var frame = New<Frame>();
+        frame.def = New<ThingDef>();
+        frame.def.entityDefToBuild = floor;
+        frame.factionInt = resident;
+        frame.positionInt = Cell(2);
+        Spawned(frame, comp.map);
+        NativeFrameFloorOwner.Prefix(frame, out var scope);
+        Spawned(frame, null); // Native destroys the frame before setting terrain.
+        NativeTerrainStores.StoreSetTerrain(comp.map.terrainGrid.topGrid, 2, floor, comp.map.terrainGrid);
+        NativeFrameFloorOwner.Finalizer(scope);
+        Check(Owner(comp, 2, TerrainLayer.Top) == 12, "Frame attribution uses the captured frame owner, even after destruction and under the host's context.");
+
+        var pawn = New<Pawn>();
+        pawn.factionInt = resident;
+        Spawned(pawn, comp.map);
+        var driver = New<JobDriver_SmoothFloor>();
+        driver.pawn = pawn;
+        driver.job = New<Verse.AI.Job>();
+        driver.job.targetA = Cell(3);
+        soil.smoothedTerrain = smooth;
+        NativeSmoothFloorOwner.Prefix(driver, out scope);
+        NativeTerrainStores.StoreSetTerrain(comp.map.terrainGrid.topGrid, 3, smooth, comp.map.terrainGrid);
+        NativeSmoothFloorOwner.Finalizer(scope);
+        Check(Owner(comp, 3, TerrainLayer.Top) == 12, "Smoothing belongs to the worker's faction, not the selected host.");
+
+        var designator = New<Designator_Build>();
+        designator.entDef = floor;
+        Find.FactionManager.ofPlayer = resident;
+        Current.Game.currentMapIndex = (sbyte)Current.Game.maps.IndexOf(comp.map);
+        Mp.ExecutingCmds = true;
+        NativeInstantFloorOwner.Prefix(designator, Cell(4), out scope);
+        NativeTerrainStores.StoreSetTerrain(comp.map.terrainGrid.topGrid, 4, floor, comp.map.terrainGrid);
+        NativeInstantFloorOwner.Finalizer(scope);
+        Check(Owner(comp, 4, TerrainLayer.Top) == 12, "Instant designator construction uses its synchronized faction.");
+        Mp.ExecutingCmds = false;
+        NativeInstantFloorOwner.Prefix(designator, Cell(5), out scope);
+        Check(scope == null, "Unsynchronized interface calls cannot invent instant ownership.");
+        Mp.ExecutingCmds = true;
+        Find.FactionManager.ofPlayer = host;
+    }
+
+    private static void NativeSetters()
+    {
+        // Run the actual patched native mutation methods. Only their engine/UI
+        // notifications are suppressed; grid branches and writes are native IL.
+        harmony.Patch(AccessTools.Method(typeof(TerrainGrid), "DoTerrainChangedEffects"),
+            prefix: new HarmonyMethod(typeof(FloorChecks), nameof(SkipTerrainEffects)));
+        harmony.CreateClassProcessor(typeof(NativeTerrainStores)).Patch();
+        harmony.CreateClassProcessor(typeof(NativeGravshipFloorRemoval)).Patch();
+        harmony.CreateClassProcessor(typeof(NativeTerrainOwnershipReset)).Patch();
+        var comp = Map();
+        comp.factionData[12] = new();
+        var grid = comp.map.terrainGrid;
+        floor.layerable = true;
+        using (NativeFloorWealth.Construct(comp.map, Cell(1), smooth, host)) grid.SetTerrain(Cell(1), smooth);
+        using (NativeFloorWealth.Construct(comp.map, Cell(1), floor, resident)) grid.SetTerrain(Cell(1), floor);
+        Check(Owner(comp, 1, TerrainLayer.Top) == 12 && Owner(comp, 1, TerrainLayer.Under) == 10,
+            "Actual patched SetTerrain preserves native layer movement and ownership.");
+        grid.RemoveTopLayer(Cell(1), false);
+        Check(grid.topGrid[1] == smooth && Owner(comp, 1, TerrainLayer.Top) == 10 && Owner(comp, 1, TerrainLayer.Under) == 0,
+            "Actual patched RemoveTopLayer restores the under owner.");
+        using (NativeFloorWealth.Construct(comp.map, Cell(2), bridge, host)) grid.SetTerrain(Cell(2), bridge);
+        using (NativeFloorWealth.Construct(comp.map, Cell(2), floor, resident)) grid.SetTerrain(Cell(2), floor);
+        Check(Owner(comp, 2, TerrainLayer.Foundation) == 10 && Owner(comp, 2, TerrainLayer.Top) == 12,
+            "Actual SetTerrain foundation forwarding and floor construction keep separate owners.");
+        grid.RemoveTopLayer(Cell(2), false);
+        grid.RemoveTopLayer(Cell(2), false); // Exposed foundation routes to RemoveFoundation.
+        Check(grid.foundationGrid[2] == null && Owner(comp, 2, TerrainLayer.Foundation) == 0,
+            "Actual exposed-foundation removal forwarding clears attribution.");
+
+        using (NativeFloorWealth.Construct(comp.map, Cell(3), smooth, host)) grid.SetTerrain(Cell(3), smooth);
+        using (NativeFloorWealth.Construct(comp.map, Cell(3), floor, resident)) grid.SetTerrain(Cell(3), floor);
+        var temporary = Terrain("TestTemporaryFloorDestroyer", 5);
+        temporary.temporary = true;
+        temporary.tempTerrain = new TempTerrainProps { destroysFloors = true };
+        Current.ProgramState = ProgramState.MapInitializing;
+        grid.SetTempTerrain(Cell(3), temporary);
+        Check(grid.topGrid[3] == smooth && Owner(comp, 3, TerrainLayer.Top) == 10 && Owner(comp, 3, TerrainLayer.Under) == 0,
+            "Actual temporary-terrain destruction restores underlying attribution.");
+        grid.RemoveTempTerrain(Cell(3));
+        Current.ProgramState = ProgramState.Playing;
+        using (NativeFloorWealth.Construct(comp.map, Cell(4), floor, resident)) grid.SetTerrain(Cell(4), floor);
+        grid.SetUnderTerrain(Cell(4), smooth);
+        Check(Owner(comp, 4, TerrainLayer.Under) == 0, "Explicit unknown native under replacement does not invent attribution.");
+        grid.RemoveTopLayer(Cell(4), false);
+        Check(Owner(comp, 4, TerrainLayer.Top) == 0, "An unowned native under layer remains unowned when restored.");
+
+        using (NativeFloorWealth.Construct(comp.map, Cell(5), smooth, host)) grid.SetTerrain(Cell(5), smooth);
+        using (NativeFloorWealth.Construct(comp.map, Cell(5), floor, resident)) grid.SetTerrain(Cell(5), floor);
+        grid.RemoveGravshipTerrainUnsafe(Cell(5), 5);
+        Check(Owner(comp, 5, TerrainLayer.Top) == 10 && Owner(comp, 5, TerrainLayer.Under) == 0,
+            "Actual raw gravship removal cannot leave the departing floor's ownership behind.");
+
+        terrainEffects = () =>
+        {
+            using (NativeFloorWealth.Construct(comp.map, Cell(6), other, resident)) grid.SetTerrain(Cell(6), other);
+        };
+        using (NativeFloorWealth.Construct(comp.map, Cell(6), floor, host)) grid.SetTerrain(Cell(6), floor);
+        Check(Owner(comp, 6, TerrainLayer.Top) == 12 && grid.topGrid[6] == other,
+            "An actual reentrant terrain-change callback cannot be overwritten by an outer setter's ownership.");
+        terrainEffects = () => throw new InvalidOperationException("test terrain callback");
+        try
+        {
+            using (NativeFloorWealth.Construct(comp.map, Cell(7), floor, host)) grid.SetTerrain(Cell(7), floor);
+            throw new Exception("Expected callback failure");
+        }
+        catch (InvalidOperationException) { }
+        Check(Owner(comp, 7, TerrainLayer.Top) == 10, "A notification exception leaves attribution consistent with the already changed native grid.");
+        grid.SetTerrain(Cell(7), floor);
+        Check(Owner(comp, 7, TerrainLayer.Top) == 0, "Exceptional construction scopes do not leak to the next native setter.");
+        grid.ResetGrids();
+        Check(comp.terrainOwnership == null, "Actual native grid reset clears the ledger.");
+    }
+
+    private static unsafe void NativeWealthLoop()
+    {
+        var comp = Map();
+        comp.factionData[12] = new();
+        var grid = comp.map.terrainGrid;
+        Own(comp, 0, TerrainLayer.Top, floor, host);
+        Own(comp, 1, TerrainLayer.Top, floor, resident);
+        grid.topGrid[2] = floor; // Legacy/unowned.
+        Own(comp, 3, TerrainLayer.Top, floor, host); // Fogged.
+        Own(comp, 3, TerrainLayer.Foundation, bridge, resident); // Native counts foundations even in fog.
+        Own(comp, 1, TerrainLayer.Foundation, bridge, host);
+        Own(comp, 4, TerrainLayer.Under, smooth, resident); // Native does not add underlying terrain separately.
+        using var fog = new Fog(comp.map, 1UL << 3);
+        var hostWatcher = new WealthWatcher(comp.map);
+        var residentWatcher = new WealthWatcher(comp.map);
+        comp.watchers[hostWatcher] = host;
+        comp.watchers[residentWatcher] = resident;
+        Check(Count(hostWatcher) == 12f, "Real native loop counts only host top/foundation values, retaining top fog semantics.");
+        Check(Count(residentWatcher) == 12f, "Real native loop counts the resident's floor and fogged bridge, not the hidden under layer.");
+        Check(!NativeFloorWealth.wealth.scoped, "Harmony finalizer restores the prior wealth context.");
+        Mp.Client = null;
+        Check(Count(hostWatcher) == 28f, "Single-player uses the untouched native mapwide terrain values.");
+        Mp.Client = new();
+        Mp.game.gameComp.multifaction = false;
+        Check(Count(hostWatcher) == 28f, "Ordinary same-faction multiplayer retains native floor wealth.");
+        Mp.game.gameComp.multifaction = true;
+        comp.map.fogGrid.fogGrid = default;
+        Check(Count(hostWatcher) == 0f, "The native uninitialized-fog early return is retained.");
+    }
+
+    private static void Persistence()
+    {
+        harmony.Patch(AccessTools.Method(typeof(Log), nameof(Log.Error), [typeof(string)]),
+            prefix: new HarmonyMethod(typeof(FloorChecks), nameof(FailNativeLog)));
+        var testMod = New<ModContentPack>();
+        testMod.assemblies = new ModAssemblyHandler(testMod);
+        testMod.assemblies.loadedAssemblies.Add(Assembly.GetExecutingAssembly());
+        LoadedModManager.runningMods.Add(testMod);
+        GenTypes.ClearCache();
+        var comp = Map();
+        Own(comp, 9, TerrainLayer.Foundation, bridge, resident);
+        Own(comp, 1, TerrainLayer.Top, floor, host);
+        Own(comp, 1, TerrainLayer.Under, smooth, resident);
+        foreach (var terrain in new[] { soil, smooth, floor, bridge, other })
+            DefDatabase<TerrainDef>.Add(terrain);
+        string xml = Scribe.saver.DebugOutputFor(comp.terrainOwnership);
+        Check(xml.Contains("<factionId>12</factionId>") && xml.Contains("<terrain>SmoothGranite</terrain>"),
+            "Production Scribe persists faction IDs and terrain defs for every layer.");
+        var loaded = ReadLedger(xml);
+        Check(loaded.Owner(1, TerrainLayer.Top, floor) == 10 && loaded.Owner(1, TerrainLayer.Under, smooth) == 12 &&
+              loaded.Owner(9, TerrainLayer.Foundation, bridge) == 12, "Real Scribe roundtrip preserves top/under/foundation attribution.");
+        Check(Scribe.saver.DebugOutputFor(loaded) == xml, "Serialized cell/layer order is deterministic after roundtrip.");
+        var missing = ReadLedger("<TerrainOwnership />");
+        Check(missing.Count == 0, "Missing legacy ledger data stays empty, without territory guesses.");
+        NativeFloorWealth.UpdateValues([0, 0, 0, 0, 0]);
+        var disabledLoaded = ReadLedger(xml);
+        Check(Scribe.saver.DebugOutputFor(disabledLoaded) == xml, "Zero-value mods preserve already saved metadata losslessly.");
+        NativeFloorWealth.UpdateValues([0, 3, 4, 8, 11]);
+    }
+
+    private static void RebuildAndGravship()
+    {
+        var comp = Map();
+        comp.factionData[12] = new();
+        comp.selectedFaction = 10;
+        Own(comp, 1, TerrainLayer.Top, floor, resident);
+        var grid = comp.map.terrainGrid;
+        var destroyed = AccessTools.Method(typeof(TerrainGrid), nameof(TerrainGrid.Notify_TerrainDestroyed));
+        NativeDestroyedFloorOwner.Prefix(grid, Cell(1), destroyed, out var before);
+        NativeFloorWealth.Store(grid.topGrid, 1, soil, grid, false);
+        Check(NativeFloorAutoRebuild.Prefix(floor, Cell(1), comp.map, out var rebuild), "Native autorebuild remains the implementation.");
+        Check(Faction.OfPlayerSilentFail == resident && comp.selectedFaction == 12,
+            "Autorebuild selects the destroyed floor's original faction and Home manager after removal cleared the ledger.");
+        NativeFloorAutoRebuild.Finalizer(rebuild);
+        NativeFloorAutoRebuild.Finalizer(rebuild);
+        NativeDestroyedFloorOwner.Finalizer(before);
+        Check(Faction.OfPlayerSilentFail == host && comp.selectedFaction == 10 && FactionExtensions.stack.Count == 0,
+            "Autorebuild restores contexts even with repeated exceptional cleanup.");
+
+        Own(comp, 2, TerrainLayer.Top, floor, resident);
+        Own(comp, 2, TerrainLayer.Under, smooth, host);
+        Own(comp, 2, TerrainLayer.Foundation, bridge, resident);
+        NativeGravshipFloorRemoval.Prefix(grid, 2, out var gravBefore);
+        NativeGravshipFloorRemoval.Store(grid.foundationGrid, 2, null, grid);
+        NativeGravshipFloorRemoval.Store(grid.underGrid, 2, null, grid);
+        NativeGravshipFloorRemoval.Store(grid.topGrid, 2, smooth, grid);
+        NativeGravshipFloorRemoval.Finalizer(gravBefore);
+        Check(Owner(comp, 2, TerrainLayer.Top) == 10 && Owner(comp, 2, TerrainLayer.Under) == 0 && Owner(comp, 2, TerrainLayer.Foundation) == 0,
+            "Gravship source cleanup preserves its restored under terrain and clears departing layers.");
+    }
+
+    private static void ZeroValues()
+    {
+        var comp = Map();
+        WealthWatcher.cachedTerrainMarketValue = [0, 0, 0, 0, 0];
+        NativeFloorValuesReset.Postfix();
+        NativeFloorWealth.ResetSession();
+        Check(!NativeFloorWealth.hasTerrainWealth, "The fast gate reads actual zero native cached values, independent of package ID.");
+        var grid = comp.map.terrainGrid;
+        // Warm up before measuring the disabled hot path.
+        NativeFloorWealth.Construct(comp.map, Cell(1), floor, host);
+        NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 10000; i++)
+        {
+            if (NativeFloorWealth.Construct(comp.map, Cell(1), floor, host) != null) throw new Exception("Disabled scope");
+            NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
+        }
+        Check(GC.GetAllocatedBytesForCurrentThread() == start && comp.terrainOwnership == null,
+            "Ten thousand disabled construction/store pairs allocate zero bytes and create no ledger.");
+        // Null native grids prove the all-zero branch does not enter the cell loop.
+        comp.map.terrainGrid = null;
+        comp.map.fogGrid = null;
+        Check(Count(new WealthWatcher(comp.map)) == 0f, "All-zero multiplayer wealth skips the native terrain scan.");
+        comp.map.terrainGrid = grid;
+        Own(comp, 1, TerrainLayer.Top, floor, host);
+        NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
+        Check(Owner(comp, 1, TerrainLayer.Top) == 0, "While disabled, replacing an existing tracked floor still clears stale same-def attribution.");
+        WealthWatcher.cachedTerrainMarketValue = [0, 0, 0, 0, 11];
+        NativeFloorValuesReset.Postfix();
+        Check(NativeFloorWealth.hasTerrainWealth, "One valuable modded terrain re-enables attribution despite zero vanilla floors.");
+        using (NativeFloorWealth.Construct(comp.map, Cell(2), other, host))
+            NativeTerrainStores.StoreSetTerrain(grid.topGrid, 2, other, grid);
+        Check(Owner(comp, 2, TerrainLayer.Top) == 10, "Nonzero modded floors use the same ownership rules.");
+        using var fog = new Fog(comp.map, 0);
+        var watcher = new WealthWatcher(comp.map);
+        comp.watchers[watcher] = host;
+        Check(Count(watcher) == 11f, "Real native cached zero values stay zero alongside a nonzero modded floor.");
+    }
+
+    private static void MixedZeroValues()
+    {
+        // The real Worthless Floors loadout leaves generated smooth stone at 5.
+        // Ordinary zero-value construction should still avoid all attribution.
+        NativeFloorWealth.ResetSession();
+        WealthWatcher.cachedTerrainMarketValue = [0, 5, 0, 0, 0];
+        NativeFloorValuesReset.Postfix();
+        var comp = Map();
+        var grid = comp.map.terrainGrid;
+        NativeFloorWealth.Construct(comp.map, Cell(1), floor, host);
+        NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 10000; i++)
+        {
+            if (NativeFloorWealth.Construct(comp.map, Cell(1), floor, host) != null) throw new Exception("Zero-value scope");
+            NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
+        }
+        Check(GC.GetAllocatedBytesForCurrentThread() == start && comp.terrainOwnership == null,
+            "Zero-value floors allocate nothing and create no ledger even with valuable smooth stone loaded.");
+        comp.map.terrainGrid = null;
+        comp.map.fogGrid = null;
+        Check(Count(new WealthWatcher(comp.map)) == 0f,
+            "An untracked map skips the native scan even when some loaded terrain has value.");
+        comp.map.terrainGrid = grid;
+        using (NativeFloorWealth.Construct(comp.map, Cell(2), smooth, host))
+            NativeTerrainStores.StoreSetTerrain(grid.topGrid, 2, smooth, grid);
+        Check(Owner(comp, 2, TerrainLayer.Top) == 10, "Valuable smooth stone still receives its actual owner's attribution.");
+        using var fog = new Fog(comp.map, 0);
+        var watcher = new WealthWatcher(comp.map);
+        comp.watchers[watcher] = host;
+        Check(Count(watcher) == 5f, "The real native loop retains the loadout's five-value smooth stone without restoring zero floor prices.");
+        grid.SetTerrain(Cell(2), floor);
+        Check(Count(watcher) == 0f && Owner(comp, 2, TerrainLayer.Under) == 10,
+            "A worthless covering floor hides valuable smooth stone without losing its underlying owner.");
+        grid.RemoveTopLayer(Cell(2), false);
+        Check(Count(watcher) == 5f, "Removing the worthless covering restores the valuable underlying floor's wealth.");
+    }
+
+    private static TerrainOwnership ReadLedger(string xml)
+    {
+        var document = new XmlDocument();
+        document.LoadXml(xml);
+        Scribe.mode = LoadSaveMode.LoadingVars;
+        Scribe.loader.curXmlParent = document.DocumentElement;
+        Scribe.loader.curParent = null;
+        Scribe.loader.curPathRelToParent = null;
+        var ledger = new TerrainOwnership();
+        ledger.ExposeData();
+        // This ledger contains defs and value IDs only, with no cross-reference phase.
+        Scribe.mode = LoadSaveMode.Inactive;
+        Scribe.loader.curXmlParent = null;
+        Scribe.loader.initer.Clear();
+        return ledger;
+    }
+
+    private static MultiplayerMapComp Map()
+    {
+        var map = New<Map>();
+        map.info = New<MapInfo>();
+        map.info.Size = new IntVec3(16, 1, 1);
+        map.cellIndices = new CellIndices(map);
+        map.terrainGrid = New<TerrainGrid>();
+        map.terrainGrid.map = map;
+        map.terrainGrid.topGrid = Enumerable.Repeat(soil, 16).ToArray();
+        map.terrainGrid.underGrid = new TerrainDef[16];
+        map.terrainGrid.foundationGrid = new TerrainDef[16];
+        map.terrainGrid.tempGrid = new TerrainDef[16];
+        map.terrainGrid.colorGrid = new ColorDef[16];
+        map.events = New<MapEvents>();
+        var comp = new MultiplayerMapComp(map);
+        comp.factionData[10] = new();
+        Mp.game.mapComps.Add(comp);
+        Current.Game.maps = Mp.game.mapComps.Select(c => c.map).ToList();
+        return comp;
+    }
+
+    private static int Owner(MultiplayerMapComp comp, int cell, TerrainLayer layer)
+    {
+        var grid = comp.map.terrainGrid;
+        var terrain = layer == TerrainLayer.Top ? grid.topGrid[cell] : layer == TerrainLayer.Under ? grid.underGrid[cell] : grid.foundationGrid[cell];
+        return comp.terrainOwnership?.Owner(cell, layer, terrain) ?? 0;
+    }
+
+    private static void Own(MultiplayerMapComp comp, int cell, TerrainLayer layer, TerrainDef terrain, Faction faction)
+    {
+        comp.terrainOwnership ??= new TerrainOwnership();
+        comp.terrainOwnership.Set(cell, layer, terrain, faction.loadID);
+        NativeFloorWealth.retainedOwnership = true;
+        var grid = comp.map.terrainGrid;
+        (layer == TerrainLayer.Top ? grid.topGrid : layer == TerrainLayer.Under ? grid.underGrid : grid.foundationGrid)[cell] = terrain;
+    }
+
+    private static void Spawned(Thing thing, Map map) => thing.mapIndexOrState = map == null ? (sbyte)-1 : (sbyte)Current.Game.maps.IndexOf(map);
+    private static IntVec3 Cell(int cell) => new(cell, 0, 0);
+    private static T New<T>() where T : class => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
+    private static Faction NewFaction(int id, bool player) => new() { loadID = id, def = new FactionDef { isPlayer = player } };
+    private static TerrainDef Terrain(string name, ushort index)
+    {
+        var terrain = New<TerrainDef>();
+        terrain.defName = name;
+        terrain.index = index;
+        terrain.tags = new List<string>();
+        return terrain;
+    }
+    private static float Count(WealthWatcher watcher) => (float)AccessTools.Method(typeof(WealthWatcher), "CalculateWealthFloors").Invoke(watcher, null);
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new Exception(message);
+        checks++;
+    }
+
+    private static bool FailNativeLog(string text) => throw new Exception("Native Scribe error: " + text);
+    private static bool SkipTerrainEffects()
+    {
+        var effect = terrainEffects;
+        terrainEffects = null;
+        effect?.Invoke();
+        return false;
+    }
+
+    private sealed unsafe class Fog : IDisposable
+    {
+        private UnsafeBitArray* data;
+        private ulong* bits;
+
+        internal Fog(Map map, ulong fogged)
+        {
+            // Supply managed-test memory to the real read-only native fog API;
+            // Unity's allocator and game engine are never called.
+            bits = (ulong*)NativeMemory.Alloc((nuint)sizeof(ulong));
+            *bits = fogged;
+            data = (UnsafeBitArray*)NativeMemory.Alloc((nuint)sizeof(UnsafeBitArray));
+            *data = new UnsafeBitArray { Ptr = bits, Length = 16, Capacity = 64 };
+            map.fogGrid = New<FogGrid>();
+            map.fogGrid.fogGrid = new NativeBitArray { m_BitArray = data };
+        }
+
+        public void Dispose()
+        {
+            NativeMemory.Free(data);
+            NativeMemory.Free(bits);
+        }
+    }
+}

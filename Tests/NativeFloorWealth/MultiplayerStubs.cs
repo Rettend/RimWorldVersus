@@ -1,0 +1,72 @@
+using Multiplayer.Client.Factions;
+using RimWorld;
+using Verse;
+
+// Only Multiplayer's outer managers are fixtures. TerrainGrid, WealthWatcher,
+// their IL, cached values, fog bits, defs and Scribe are the real installed API.
+namespace Multiplayer.Client
+{
+    internal static class Multiplayer
+    {
+        internal static object Client = new();
+        internal static GameState game = new();
+        internal static bool ExecutingCmds = true;
+    }
+
+    internal sealed class GameState
+    {
+        internal GameComp gameComp = new();
+        internal List<MultiplayerMapComp> mapComps = new();
+    }
+
+    internal sealed class GameComp { internal bool multifaction = true; }
+
+    internal sealed class MultiplayerMapComp(Map map)
+    {
+        internal Map map = map;
+        internal TerrainOwnership terrainOwnership;
+        internal SortedDictionary<int, object> factionData = new();
+        internal int selectedFaction;
+        internal Dictionary<WealthWatcher, Faction> watchers = new();
+    }
+
+    internal static class Extensions
+    {
+        internal static MultiplayerMapComp MpComp(this Map map) => Multiplayer.game.mapComps.FirstOrDefault(c => c.map == map);
+        internal static Faction GetById(this FactionManager manager, int id) => manager.AllFactionsListForReading.FirstOrDefault(f => f.loadID == id);
+    }
+}
+
+namespace Multiplayer.Client.Factions
+{
+    internal static class NativeMapIncidentState
+    {
+        internal static Faction WealthFaction(WealthWatcher watcher) => watcher.map.MpComp()?.watchers.GetValueOrDefault(watcher);
+
+        internal static IDisposable EnterMapManagers(Map map, Faction faction)
+        {
+            var comp = map.MpComp();
+            int before = comp.selectedFaction;
+            comp.selectedFaction = faction.loadID;
+            return new Scope(() => comp.selectedFaction = before);
+        }
+    }
+
+    internal static class FactionExtensions
+    {
+        internal static Stack<Faction> stack = new();
+
+        internal static void PushFaction(Map map, Faction faction, bool force)
+        {
+            stack.Push(Find.FactionManager.ofPlayer);
+            Find.FactionManager.ofPlayer = faction;
+        }
+
+        internal static void PopFaction() => Find.FactionManager.ofPlayer = stack.Pop();
+    }
+
+    internal sealed class Scope(Action cleanup) : IDisposable
+    {
+        public void Dispose() => cleanup();
+    }
+}

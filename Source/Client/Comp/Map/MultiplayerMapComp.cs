@@ -26,6 +26,11 @@ namespace Multiplayer.Client
         public List<PersistentDialog> mapDialogs = new();
         public int autosaveCounter;
 
+        // Older saves have only the native map's singleton incident history.
+        private bool factionIncidentState = true;
+
+        internal TerrainOwnership terrainOwnership;
+
         // for SaveCompression
         public List<Thing> tempLoadedThings;
 
@@ -126,10 +131,18 @@ namespace Multiplayer.Client
             if (!factionData.TryGetValue(faction.loadID, out FactionMapData data))
                 return;
 
+            SetFactionData(data);
+        }
+
+        internal void SetFactionData(FactionMapData data)
+        {
             map.designationManager = data.designationManager;
             map.areaManager = data.areaManager;
             map.zoneManager = data.zoneManager;
             map.planManager = data.planManager;
+            map.storyState = data.storyState;
+            map.damageWatcher = data.damageWatcher;
+            map.wealthWatcher = data.wealthWatcher;
 
             map.haulDestinationManager = data.haulDestinationManager;
             map.listerHaulables = data.listerHaulables;
@@ -171,12 +184,19 @@ namespace Multiplayer.Client
 
             ExposeFactionData();
             ExposeCustomFactionData();
+
+            // Do not create empty ledgers (including with zero-value floor mods),
+            // but retain saved attribution when such a mod is temporarily enabled.
+            if (Scribe.mode != LoadSaveMode.Saving || terrainOwnership?.Count > 0)
+                Scribe_Deep.Look(ref terrainOwnership, "terrainOwnership");
         }
 
         public int currentFactionId;
 
         private void ExposeFactionData()
         {
+            Scribe_Values.Look(ref factionIncidentState, "factionIncidentState", false, true);
+
             if (Scribe.mode == LoadSaveMode.Saving)
             {
                 int currentFactionId = GetFactionId(map.zoneManager);
@@ -198,6 +218,15 @@ namespace Multiplayer.Client
             if (Scribe.mode == LoadSaveMode.LoadingVars)
             {
                 factionData[currentFactionId] = FactionMapData.NewFromMap(map, currentFactionId);
+            }
+
+            if (Scribe.mode == LoadSaveMode.ResolvingCrossRefs && !factionIncidentState)
+            {
+                // ParentFaction is a reference: wait until cross references have
+                // resolved, but move the singleton before StoryState.PostLoadInit.
+                // The saved UI faction is not necessarily the settlement owner.
+                NativeMapIncidentState.RestoreLegacyOwner(this, currentFactionId);
+                factionIncidentState = true;
             }
         }
 

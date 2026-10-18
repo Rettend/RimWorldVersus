@@ -43,6 +43,7 @@ public static class SyncConfigs
     [
         // todo unhardcode it
         "rwmt.multiplayer",
+        "ilyvion.loadingprogress", // local loading-time history changes on every startup
         "hodlhodl.twitchtoolkit", // contains username
         "dubwise.dubsmintmenus",
         "dubwise.dubsmintminimap",

@@ -12,29 +12,42 @@ namespace Multiplayer.Client
 {
     static class FactionRepeater
     {
-        public static bool Template<T>(IDictionary<int, T> factionIdToData, Action<T> dataProcessor, Map map, ref bool ignore)
+        public static bool Template<T>(IDictionary<int, T> factionIdToData, Action<T> dataProcessor, Map map, ref bool ignore, bool allMaps = false)
         {
             if (Multiplayer.Client == null || ignore) return true;
 
             var spectatorId = Multiplayer.WorldComp.spectatorFaction.loadID;
             ignore = true;
-            foreach (var (id, data) in factionIdToData)
+            try
             {
-                if (id == spectatorId)
-                    continue;
+                foreach (var (id, data) in factionIdToData)
+                {
+                    if (id == spectatorId)
+                        continue;
 
-                map.PushFaction(id);
-                try
-                {
-                    dataProcessor(data);
+                    var faction = Find.FactionManager.GetById(id);
+                    using var maps = allMaps ? NativeMapIncidentState.EnterAllMapManagers(faction) : null;
+                    // Even the current faction needs its managers applied: a
+                    // map tick starts in the physical settlement owner's context.
+                    map.PushFaction(faction, force: true);
+                    try
+                    {
+                        dataProcessor(data);
+                    }
+                    catch (Exception e)
+                    {
+                        Log.Error($"Exception in FactionRepeater for faction {id} {Faction.OfPlayer}: {e}");
+                    }
+                    finally
+                    {
+                        map.PopFaction();
+                    }
                 }
-                catch (Exception e)
-                {
-                    Log.Error($"Exception in FactionRepeater for faction {id} {Faction.OfPlayer}: {e}");
-                }
-                map.PopFaction();
             }
-            ignore = false;
+            finally
+            {
+                ignore = false;
+            }
 
             return false;
         }
@@ -150,7 +163,8 @@ namespace Multiplayer.Client
                 Multiplayer.game?.worldComp.factionData, // The template doesn't run if not in MP
                 d => d.history.HistoryTick(),
                 null,
-                ref ignore
+                ref ignore,
+                allMaps: true
             );
     }
 
@@ -164,7 +178,8 @@ namespace Multiplayer.Client
                 Multiplayer.game?.worldComp.factionData,
                 d => d.storyteller.StorytellerTick(),
                 null,
-                ref ignore
+                ref ignore,
+                allMaps: true
             );
     }
 
@@ -178,7 +193,8 @@ namespace Multiplayer.Client
                 Multiplayer.game?.worldComp.factionData,
                 d => d.storyWatcher.StoryWatcherTick(),
                 null,
-                ref ignore
+                ref ignore,
+                allMaps: true
             );
     }
 

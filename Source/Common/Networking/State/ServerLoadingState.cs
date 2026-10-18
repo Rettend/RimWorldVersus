@@ -48,6 +48,7 @@ public class ServerLoadingState : AsyncConnectionState
         writer.WriteInt32(Server.gameTimer);
         writer.WriteInt32(Server.commands.SentCmds);
         writer.WriteBool(Server.freezeManager.Frozen);
+        writer.WriteBool(Server.freezeManager.WaitingForPlayers);
         writer.WritePrefixedBytes(Server.worldData.savedGame);
         writer.WritePrefixedBytes(Server.worldData.sessionData);
 

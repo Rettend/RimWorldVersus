@@ -162,6 +162,20 @@ namespace Multiplayer.Common
                 Player.unfrozenAt = Server.NetTimer;
         }
 
+        [TypedPacketHandler]
+        public void HandleSharedMapSetup(ClientSharedMapSetupPacket packet)
+        {
+            if (!packet.begin)
+            {
+                Server.freezeManager.EndSharedMapSetup(Player, packet.mapId, packet.requestId);
+                return;
+            }
+            bool granted = Server.freezeManager.TryBeginSharedMapSetup(Player, packet.mapId, packet.requestId);
+            if (granted)
+                Player.SendPacket(new ServerFreezePacket(Server.freezeManager.Frozen, Server.gameTimer, Server.freezeManager.WaitingForPlayers));
+            Player.SendPacket(new ServerSharedMapSetupPacket(granted, packet.mapId, Server.gameTimer, packet.requestId));
+        }
+
         [PacketHandler(Packets.Client_Autosaving)]
         public void HandleAutosaving(ByteReader data)
         {

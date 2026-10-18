@@ -141,7 +141,7 @@ public static class FactionCreator
         }
     }
 
-    private static void InitNewGame(Scenario scenario)
+    internal static void InitNewGame(Scenario scenario)
     {
         PawnUtility.GiveAllStartingPlayerPawnsThought(ThoughtDefOf.NewColonyOptimism);
 
@@ -201,7 +201,7 @@ public static class FactionCreator
         }
     }
 
-    private static Faction NewFactionWithIdeo(string name, Color color, FactionDef def, IdeologyData chooseIdeoInfo)
+    internal static Faction NewFactionWithIdeo(string name, Color color, FactionDef def, IdeologyData chooseIdeoInfo)
     {
         var faction = new Faction
         {
@@ -286,4 +286,3 @@ public record FactionCreationData : ISyncSimple
     public List<ThingDefCount> startingPossessions;
     public bool setupNextMapFromTickZero;
 }
-

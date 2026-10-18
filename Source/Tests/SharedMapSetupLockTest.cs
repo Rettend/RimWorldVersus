@@ -1,0 +1,282 @@
+using Multiplayer.Common;
+using Multiplayer.Common.Networking.Packet;
+
+namespace Tests;
+
+[TestFixture]
+public class SharedMapSetupLockTest
+{
+    MultiplayerServer server = null!;
+    ServerPlayer host = null!;
+    ServerPlayer spectator = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        server = MultiplayerServer.instance = new MultiplayerServer(new ServerSettings { multifaction = true, direct = false, lan = false });
+        server.hostUsername = "host";
+        server.worldData.spectatorFactionId = 11;
+        server.worldData.mapData[0] = [];
+        host = AddPlayer(0, "host", 10);
+        spectator = AddPlayer(1, "spectator", 11);
+    }
+
+    ServerPlayer AddPlayer(int id, string name, int faction)
+    {
+        var connection = new RecordingConnection(name);
+        var player = new ServerPlayer(id, connection) { FactionId = faction, status = PlayerStatus.Playing };
+        connection.serverPlayer = player;
+        connection.ChangeState(ConnectionStateEnum.ServerPlaying);
+        server.playerManager.Players.Add(player);
+        return player;
+    }
+
+    [TearDown]
+    public void TearDown() => MultiplayerServer.instance = null;
+
+    [Test]
+    public void NonhostSpectatorHoldsPauseDespiteHostUnfreeze()
+    {
+        Assert.That(server.freezeManager.TryBeginSharedMapSetup(spectator, 0), Is.True);
+        host.frozen = false;
+        server.freezeManager.Tick();
+        Assert.That(server.freezeManager.Frozen, Is.True);
+        server.freezeManager.EndSharedMapSetup(spectator, 0);
+        Assert.That(server.freezeManager.Frozen, Is.False);
+    }
+
+    [Test]
+    public void OtherPlayerCannotReleaseOwnersLock()
+    {
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        server.freezeManager.EndSharedMapSetup(host, 0);
+        server.freezeManager.EndSharedMapSetup(spectator, 99);
+        Assert.That(server.freezeManager.Frozen, Is.True);
+    }
+
+    [Test]
+    public void SecondSetupIsRejected()
+    {
+        var another = AddPlayer(2, "another", 11);
+        Assert.That(server.freezeManager.TryBeginSharedMapSetup(spectator, 0), Is.True);
+        Assert.That(server.freezeManager.TryBeginSharedMapSetup(another, 0), Is.False);
+    }
+
+    [Test]
+    public void LateReleaseCannotEndNewRequest()
+    {
+        Assert.That(server.freezeManager.TryBeginSharedMapSetup(spectator, 0, 1), Is.True);
+        server.freezeManager.EndSharedMapSetup(spectator, 0, 1);
+        Assert.That(server.freezeManager.TryBeginSharedMapSetup(spectator, 0, 2), Is.True);
+        server.freezeManager.EndSharedMapSetup(spectator, 0, 1);
+        Assert.That(server.freezeManager.Frozen, Is.True);
+        Assert.That(server.freezeManager.TryBeginSharedMapSetup(spectator, 0, 3), Is.False);
+        server.freezeManager.EndSharedMapSetup(spectator, 0, 2);
+        Assert.That(server.freezeManager.Frozen, Is.False);
+    }
+
+    [Test]
+    public void OwnerDisconnectReleasesLock()
+    {
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        server.playerManager.Players.Remove(spectator);
+        server.freezeManager.Tick();
+        Assert.That(server.freezeManager.Frozen, Is.False);
+    }
+
+    [TestCase(PlayerStatus.Desynced)]
+    [TestCase(PlayerStatus.Simulating)]
+    public void OwnerLeavingPlayingStateReleasesLock(PlayerStatus status)
+    {
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        spectator.status = status;
+        server.freezeManager.Tick();
+        Assert.That(server.freezeManager.Frozen, Is.False);
+    }
+
+    [Test]
+    public void OnlyPlayingSpectatorOnKnownMapCanBegin()
+    {
+        Assert.That(server.freezeManager.TryBeginSharedMapSetup(host, 0), Is.False);
+        Assert.That(server.freezeManager.TryBeginSharedMapSetup(spectator, 99), Is.False);
+        spectator.status = PlayerStatus.Desynced;
+        Assert.That(server.freezeManager.TryBeginSharedMapSetup(spectator, 0), Is.False);
+        Assert.That(server.freezeManager.Frozen, Is.False);
+    }
+
+    [Test]
+    public void OrdinaryNonhostFreezeStillDoesNotFreezeServer()
+    {
+        spectator.frozen = true;
+        server.freezeManager.Tick();
+        Assert.That(server.freezeManager.Frozen, Is.False);
+    }
+
+    [Test]
+    public void EndingSetupPreservesIndependentHostFreeze()
+    {
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        host.frozen = true;
+        server.freezeManager.EndSharedMapSetup(spectator, 0);
+        Assert.That(server.freezeManager.Frozen, Is.True);
+        AssertFreezeOnBothClients(frozen: true, waiting: true);
+    }
+
+    [Test]
+    public void SetupHoldBroadcastsNonblockingFreezeToBothClients()
+    {
+        server.gameTimer = 575;
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+
+        Assert.That(server.freezeManager.Frozen, Is.True);
+        Assert.That(server.freezeManager.WaitingForPlayers, Is.False);
+        AssertFreezeOnBothClients(frozen: true, waiting: false);
+        Assert.That(LastPacket<ServerFreezePacket>(host, Packets.Server_Freeze).gameTimer, Is.EqualTo(575));
+        Assert.That(LastPacket<ServerFreezePacket>(spectator, Packets.Server_Freeze).gameTimer, Is.EqualTo(575));
+    }
+
+    [Test]
+    public void SetupAcknowledgementDoesNotRestoreWaitingModal()
+    {
+        var state = (ServerPlayingState)spectator.conn.StateObj!;
+        state.HandleSharedMapSetup(new ClientSharedMapSetupPacket(true, 0, 7));
+        // A retry sends the owner another freeze packet without a broadcast.
+        state.HandleSharedMapSetup(new ClientSharedMapSetupPacket(true, 0, 7));
+
+        AssertFreezeOnBothClients(frozen: true, waiting: false);
+        var acknowledgement = LastPacket<ServerSharedMapSetupPacket>(spectator, Packets.Server_SharedMapSetup);
+        Assert.That(acknowledgement.granted, Is.True);
+        Assert.That(acknowledgement.requestId, Is.EqualTo(7));
+    }
+
+    [Test]
+    public void NativeWaitStartingAndEndingDuringSetupBroadcastsReasonChanges()
+    {
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        host.frozen = true;
+        server.freezeManager.Tick();
+        AssertFreezeOnBothClients(frozen: true, waiting: true);
+
+        host.frozen = false;
+        server.freezeManager.Tick();
+        Assert.That(server.freezeManager.Frozen, Is.True);
+        AssertFreezeOnBothClients(frozen: true, waiting: false);
+        foreach (var player in new[] { host, spectator })
+            Assert.That(((RecordingConnection)player.conn).packets.Count(p => p[0] == (byte)Packets.Server_Freeze), Is.EqualTo(3));
+    }
+
+    [Test]
+    public void SetupStartingDuringNativeWaitDoesNotHideIt()
+    {
+        host.frozen = true;
+        server.freezeManager.Tick();
+        ((ServerPlayingState)spectator.conn.StateObj!).HandleSharedMapSetup(new ClientSharedMapSetupPacket(true, 0));
+
+        Assert.That(server.freezeManager.WaitingForPlayers, Is.True);
+        AssertFreezeOnBothClients(frozen: true, waiting: true);
+    }
+
+    [Test]
+    public void NativeWaitRetainsOtherPlayersLoadingGraceDuringSetup()
+    {
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        host.frozen = true;
+        server.freezeManager.Tick();
+        host.frozen = false;
+        spectator.frozen = true;
+        server.freezeManager.Tick();
+        AssertFreezeOnBothClients(frozen: true, waiting: true);
+
+        spectator.frozen = false;
+        server.freezeManager.Tick();
+        AssertFreezeOnBothClients(frozen: true, waiting: false);
+    }
+
+    [Test]
+    public void SetupEndingWithoutNativeWaitDoesNotInventOne()
+    {
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        spectator.frozen = true;
+        server.freezeManager.EndSharedMapSetup(spectator, 0);
+
+        Assert.That(server.freezeManager.Frozen, Is.False);
+        Assert.That(server.freezeManager.WaitingForPlayers, Is.False);
+        AssertFreezeOnBothClients(frozen: false, waiting: false);
+    }
+
+    [Test]
+    public void OwnerDisconnectDoesNotClearIndependentNativeWait()
+    {
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        host.frozen = true;
+        server.freezeManager.Tick();
+        server.playerManager.Players.Remove(spectator);
+        server.freezeManager.Tick();
+
+        Assert.That(server.freezeManager.Frozen, Is.True);
+        Assert.That(server.freezeManager.WaitingForPlayers, Is.True);
+    }
+
+    [Test]
+    public void HostDisconnectClearsNativeWaitButNotOwnersSetupHold()
+    {
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        host.frozen = true;
+        server.freezeManager.Tick();
+        server.playerManager.Players.Remove(host);
+        server.freezeManager.Tick();
+
+        Assert.That(server.freezeManager.Frozen, Is.True);
+        Assert.That(server.freezeManager.WaitingForPlayers, Is.False);
+        Assert.That(LastPacket<ServerFreezePacket>(spectator, Packets.Server_Freeze).waitingForPlayers, Is.False);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void JoiningClientReceivesSetupAndNativeWaitState(bool nativeWait)
+    {
+        server.worldData.savedGame = [];
+        server.worldData.sessionData = [];
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        host.frozen = nativeWait;
+        server.freezeManager.Tick();
+        new ServerLoadingState(spectator.conn).SendWorldData();
+
+        var raw = ((RecordingConnection)spectator.conn).packets.Single(p => p[0] == (byte)Packets.Server_WorldData);
+        var reader = new ByteReader(raw);
+        reader.ReadByte();
+        Assert.That(reader.ReadInt32(), Is.EqualTo(spectator.FactionId));
+        Assert.That(reader.ReadInt32(), Is.EqualTo(server.gameTimer));
+        Assert.That(reader.ReadInt32(), Is.EqualTo(server.commands.SentCmds));
+        Assert.That(reader.ReadBool(), Is.True);
+        Assert.That(reader.ReadBool(), Is.EqualTo(nativeWait));
+        Assert.That(reader.ReadPrefixedBytes(), Is.Empty);
+        Assert.That(reader.ReadPrefixedBytes(), Is.Empty);
+    }
+
+    void AssertFreezeOnBothClients(bool frozen, bool waiting)
+    {
+        foreach (var player in new[] { host, spectator })
+        {
+            var packet = LastPacket<ServerFreezePacket>(player, Packets.Server_Freeze);
+            Assert.That(packet.frozen, Is.EqualTo(frozen), player.Username);
+            Assert.That(packet.waitingForPlayers, Is.EqualTo(waiting), player.Username);
+        }
+    }
+
+    static T LastPacket<T>(ServerPlayer player, Packets id) where T : struct, IPacket
+    {
+        var raw = ((RecordingConnection)player.conn).packets.Last(p => p[0] == (byte)id);
+        var reader = new ByteReader(raw);
+        reader.ReadByte();
+        var packet = new T();
+        packet.Bind(new PacketReader(reader));
+        return packet;
+    }
+
+    sealed class RecordingConnection(string username) : DummyConnection(username)
+    {
+        internal readonly List<byte[]> packets = new();
+        protected override void SendRaw(byte[] raw, bool reliable) => packets.Add(raw);
+    }
+}

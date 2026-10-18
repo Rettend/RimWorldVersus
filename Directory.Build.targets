@@ -1,0 +1,32 @@
+<Project>
+  <Import Project="$(MSBuildThisFileDirectory)local.props" Condition="Exists('$(MSBuildThisFileDirectory)local.props')" />
+
+  <PropertyGroup>
+    <LocalGameProject Condition="'$(MSBuildProjectName)' == 'Multiplayer' Or '$(MSBuildProjectName)' == 'Common' Or '$(MSBuildProjectName)' == 'MultiplayerLoader'">true</LocalGameProject>
+    <RimWorldDir Condition="'$(RimWorldDir)' == ''">C:\GOG Games\RimWorld</RimWorldDir>
+    <RimWorldManagedDir Condition="'$(RimWorldManagedDir)' == ''">$(RimWorldDir)\RimWorldWin64_Data\Managed</RimWorldManagedDir>
+    <HarmonyAssemblyPath Condition="'$(HarmonyAssemblyPath)' == ''">$(RimWorldDir)\Mods\2934420800\Assemblies\0Harmony.dll</HarmonyAssemblyPath>
+    <PrepatcherApiPath Condition="'$(PrepatcherApiPath)' == ''">$(RimWorldDir)\Mods\2934420800\Assemblies\0PrepatcherAPI.dll</PrepatcherApiPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(UseLocalGameReferences)' == 'true' And '$(LocalGameProject)' == 'true'">
+    <NoStdLib>true</NoStdLib>
+    <AssemblySearchPaths>$(RimWorldManagedDir);$(AssemblySearchPaths)</AssemblySearchPaths>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(UseLocalGameReferences)' == 'true' And '$(LocalGameProject)' == 'true'">
+    <PackageReference Update="Krafs.Rimworld.Ref" ExcludeAssets="compile;runtime" />
+    <PackageReference Update="Lib.Harmony" ExcludeAssets="compile;runtime" />
+    <PackageReference Update="Zetrith.Prepatcher" ExcludeAssets="compile;runtime" />
+    <Reference Include="$(RimWorldManagedDir)\*.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(HarmonyAssemblyPath)" Private="false" />
+    <Reference Include="0PrepatcherAPI" HintPath="$(PrepatcherApiPath)" Private="false" Condition="'$(MSBuildProjectName)' == 'MultiplayerLoader'" />
+  </ItemGroup>
+
+  <Target Name="CheckLocalGameReferences" BeforeTargets="ResolveReferences" Condition="'$(UseLocalGameReferences)' == 'true' And '$(LocalGameProject)' == 'true'">
+    <Error Condition="!Exists('$(RimWorldManagedDir)\Assembly-CSharp.dll')" Text="Set RimWorldDir or RimWorldManagedDir in local.props to a RimWorld 1.6 installation." />
+    <Error Condition="!Exists('$(HarmonyAssemblyPath)')" Text="Set HarmonyAssemblyPath in local.props to the Harmony DLL used by the test profiles." />
+    <Error Condition="!Exists('$(PrepatcherApiPath)')" Text="Set PrepatcherApiPath in local.props to Prepatcher API 1.2.0." />
+  </Target>
+</Project>

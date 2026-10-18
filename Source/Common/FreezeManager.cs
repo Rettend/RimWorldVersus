@@ -7,16 +7,13 @@ namespace Multiplayer.Common
     public class FreezeManager
     {
         private bool frozen;
+        private bool waitingForPlayers;
+        private int? setupOwner;
+        private int setupMap;
+        private int setupRequest;
 
-        public bool Frozen
-        {
-            get => frozen;
-            private set
-            {
-                frozen = value;
-                Server.SendToPlaying(new ServerFreezePacket(frozen, Server.gameTimer));
-            }
-        }
+        public bool Frozen => frozen;
+        public bool WaitingForPlayers => waitingForPlayers;
 
         public MultiplayerServer Server { get; }
 
@@ -27,24 +24,63 @@ namespace Multiplayer.Common
 
         private const int MaxFreezeWaitTime = GenTicks.TicksPerRealSecond * 10; // 10 seconds
 
+        public bool TryBeginSharedMapSetup(ServerPlayer player, int mapId, int requestId = 0)
+        {
+            if (!Server.settings.multifaction || !player.IsPlaying || player.status != PlayerStatus.Playing ||
+                player.FactionId != Server.worldData.spectatorFactionId || !Server.worldData.mapData.ContainsKey(mapId) ||
+                setupOwner.HasValue && (setupOwner != player.id || setupMap != mapId || setupRequest != requestId))
+                return false;
+
+            setupOwner = player.id;
+            setupMap = mapId;
+            setupRequest = requestId;
+            Tick();
+            return true;
+        }
+
+        public void EndSharedMapSetup(ServerPlayer player, int mapId, int requestId = 0)
+        {
+            if (setupOwner != player.id || setupMap != mapId || setupRequest != requestId)
+                return;
+            setupOwner = null;
+            Tick();
+        }
+
         public void Tick()
         {
+            if (setupOwner.HasValue)
+            {
+                var owner = Server.GetPlayer(setupOwner.Value);
+                // Disconnection, rejoin and desync cannot strand a setup lock.
+                if (owner is not { IsPlaying: true, status: PlayerStatus.Playing })
+                    setupOwner = null;
+            }
+            bool wasWaiting = waitingForPlayers;
             var hostPlayer = Server.PlayingPlayers.FirstOrDefault(p => p.IsHost);
 
             if (hostPlayer != null)
             {
                 // Host is present: freeze/unfreeze follows the host's state
-                if (!Frozen && hostPlayer.frozen)
-                    Frozen = true;
+                if (!waitingForPlayers && hostPlayer.frozen)
+                    waitingForPlayers = true;
 
-                if (Frozen && !hostPlayer.frozen && (!Server.PlayingPlayers.Any(p => p.frozen) || Server.NetTimer - hostPlayer.unfrozenAt > MaxFreezeWaitTime))
-                    Frozen = false;
+                if (waitingForPlayers && !hostPlayer.frozen && (!Server.PlayingPlayers.Any(p => p.frozen) || Server.NetTimer - hostPlayer.unfrozenAt > MaxFreezeWaitTime))
+                    waitingForPlayers = false;
             }
             else
             {
                 // Host is absent: unfreeze if any player is active
-                if (Frozen && Server.PlayingPlayers.Any())
-                    Frozen = false;
+                if (waitingForPlayers && Server.PlayingPlayers.Any())
+                    waitingForPlayers = false;
+            }
+
+            // Setup holds stop simulation without being a network wait. Keep
+            // native waits independent, including while a setup hold is active.
+            bool shouldFreeze = setupOwner.HasValue || waitingForPlayers;
+            if (frozen != shouldFreeze || wasWaiting != waitingForPlayers)
+            {
+                frozen = shouldFreeze;
+                Server.SendToPlaying(new ServerFreezePacket(frozen, Server.gameTimer, waitingForPlayers));
             }
         }
     }

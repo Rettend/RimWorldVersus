@@ -175,7 +175,12 @@ namespace Multiplayer.Client
         {
             TickPatch.serverFrozen = packet.frozen;
             TickPatch.frozenAt = packet.gameTimer;
+            TickPatch.serverWaitingForPlayers = packet.waitingForPlayers;
         }
+
+        [TypedPacketHandler]
+        public void HandleSharedMapSetup(ServerSharedMapSetupPacket packet) =>
+            Factions.SharedMapSetupLock.Handle(packet);
 
         [TypedPacketHandler]
         public void HandleTraces(ServerTracesPacket packet)

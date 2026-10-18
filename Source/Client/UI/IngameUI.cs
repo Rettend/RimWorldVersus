@@ -74,11 +74,11 @@ namespace Multiplayer.Client
                 HandleUiEventsWhenSimulating();
             }
 
-            if (TickPatch.Frozen)
+            if (TickPatch.WaitingForPlayers)
             {
                 IngameModal.DrawModalWindow(
                     "Waiting for other players",
-                    () => TickPatch.Frozen,
+                    () => TickPatch.WaitingForPlayers,
                     MainMenuPatch.AskQuitToMainMenu,
                     "Quit"
                 );

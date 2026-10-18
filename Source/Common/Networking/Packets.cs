@@ -70,6 +70,10 @@ public enum Packets : byte
     Client_BootstrapSave,
     Server_Bootstrap,
 
+    // Append only: keep existing packet numbers stable.
+    Client_SharedMapSetup,
+    Server_SharedMapSetup,
+
     Count,
     Max = 63 // max packet id
 }

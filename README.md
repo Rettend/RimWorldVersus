@@ -1,8 +1,22 @@
-![banner](https://user-images.githubusercontent.com/49448379/134965756-2a30ffd9-2f6c-43d6-a2a4-584252fc2e4b.png)
+# Versus
 
+Versus lets players run separate colonies on the same map. Each faction
+starts with three customizable colonists and equal supplies. Factions begin
+neutral and have separate storytellers and colony controls.
 
+This fork includes Multiplayer and the Versus scenario in one mod. Ordinary
+same-faction co-op is also supported. Use the same build on every client; the
+separate Versus add-on is no longer needed.
 
-The RimWorld Multiplayer mod allows users to play full games of Rimworld cooperatively.
+To start, choose the **Versus** scenario and a temperate forest site. Host the
+first colony with multiple factions enabled, then pause. Other players join as
+spectators, select the existing settlement and use **Settle Faction** to customize
+their colonists. Setup defaults to the match's scenario.
+
+See [Local build](docs/local-build.md) for building this fork. It is based on
+Multiplayer 0.11.5; the links and credits below refer to the upstream project.
+
+Local installation helpers and development notes are in [versus/](versus/README.md).
 
 ## Links
 [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=2606448745) |
@@ -18,7 +32,9 @@ The RimWorld Multiplayer mod allows users to play full games of Rimworld coopera
 [Contributing](https://github.com/rwmt/Multiplayer/blob/master/CONTRIBUTORS.md) |
 [DEV Wiki](https://hackmd.io/@rimworldmultiplayer/docs/https%3A%2F%2Fhackmd.io%2F%40rimworldmultiplayer%2Fdev-home)
 
-Please do all pull requests to the [dev](https://github.com/rwmt/Multiplayer/tree/dev) branch.
+Upstream contributions target the [dev](https://github.com/rwmt/Multiplayer/tree/dev) branch.
+
+For the pinned, install-free Versus test build, see [Local build](docs/local-build.md).
 
 ## Donations
 

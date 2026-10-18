@@ -7,6 +7,7 @@ namespace Multiplayer.Client.Factions
     {
         Faction _temporaryFactionForPawnCreation;
         Scenario _scenario;
+        public bool localPreviewOnly;
 
         public override void PreOpen()
         {
@@ -32,11 +33,22 @@ namespace Multiplayer.Client.Factions
             base.DoNext();
         }
 
-        private void CleanUpTemporaryFaction()
+        internal void CleanUpTemporaryFaction()
         {
             if (_temporaryFactionForPawnCreation == null) return;
 
-            Find.FactionManager.Remove(_temporaryFactionForPawnCreation);
+            if (localPreviewOnly)
+            {
+                // This faction and its pawns exist only in the setup UI.
+                // FactionManager.Remove notifies quests, tales and live pawns;
+                // none of those simulation callbacks belong to a local preview.
+                _temporaryFactionForPawnCreation.RemoveAllRelations();
+                Find.FactionManager.allFactions.Remove(_temporaryFactionForPawnCreation);
+                ScribeUtil.sharedCrossRefs.Unregister(_temporaryFactionForPawnCreation);
+                Find.FactionManager.RecacheFactions();
+            }
+            else
+                Find.FactionManager.Remove(_temporaryFactionForPawnCreation);
             Find.FactionManager.toRemove.Remove(_temporaryFactionForPawnCreation);
 
             Current.Game.InitData.playerFaction = null;

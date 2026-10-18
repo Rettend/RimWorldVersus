@@ -80,14 +80,14 @@ static class CaravanEnterFactionPatch
 [HarmonyPatch(typeof(WealthWatcher), nameof(WealthWatcher.ForceRecount))]
 static class WealthRecountFactionPatch
 {
-    static void Prefix(WealthWatcher __instance)
+    static void Prefix(WealthWatcher __instance, ref IDisposable __state)
     {
-        FactionContext.Push(__instance.map.ParentFaction);
+        __state = NativeMapIncidentState.EnterWealthRecount(__instance);
     }
 
-    static void Finalizer()
+    static void Finalizer(IDisposable __state)
     {
-        FactionContext.Pop();
+        __state?.Dispose();
     }
 }
 

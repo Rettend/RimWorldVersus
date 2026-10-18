@@ -20,6 +20,7 @@ namespace Multiplayer.Client
 
         public static void Init()
         {
+            SyncMethod.Register(typeof(Factions.SharedMapFactionArrival), nameof(Factions.SharedMapFactionArrival.CreateFactionOnMap)).SetVersion(1);
             SyncTimetable = Sync.Field(typeof(Pawn), nameof(Pawn.timetable), nameof(Pawn_TimetableTracker.times));
 
             SyncMethod.Register(typeof(Pawn_DraftController), nameof(Pawn_DraftController.Drafted));

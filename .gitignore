@@ -277,3 +277,6 @@ PersonalDefinitions.targets
 !Source/Client/Debug/
 
 /Source/mpdb
+
+# Machine-specific game references; never commit game assemblies.
+/local.props

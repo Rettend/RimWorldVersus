@@ -1,0 +1,103 @@
+using System.IO.Compression;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
+using System.Text.RegularExpressions;
+using System.Xml;
+using Multiplayer.Client.Factions;
+using RimWorld;
+using Verse;
+
+var managed = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "game-managed-dir.txt")).Trim();
+AssemblyLoadContext.Default.Resolving += (_, name) =>
+{
+    var path = Path.Combine(managed, name.Name + ".dll");
+    return File.Exists(path) ? AssemblyLoadContext.Default.LoadFromAssemblyPath(path) : null;
+};
+// Load game types only after the read-only assembly resolver is installed.
+Assembly.GetExecutingAssembly().GetType(nameof(DoorDefaultsChecks))!.GetMethod(nameof(DoorDefaultsChecks.Run))!
+    .Invoke(null, new object[] { args });
+
+// No game is initialized. Only managed object fields and the production
+// allow-list initializer are used; no maps, Unity calls or native hooks run.
+static class DoorDefaultsChecks
+{
+    public static void Run(string[] saves)
+    {
+        int checks = 0;
+        void Check(bool condition, string name)
+        {
+            if (!condition) throw new Exception(name);
+            checks++;
+        }
+
+        var host = (Faction)RuntimeHelpers.GetUninitializedObject(typeof(Faction));
+        var opponent = (Faction)RuntimeHelpers.GetUninitializedObject(typeof(Faction));
+        var npc = (Faction)RuntimeHelpers.GetUninitializedObject(typeof(Faction));
+        var natural = Thing<Building_Door>(30);
+        var ruin = Thing<Building_Door>(10);
+        var hostDoor = Thing<Building_Door>(40, host);
+        var opponentDoor = Thing<Building_Door>(50, opponent);
+        var npcDoor = Thing<Building_Door>(60, npc);
+        var item = Thing<ThingWithComps>(70);
+        var wall = Thing<Building>(80);
+        var kit = Thing<ThingWithComps>(90, opponent);
+        var hostAllowed = new HashSet<Thing> { natural, item, hostDoor };
+        var previousHostAllowed = hostAllowed.ToHashSet();
+        var newAllowed = new HashSet<Thing> { kit };
+        var input = new Thing[] { natural, hostDoor, item, npcDoor, wall, opponentDoor, ruin };
+
+        SharedMapDoorDefaults.Initialize(input, newAllowed);
+        Check(newAllowed.Contains(natural) && newAllowed.Contains(ruin), "Unowned natural and ruin doors must be allowed.");
+        Check(!newAllowed.Contains(hostDoor) && !newAllowed.Contains(opponentDoor), "Player-owned doors must not be granted.");
+        Check(!newAllowed.Contains(npcDoor), "NPC-owned doors must not be granted.");
+        Check(!newAllowed.Contains(item) && !newAllowed.Contains(wall), "Other unowned things must retain their defaults.");
+        Check(newAllowed.Contains(kit) && newAllowed.Count == 3, "Existing kit permissions must be preserved.");
+        Check(hostAllowed.SetEquals(previousHostAllowed), "The host's allow-list must not change.");
+        Check(hostDoor.Faction == host && opponentDoor.Faction == opponent && natural.Faction == null, "Door ownership must not change.");
+        Check(newAllowed.Where(t => t is Building_Door).Select(t => t.thingIDNumber).SequenceEqual(new[] { 10, 30 }), "Doors must be inserted in deterministic ID order.");
+        SharedMapDoorDefaults.Initialize(input.Reverse(), newAllowed);
+        Check(newAllowed.Count == 3, "Initialization must be idempotent.");
+        var otherClient = new HashSet<Thing> { kit };
+        SharedMapDoorDefaults.Initialize(input.Reverse(), otherClient);
+        Check(otherClient.SetEquals(newAllowed), "Input ordering must not change the resulting permissions.");
+
+        foreach (var save in saves)
+        {
+            using var zip = ZipFile.OpenRead(save);
+            using var stream = zip.GetEntry("maps/000_0_save")!.Open();
+            var doc = new XmlDocument();
+            doc.Load(stream);
+            var doors = doc.SelectNodes("//thing[def='Door']")!.Cast<XmlNode>()
+                .Where(n => n.SelectSingleNode("faction") is not { InnerText.Length: > 0 })
+                .ToDictionary(n => "Thing_" + n.SelectSingleNode("id")!.InnerText,
+                    n => (Verse.Thing)Thing<Building_Door>(int.Parse(Regex.Match(n.SelectSingleNode("id")!.InnerText, @"\d+$").Value)));
+            HashSet<Verse.Thing> Allowed(string factionId) => doc.SelectNodes("//unforbidden")!.Cast<XmlNode>()
+                .Single(n => n.ParentNode!.SelectSingleNode("factionId")!.InnerText == factionId).ChildNodes.Cast<XmlNode>()
+                .Select(n => doors.TryGetValue(n.InnerText, out var door) ? door : Thing<ThingWithComps>(int.Parse(Regex.Match(n.InnerText, @"\d+$").Value)))
+                .ToHashSet();
+            var hostSet = Allowed("10");
+            var guestSet = Allowed("12");
+            var originalHost = hostSet.ToHashSet();
+            var originalGuest = guestSet.ToHashSet();
+            Check(doors.Count == 16 && hostSet.Count(t => t is Building_Door) == 16 && !guestSet.Any(t => t is Building_Door), "Expected the preserved unpatched 16-door regression fixture.");
+            SharedMapDoorDefaults.Initialize(doors.Values, guestSet);
+            Check(guestSet.Count(t => t is Building_Door) == 16, "All fixture doors must be allowed for the new faction.");
+            Check(originalGuest.IsSubsetOf(guestSet), "All 26 fixture kit permissions must remain.");
+            Check(guestSet.Count == originalGuest.Count + 16, "Only the 16 fixture doors may be added.");
+            Check(hostSet.SetEquals(originalHost), "The fixture host allow-list must stay unchanged.");
+            Console.WriteLine($"{Path.GetFileName(save)}: faction 12 doors 0 -> 16; {originalGuest.Count} existing permissions preserved; host unchanged.");
+        }
+        Console.WriteLine($"Passed {checks} shared-map door-default checks.");
+    }
+
+    static T Thing<T>(int id, Faction? faction = null) where T : Verse.Thing
+    {
+        var thing = (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
+        thing.def = (ThingDef)RuntimeHelpers.GetUninitializedObject(typeof(ThingDef));
+        thing.def.category = typeof(Building).IsAssignableFrom(typeof(T)) ? ThingCategory.Building : ThingCategory.Item;
+        thing.thingIDNumber = id;
+        typeof(Verse.Thing).GetField("factionInt", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(thing, faction);
+        return thing;
+    }
+}

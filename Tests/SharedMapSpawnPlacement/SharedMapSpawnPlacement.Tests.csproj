@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>12</LangVersion>
+    <RimWorldDir Condition="'$(RimWorldDir)' == ''">C:\GOG Games\RimWorld</RimWorldDir>
+    <ManagedDir>$(RimWorldDir)\RimWorldWin64_Data\Managed</ManagedDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp" HintPath="$(ManagedDir)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(ManagedDir)\UnityEngine.CoreModule.dll" Private="false" />
+    <Compile Include="..\..\Source\Client\Factions\SharedMapSpawnPlacement.cs" Link="SharedMapSpawnPlacement.cs" />
+  </ItemGroup>
+  <Target Name="WriteGameReferencePath" AfterTargets="Build">
+    <WriteLinesToFile File="$(TargetDir)game-managed-dir.txt" Lines="$(ManagedDir)" Overwrite="true" />
+  </Target>
+</Project>

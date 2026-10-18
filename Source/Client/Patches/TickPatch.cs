@@ -24,6 +24,7 @@ namespace Multiplayer.Client
         public static bool currentExecutingCmdIssuedBySelf;
         public static CommandType? currentExecutingCmdType;
         public static bool serverFrozen;
+        public static bool serverWaitingForPlayers;
         public static int frozenAt;
 
         public const float StandardTimePerFrame = 1000.0f / 60.0f;
@@ -42,6 +43,7 @@ namespace Multiplayer.Client
         public static bool ShouldHandle => LongEventHandler.currentEvent == null && !Multiplayer.session.desynced;
         public static bool Simulating => simulating?.target != null;
         public static bool Frozen => serverFrozen && Timer >= frozenAt && !Simulating && ShouldHandle;
+        public static bool WaitingForPlayers => Frozen && serverWaitingForPlayers;
 
         public static IEnumerable<ITickable> AllTickables
         {
@@ -304,6 +306,7 @@ namespace Multiplayer.Client
             tickUntil = 0;
             ticksToRun = 0;
             serverFrozen = false;
+            serverWaitingForPlayers = false;
             workTicks = 0;
             serverTimePerTick = 0;
             avgFrameTime = StandardTimePerFrame;

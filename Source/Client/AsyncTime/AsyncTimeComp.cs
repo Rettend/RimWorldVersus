@@ -174,17 +174,17 @@ namespace Multiplayer.Client
             map.glowGrid.GlowGridUpdate_First();
         }
 
-        private TimeSnapshot? prevTime;
+        private readonly Stack<TimeSnapshot?> prevTimes = new();
 
-        public void PreContext()
+        public void PreContext(Faction receivingFaction = null)
         {
             map.PushFaction(
-                !Multiplayer.GameComp.multifaction || map.ParentFaction is { IsPlayer: true }
+                receivingFaction ?? (!Multiplayer.GameComp.multifaction || map.ParentFaction is { IsPlayer: true }
                     ? map.ParentFaction
-                    : Multiplayer.WorldComp.spectatorFaction,
+                    : Multiplayer.WorldComp.spectatorFaction),
                 force: true);
 
-            prevTime = TimeSnapshot.GetAndSetFromMap(map);
+            prevTimes.Push(TimeSnapshot.GetAndSetFromMap(map));
 
             Rand.PushState();
             Rand.StateCompressed = randState;
@@ -195,7 +195,7 @@ namespace Multiplayer.Client
 
         public void PostContext()
         {
-            prevTime?.Set();
+            prevTimes.Pop()?.Set();
 
             randState = Rand.StateCompressed;
             Rand.PopState();

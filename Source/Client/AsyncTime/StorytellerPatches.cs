@@ -77,51 +77,43 @@ public class QuestPartsListForReadingPatch
 [HarmonyPatch(typeof(StorytellerUtility), nameof(StorytellerUtility.DefaultParmsNow))]
 static class MapContextIncidentParms
 {
-    static void Prefix(IIncidentTarget target, ref Map __state)
+    static void Prefix(IIncidentTarget target, ref IncidentMapContext __state)
     {
-        // This may be running inside a context already
-        if (AsyncTimeComp.tickingMap != null)
-            return;
-
-        if (AsyncWorldTimeComp.tickingWorld && target is Map map)
-        {
-            AsyncTimeComp.tickingMap = map;
-            map.AsyncTime().PreContext();
-            __state = map;
-        }
+        __state = IncidentMapContext.Enter(target);
     }
 
-    static void Finalizer(Map __state)
-    {
-        if (__state != null)
-        {
-            __state.AsyncTime().PostContext();
-            AsyncTimeComp.tickingMap = null;
-        }
-    }
+    static void Finalizer(IncidentMapContext __state) => __state?.Dispose();
 }
 
 [HarmonyPatch(typeof(IncidentWorker), nameof(IncidentWorker.TryExecute))]
 static class MapContextIncidentExecute
 {
-    static void Prefix(IncidentParms parms, ref Map __state)
+    static void Prefix(IncidentParms parms, ref IncidentMapContext __state)
     {
-        if (AsyncWorldTimeComp.tickingWorld && parms.target is Map map)
-        {
-            AsyncTimeComp.tickingMap = map;
-            map.AsyncTime().PreContext();
-            __state = map;
-        }
+        __state = IncidentMapContext.Enter(parms.target);
     }
 
-    static void Finalizer(Map __state)
-    {
-        if (__state != null)
-        {
-            __state.AsyncTime().PostContext();
-            AsyncTimeComp.tickingMap = null;
-        }
-    }
+    static void Finalizer(IncidentMapContext __state) => __state?.Dispose();
+}
+
+[HarmonyPatch(typeof(IncidentWorker), nameof(IncidentWorker.CanFireNow))]
+static class MapContextIncidentCanFire
+{
+    [HarmonyPriority(Priority.First)]
+    static void Prefix(IncidentParms parms, ref IncidentMapContext __state) => __state = IncidentMapContext.Enter(parms.target);
+
+    static void Finalizer(IncidentMapContext __state) => __state?.Dispose();
+}
+
+[HarmonyPatch(typeof(Storyteller), nameof(Storyteller.TryFire))]
+static class MapContextStorytellerTryFire
+{
+    static void Prefix(FiringIncident fi, ref IncidentMapContext __state) => __state = IncidentMapContext.Enter(fi.parms.target);
+
+    // Include the native StoryState.Notify_IncidentFired after TryExecute, not
+    // just the worker call. This also gives queued world->map incidents the map
+    // clock and receiving faction throughout eligibility/execution/recording.
+    static void Finalizer(IncidentMapContext __state) => __state?.Dispose();
 }
 
 [HarmonyPatch(typeof(Settlement), nameof(Settlement.IncidentTargetTags))]
@@ -143,8 +135,9 @@ static class SettlementIncidentTargetTagsPatch
 [HarmonyPatch(typeof(StorytellerUtility), nameof(StorytellerUtility.DefaultThreatPointsNow))]
 static class FixMultifactionPocketMapDefaultThreatPointsNow
 {
-    static bool Prefix(IIncidentTarget target)
+    static bool Prefix(IIncidentTarget target, ref IncidentMapContext __state)
     {
+        __state = IncidentMapContext.Enter(target);
         // StorytellerUtility.DefaultThreatPointsNow uses Find.AnyPlayerHomeMap if
         // the target map is a pocket map. In such a situation, we stop the method
         // from executing if Find.AnyPlayerHomeMap would return null, as otherwise
@@ -152,4 +145,6 @@ static class FixMultifactionPocketMapDefaultThreatPointsNow
         // any other factions without a map.
         return Multiplayer.Client == null || target is not Map { IsPocketMap: true } || Find.AnyPlayerHomeMap != null;
     }
+
+    static void Finalizer(IncidentMapContext __state) => __state?.Dispose();
 }

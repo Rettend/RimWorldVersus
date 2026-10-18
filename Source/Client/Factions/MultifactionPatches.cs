@@ -630,11 +630,18 @@ static class TakeToBedGuestFactionPatch
 [HarmonyPatch(typeof(LetterStack), nameof(LetterStack.ReceiveLetter), typeof(Letter), typeof(string), typeof(int), typeof(bool))]
 static class LetterStackReceiveOnlyMyFaction
 {
-    // todo the letter might get culled from the archive if it isn't in the stack and Sync depends on the archive
-    static void Postfix(LetterStack __instance, Letter let)
+    static void Prefix(LetterStack __instance, Letter let, int delayTicks, out bool __state)
     {
-        if (Multiplayer.RealPlayerFaction != Faction.OfPlayer)
-            __instance.letters.Remove(let);
+        __state = false;
+        FactionLetterStack.BeforeReceive(__instance, let, delayTicks, ref __state);
+    }
+
+    static void Postfix(LetterStack __instance, Letter let) => FactionLetterStack.Received(__instance, let);
+
+    static void Finalizer(bool __state)
+    {
+        if (__state)
+            FactionExtensions.PopFaction();
     }
 }
 

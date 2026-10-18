@@ -73,6 +73,7 @@ public class ClientLoadingState(ConnectionBase connection) : ClientBaseState(con
         int tickUntil = data.ReadInt32();
         int remoteSentCmds = data.ReadInt32();
         bool serverFrozen = data.ReadBool();
+        bool serverWaitingForPlayers = data.ReadBool();
 
         byte[] worldData = GZipStream.UncompressBuffer(data.ReadPrefixedBytes());
         byte[] sessionData = GZipStream.UncompressBuffer(data.ReadPrefixedBytes());
@@ -117,6 +118,8 @@ public class ClientLoadingState(ConnectionBase connection) : ClientBaseState(con
         Multiplayer.session.receivedCmds = remoteSentCmds;
         Multiplayer.session.remoteTickUntil = tickUntil;
         TickPatch.serverFrozen = serverFrozen;
+        TickPatch.frozenAt = tickUntil;
+        TickPatch.serverWaitingForPlayers = serverWaitingForPlayers;
 
         int syncInfos = data.ReadInt32();
         var initialOpinions = new List<ClientSyncOpinion>(syncInfos);
