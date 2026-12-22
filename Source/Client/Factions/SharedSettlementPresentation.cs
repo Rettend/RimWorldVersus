@@ -16,6 +16,9 @@ static class SharedSettlementPresentation
     static World cachedWorld;
     static int refreshedFrame = -1;
     static Dictionary<Settlement, SharedSettlementAppearance> appearances = new();
+    static Dictionary<Settlement, SharedSettlementAppearance> nextAppearances = new();
+    static readonly List<Faction> playerFactions = new();
+    static readonly List<Faction> participants = new();
 
     internal static void Refresh()
     {
@@ -37,53 +40,79 @@ static class SharedSettlementPresentation
         if (!active && appearances.Count == 0)
             return;
 
-        var participants = new Dictionary<Settlement, List<Faction>>();
+        // Recheck live membership rather than caching by tick: visitors can
+        // spawn, leave or change faction while paused, as can saved starts and
+        // faction colors. Reuse the scratch storage on unchanged frames.
+        nextAppearances.Clear();
         if (active)
         {
             // Never order by OfPlayer, client identity, faction name or relation.
             // Both clients retain the same left-to-right segments after rejoin.
-            foreach (var faction in Find.FactionManager.AllFactions
-                         .Where(f => f.IsPlayer && !f.defeated && f != Multiplayer.WorldComp.spectatorFaction)
-                         .OrderBy(f => f.loadID))
-            foreach (var map in SharedMapFactionArrival.FactionMaps(faction))
+            RefreshPlayerFactions();
+
+            foreach (var map in Find.Maps)
             {
                 if (map.Parent is not Settlement settlement || settlement.Faction?.IsPlayer != true)
                     continue;
-                if (!participants.TryGetValue(settlement, out var factions))
-                    participants.Add(settlement, factions = new List<Faction>());
-                factions.Add(faction);
+
+                participants.Clear();
+                foreach (var faction in playerFactions)
+                    if (SharedMapFactionArrival.IsFactionMap(faction, map))
+                        participants.Add(faction);
+                if (participants.Count < 2)
+                    continue;
+
+                if (appearances.TryGetValue(settlement, out var appearance) && appearance.Matches(participants))
+                    nextAppearances.Add(settlement, appearance);
+                else
+                    nextAppearances.Add(settlement, new SharedSettlementAppearance(participants));
             }
         }
 
-        var next = new Dictionary<Settlement, SharedSettlementAppearance>();
         bool changed = false;
-        foreach (var pair in participants)
-        {
-            if (pair.Value.Count < 2)
-                continue;
-            if (appearances.TryGetValue(pair.Key, out var appearance) && appearance.Matches(pair.Value))
-                next.Add(pair.Key, appearance);
-            else
-            {
-                next.Add(pair.Key, new SharedSettlementAppearance(pair.Value));
-                changed = true;
-            }
-        }
         foreach (var pair in appearances)
         {
-            if (!next.TryGetValue(pair.Key, out var retained) || retained != pair.Value)
+            if (!nextAppearances.TryGetValue(pair.Key, out var retained) || retained != pair.Value)
             {
                 pair.Value.Dispose();
                 changed = true;
             }
         }
-        appearances = next;
+        changed |= nextAppearances.Count != appearances.Count;
+        (appearances, nextAppearances) = (nextAppearances, appearances);
+        nextAppearances.Clear();
 
         // Settlements are printed into a static world mesh. Updating only the
         // expanded GUI texture would leave the close-zoom icon in its old color.
         if (changed)
             world?.renderer.Notify_StaticWorldObjectPosChanged();
     }
+
+    static void RefreshPlayerFactions()
+    {
+        var allFactions = Find.FactionManager.AllFactionsListForReading;
+        for (int i = playerFactions.Count - 1; i >= 0; i--)
+        {
+            var faction = playerFactions[i];
+            if (!Eligible(faction) || !allFactions.Contains(faction))
+                playerFactions.RemoveAt(i);
+        }
+        foreach (var faction in allFactions)
+        {
+            if (!Eligible(faction) || playerFactions.Contains(faction))
+                continue;
+
+            // IDs are stable for a world's lifetime. Keep the existing order
+            // and insert only new participants, without per-frame sort helpers.
+            int index = playerFactions.Count;
+            while (index > 0 && playerFactions[index - 1].loadID > faction.loadID)
+                index--;
+            playerFactions.Insert(index, faction);
+        }
+    }
+
+    static bool Eligible(Faction faction) =>
+        faction.IsPlayer && !faction.defeated && faction != Multiplayer.WorldComp.spectatorFaction;
 
     internal static bool TryGet(WorldObject worldObject, out SharedSettlementAppearance appearance)
     {
@@ -99,6 +128,9 @@ static class SharedSettlementPresentation
         foreach (var appearance in appearances.Values)
             appearance.Dispose();
         appearances.Clear();
+        nextAppearances.Clear();
+        playerFactions.Clear();
+        participants.Clear();
         cachedWorld = null;
         refreshedFrame = -1;
     }
@@ -131,8 +163,15 @@ sealed class SharedSettlementAppearance : IDisposable
         if (other.Count != factions.Length)
             return false;
         for (int i = 0; i < factions.Length; i++)
-            if (factions[i] != other[i] || !colors[i].Equals((Color32)other[i].Color))
+        {
+            if (factions[i] != other[i])
                 return false;
+            // This Unity version has no typed Color32.Equals overload; calling
+            // Equals would box colors on every unchanged settlement frame.
+            var color = (Color32)other[i].Color;
+            if (colors[i].r != color.r || colors[i].g != color.g || colors[i].b != color.b || colors[i].a != color.a)
+                return false;
+        }
         return true;
     }
 

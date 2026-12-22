@@ -218,6 +218,9 @@ namespace Multiplayer.Client
             if (Scribe.mode == LoadSaveMode.LoadingVars)
             {
                 factionData[currentFactionId] = FactionMapData.NewFromMap(map, currentFactionId);
+                // During deep load this comp is not in game.mapComps yet, so
+                // faction nodes cannot resolve it through map.MpComp().
+                NativeMapIncidentState.RegisterMapManagers(this);
             }
 
             if (Scribe.mode == LoadSaveMode.ResolvingCrossRefs && !factionIncidentState)

@@ -29,7 +29,8 @@ namespace Multiplayer.Client
                     using var maps = allMaps ? NativeMapIncidentState.EnterAllMapManagers(faction) : null;
                     // Even the current faction needs its managers applied: a
                     // map tick starts in the physical settlement owner's context.
-                    map.PushFaction(faction, force: true);
+                    var factionMap = allMaps ? null : map;
+                    factionMap.PushFaction(faction, force: true);
                     try
                     {
                         dataProcessor(data);
@@ -40,7 +41,7 @@ namespace Multiplayer.Client
                     }
                     finally
                     {
-                        map.PopFaction();
+                        factionMap.PopFaction();
                     }
                 }
             }

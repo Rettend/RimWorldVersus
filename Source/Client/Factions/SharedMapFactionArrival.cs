@@ -334,9 +334,31 @@ public static class SharedMapFactionArrival
             Messages.Message(reason, MessageTypeDefOf.RejectInput, false);
     }
 
-    public static IEnumerable<Map> FactionMaps(Faction faction) => Find.Maps.Where(map => map.ParentFaction == faction ||
-        Find.World.GetComponent<SharedMapFactionStarts>().starts.Any(s => s.factionId == faction.loadID && s.mapId == map.uniqueID) ||
-        map.mapPawns.AllPawnsSpawned.Any(p => p.Faction == faction));
+    public static IEnumerable<Map> FactionMaps(Faction faction)
+    {
+        foreach (var map in Find.Maps)
+            if (IsFactionMap(faction, map))
+                yield return map;
+    }
+
+    // The caller supplies a loaded map. Test that map directly instead of
+    // discovering a faction's maps (and scanning every earlier map's pawns).
+    internal static bool IsFactionMap(Faction faction, Map map)
+    {
+        if (map.ParentFaction == faction)
+            return true;
+
+        foreach (var start in Find.World.GetComponent<SharedMapFactionStarts>().starts)
+            if (start.factionId == faction.loadID && start.mapId == map.uniqueID)
+                return true;
+
+        // AllPawnsSpawned is IReadOnlyList: foreach would box its enumerator.
+        var pawns = map.mapPawns.AllPawnsSpawned;
+        for (int i = 0; i < pawns.Count; i++)
+            if (pawns[i].Faction == faction)
+                return true;
+        return false;
+    }
 }
 
 public class SharedMapFactionStarts(World world) : WorldComponent(world)

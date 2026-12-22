@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -31,13 +32,11 @@ static class OpponentBlueprints
         return source != null && IsReadOnlyForCurrentFaction(InstallBlueprintUtility.ExistingBlueprintFor(source));
     }
 
-    internal static List<object> EditableSelectedObjects(Selector selector)
-    {
-        if (Multiplayer.Client == null)
-            return selector.SelectedObjects;
-
-        return selector.SelectedObjects.Where(obj => !IsReadOnlyForCurrentFaction(obj as Thing)).ToList();
-    }
+    // Both native loops skip objects of an unrelated type, including null.
+    // Filter their current item, not a copy of the entire selection for every
+    // selected storage member. OfPlayer is the command faction during replay.
+    internal static object EditableSelectedObject(object selectedObject) =>
+        IsReadOnlyForCurrentFaction(selectedObject as Thing) ? null : selectedObject;
 }
 
 // Include storage blueprints and mod subclasses: their overrides can add editing
@@ -136,18 +135,21 @@ static class OpponentBlueprintSelectedEditsPatch
 
     static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
-        var selectedObjects = AccessTools.PropertyGetter(typeof(Selector), nameof(Selector.SelectedObjects));
-        var editableObjects = AccessTools.Method(typeof(OpponentBlueprints), nameof(OpponentBlueprints.EditableSelectedObjects));
+        var selectedObject = AccessTools.PropertyGetter(typeof(List<object>.Enumerator), nameof(List<object>.Enumerator.Current));
+        var editableObject = AccessTools.Method(typeof(OpponentBlueprints), nameof(OpponentBlueprints.EditableSelectedObject));
 
+        int filtered = 0;
         foreach (var instruction in instructions)
         {
-            if (instruction.Calls(selectedObjects))
-            {
-                instruction.opcode = OpCodes.Call;
-                instruction.operand = editableObjects;
-            }
             yield return instruction;
+            if (instruction.Calls(selectedObject))
+            {
+                yield return new CodeInstruction(OpCodes.Call, editableObject);
+                filtered++;
+            }
         }
+        if (filtered != 1)
+            throw new InvalidOperationException($"Expected one selected-object loop, found {filtered}.");
     }
 }
 

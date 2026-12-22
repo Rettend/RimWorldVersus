@@ -54,12 +54,20 @@ static class SharedBattlefieldNotifications
         !parms.questTag.NullOrEmpty() || !parms.customLetterLabel.NullOrEmpty() ||
         !parms.customLetterText.NullOrEmpty() || parms.customLetterDef != null;
 
-    internal static Faction[] Participants(Map map) => Find.FactionManager.AllFactions
-        .Where(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction &&
-            Multiplayer.WorldComp.factionData.ContainsKey(f.loadID) &&
-            map.MpComp().factionData.ContainsKey(f.loadID) &&
-            SharedMapFactionArrival.FactionMaps(f).Contains(map))
-        .OrderBy(f => f.loadID).ToArray();
+    internal static Faction[] Participants(Map map)
+    {
+        if (!Find.Maps.Contains(map))
+            return Array.Empty<Faction>();
+
+        // Also used by synchronized letter forwarding: retain deterministic
+        // ordering and never reuse a local UI-frame membership cache here.
+        return Find.FactionManager.AllFactions
+            .Where(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction &&
+                Multiplayer.WorldComp.factionData.ContainsKey(f.loadID) &&
+                map.MpComp().factionData.ContainsKey(f.loadID) &&
+                SharedMapFactionArrival.IsFactionMap(f, map))
+            .OrderBy(f => f.loadID).ToArray();
+    }
 
     internal static void Forward(LetterStack stack, Letter letter, string debugInfo, int delayTicks, bool playSound)
     {
@@ -245,18 +253,25 @@ static class SharedBattlefieldNotificationsFireAlert
             Multiplayer.RealPlayerFaction == null || Multiplayer.RealPlayerFaction == Multiplayer.WorldComp.spectatorFaction)
             return;
 
-        foreach (var map in SharedMapFactionArrival.FactionMaps(Multiplayer.RealPlayerFaction))
+        foreach (var map in Find.Maps)
         {
+            var fires = map.listerThings.ThingsOfDef(ThingDefOf.Fire);
+            if (fires.Count == 0 || !SharedMapFactionArrival.IsFactionMap(Multiplayer.RealPlayerFaction, map))
+                continue;
+
             var participants = SharedBattlefieldNotifications.Participants(map);
             if (participants.Length < 2)
                 continue;
 
-            foreach (var thing in map.listerThings.ThingsOfDef(ThingDefOf.Fire))
+            var factionData = map.MpComp().factionData;
+            foreach (var thing in fires)
             {
                 if (thing.Position.Fogged(map))
                     continue;
-                if (participants.Any(f => map.MpComp().factionData[f.loadID].areaManager.Home[thing.Position]))
+                foreach (var faction in participants)
                 {
+                    if (!factionData[faction.loadID].areaManager.Home[thing.Position])
+                        continue;
                     __result = (Fire)thing;
                     return;
                 }

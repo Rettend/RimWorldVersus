@@ -25,7 +25,7 @@ internal static class SharedMapIncidentContextWorkerPatch
     internal static void Prefix(IncidentWorker __instance, IncidentParms parms, out SharedMapIncidentContext.Scope __state) =>
         __state = SharedMapIncidentContext.EnterIncident(__instance, parms);
 
-    internal static void Finalizer(SharedMapIncidentContext.Scope __state) => __state?.Dispose();
+    internal static void Finalizer(SharedMapIncidentContext.Scope __state) => __state.Dispose();
 }
 
 [HarmonyPatch(typeof(LordManager), nameof(LordManager.AddLord))]
@@ -54,7 +54,7 @@ internal static class SharedMapIncidentContextLordPatch
     internal static void Prefix(Lord __instance, out SharedMapIncidentContext.Scope __state) =>
         __state = SharedMapIncidentContext.EnterLord(__instance);
 
-    internal static void Finalizer(SharedMapIncidentContext.Scope __state) => __state?.Dispose();
+    internal static void Finalizer(SharedMapIncidentContext.Scope __state) => __state.Dispose();
 }
 
 [HarmonyPatch]
@@ -72,7 +72,7 @@ internal static class SharedMapIncidentContextPawnPatch
     internal static void Prefix(Pawn __instance, out SharedMapIncidentContext.Scope __state) =>
         __state = SharedMapIncidentContext.EnterPawn(__instance);
 
-    internal static void Finalizer(SharedMapIncidentContext.Scope __state) => __state?.Dispose();
+    internal static void Finalizer(SharedMapIncidentContext.Scope __state) => __state.Dispose();
 }
 
 [HarmonyPatch]
@@ -92,5 +92,5 @@ internal static class SharedMapIncidentContextJobPatch
     // The existing Start/End/Override finalizers run at normal priority and must
     // pop after this inner receiving context, not before it.
     [HarmonyPriority(Priority.High)]
-    internal static void Finalizer(SharedMapIncidentContext.Scope __state) => __state?.Dispose();
+    internal static void Finalizer(SharedMapIncidentContext.Scope __state) => __state.Dispose();
 }

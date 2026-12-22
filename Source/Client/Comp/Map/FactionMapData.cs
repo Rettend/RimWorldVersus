@@ -73,6 +73,7 @@ public class FactionMapData : IExposable
             planManager ??= new PlanManager(map);
             storyState ??= new StoryState(map);
             damageWatcher ??= new DamageWatcher();
+            NativeMapIncidentState.RegisterManagers(this);
         }
 
         ExposeActor.OnPostInit(() => map.PopFaction());
@@ -80,12 +81,14 @@ public class FactionMapData : IExposable
 
     public static FactionMapData New(int factionId, Map map)
     {
-        return new FactionMapData(factionId, map);
+        var data = new FactionMapData(factionId, map);
+        NativeMapIncidentState.RegisterManagers(data);
+        return data;
     }
 
     public static FactionMapData NewFromMap(Map map, int factionId)
     {
-        return new FactionMapData(map)
+        var data = new FactionMapData(map)
         {
             factionId = factionId,
 
@@ -103,5 +106,7 @@ public class FactionMapData : IExposable
             listerMergeables = map.listerMergeables,
             wealthWatcher = map.wealthWatcher,
         };
+        NativeMapIncidentState.RegisterManagers(data);
+        return data;
     }
 }

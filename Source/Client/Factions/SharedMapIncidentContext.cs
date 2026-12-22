@@ -18,14 +18,25 @@ internal static class SharedMapIncidentContext
 
     private static readonly ConditionalWeakTable<Lord, Receiver> receivers = new();
 
-    [ThreadStatic] private static Scope current;
+    private sealed class ManagerFaction
+    {
+        internal int id;
+    }
+
+    // SortedDictionary's enumerator allocates its traversal stack. Resolve a
+    // manager only once, then validate the association against the live data.
+    private static readonly ConditionalWeakTable<object, ManagerFaction> mapFactions = new();
+    private static readonly ConditionalWeakTable<object, ManagerFaction> worldFactions = new();
+
+    [ThreadStatic] private static Frame current;
+    [ThreadStatic] private static Frame available;
 
     // Deliberately no fallback to OfPlayer, ParentFaction or the local client.
     // Destination adapters may only use an explicitly tracked execution scope.
     internal static Faction ReceivingFaction(Map map) =>
         map != null && current?.map == map ? current.faction : null;
 
-    internal static bool IsSharedResident(Map map, Faction faction)
+    private static Settlement ReceivingSettlement(Map map, Faction faction)
     {
         if (Multiplayer.Client == null || Multiplayer.game?.gameComp?.multifaction != true ||
             faction?.IsPlayer != true || faction.defeated ||
@@ -33,30 +44,45 @@ internal static class SharedMapIncidentContext
             map == null || map.Disposed || map.IsPocketMap ||
             map.info?.parent is not Settlement settlement || settlement.def?.canBePlayerHome != true ||
             settlement.Faction?.IsPlayer != true || Find.Maps?.Contains(map) != true || Find.World == null)
+            return null;
+
+        return settlement;
+    }
+
+    internal static bool IsSharedResident(Map map, Faction faction)
+    {
+        var settlement = ReceivingSettlement(map, faction);
+        if (settlement == null)
             return false;
 
         var starts = Find.World.GetComponent<SharedMapFactionStarts>()?.starts;
         if (starts == null)
             return false;
 
-        bool hasOtherResident = false;
-        bool isResident = faction == settlement.Faction;
+        bool owner = faction == settlement.Faction;
         foreach (var start in starts)
         {
             if (start == null || start.mapId != map.uniqueID || start.factionId == settlement.Faction.loadID)
                 continue;
 
+            // A non-owner's own valid start proves both residence and sharing.
+            // Do not resolve every unrelated resident before finding that start.
+            if (!owner)
+            {
+                if (start.factionId == faction.loadID && Find.FactionManager.GetById(start.factionId) == faction)
+                    return true;
+                continue;
+            }
+
             var resident = Find.FactionManager.GetById(start.factionId);
             if (resident?.IsPlayer != true || resident.defeated || resident == Multiplayer.game.worldComp?.spectatorFaction)
                 continue;
 
-            hasOtherResident = true;
-            if (resident == faction)
-                isResident = true;
+            return true;
         }
 
         // In particular, leave an ordinary owner-only settlement unchanged.
-        return hasOtherResident && isResident;
+        return false;
     }
 
     internal static Scope EnterIncident(IncidentWorker worker, IncidentParms parms)
@@ -66,7 +92,7 @@ internal static class SharedMapIncidentContext
 
         var map = parms.target as Map;
         var faction = Faction.OfPlayerSilentFail;
-        return IsSharedResident(map, faction) ? new Scope(map, faction, parms) : Suppress();
+        return IsSharedResident(map, faction) ? Enter(map, faction, parms) : Suppress();
     }
 
     internal static void CaptureLord(LordManager manager, Lord lord)
@@ -83,8 +109,14 @@ internal static class SharedMapIncidentContext
     internal static Scope EnterLord(Lord lord)
     {
         if (lord?.lordManager != null && receivers.TryGetValue(lord, out var receiver) &&
-            lord.faction?.IsPlayer == false && IsSharedResident(lord.Map, receiver.faction))
-            return new Scope(lord.Map, receiver.faction);
+            lord.faction?.IsPlayer == false &&
+            // Tick -> job tracker and Lord -> signal callbacks are one native
+            // execution. Reuse its residency decision, not a creation frame or
+            // another group's context. An outer entry always validates afresh.
+            (current?.lord == lord && current.map == lord.Map && current.faction == receiver.faction &&
+                ReceivingSettlement(lord.Map, receiver.faction) != null ||
+                IsSharedResident(lord.Map, receiver.faction)))
+            return Enter(lord.Map, receiver.faction, lord: lord);
 
         return Suppress();
     }
@@ -101,7 +133,7 @@ internal static class SharedMapIncidentContext
     }
 
     // A nested untracked pawn/Lord must not borrow a different group's receiver.
-    private static Scope Suppress() => current == null ? null : new Scope(null, null);
+    private static Scope Suppress() => current == null ? default : Enter(null, null);
 
     internal static void ExposeReceiver(Lord lord)
     {
@@ -118,55 +150,141 @@ internal static class SharedMapIncidentContext
         Scribe_References.Look(ref receiver.faction, "mpSharedIncidentReceivingFaction");
     }
 
-    internal sealed class Scope : IDisposable
+    private static Scope Enter(Map map, Faction faction, IncidentParms incidentParms = null, Lord lord = null)
     {
-        internal readonly Map map;
-        internal readonly Faction faction;
-        internal readonly IncidentParms incidentParms;
+        var frame = available;
+        if (frame == null)
+            frame = new Frame();
+        else
+            available = frame.parent;
 
-        private readonly Scope parent;
-        private readonly Faction previousMapFaction;
-        private readonly Faction previousWorldFaction;
-        private bool pushed;
-        private bool disposed;
-
-        internal Scope(Map map, Faction faction, IncidentParms incidentParms = null)
+        frame.parent = current;
+        frame.map = map;
+        frame.faction = faction;
+        frame.incidentParms = incidentParms;
+        frame.lord = lord;
+        frame.generation++;
+        frame.active = true;
+        try
         {
-            this.map = map;
-            this.faction = faction;
-            this.incidentParms = incidentParms;
-            parent = current;
+            frame.Apply();
+            current = frame;
+            return new Scope(frame);
+        }
+        catch
+        {
+            frame.Release();
+            throw;
+        }
+    }
 
+    internal readonly struct Scope : IDisposable
+    {
+        private readonly Frame frame;
+        private readonly ulong generation;
+
+        internal Scope(Frame frame)
+        {
+            this.frame = frame;
+            generation = frame.generation;
+        }
+
+        public void Dispose()
+        {
+            // Copies and stale Harmony state cannot dispose a recycled frame.
+            if (frame == null || !frame.active || frame.generation != generation)
+                return;
+            if (current != frame)
+                throw new InvalidOperationException("Incident scopes must be disposed in reverse entry order.");
+
+            frame.active = false;
+            try
+            {
+                if (frame.pushed)
+                    frame.RestoreFaction();
+            }
+            finally
+            {
+                current = frame.parent;
+                frame.Release();
+            }
+        }
+    }
+
+    internal sealed class Frame
+    {
+        internal Map map;
+        internal Faction faction;
+        internal IncidentParms incidentParms;
+        internal Lord lord;
+        internal Frame parent;
+        internal ulong generation;
+        internal bool active;
+        internal bool pushed;
+        private Faction previousMapFaction;
+        private Faction previousWorldFaction;
+
+        internal void Apply()
+        {
             if (faction != null)
             {
                 // Native pawn/job/Lord calls nest frequently. Keep a frame (so
                 // nested creation cannot be mistaken for the worker itself),
-                // but avoid swapping the same managers again.
-                if (parent?.map == map && parent.faction == faction && Faction.OfPlayerSilentFail == faction)
-                {
-                    current = this;
+                // but avoid swapping managers already selected for the receiver.
+                var mapComp = map.MpComp();
+                var worldComp = Multiplayer.WorldComp;
+                if (parent?.map == map && parent.faction == faction && Faction.OfPlayerSilentFail == faction &&
+                    (mapComp == null || mapComp.factionData.TryGetValue(faction.loadID, out var mapData) &&
+                        ReferenceEquals(mapData.designationManager, map.designationManager)) &&
+                    (worldComp == null || worldComp.factionData.TryGetValue(faction.loadID, out var worldData) &&
+                        ReferenceEquals(worldData.storyteller, Current.Game.storyteller)))
                     return;
-                }
 
                 // The world storyteller pass need not have selected this map's
                 // managers. Remember their actual context, not just OfPlayer.
-                var mapComp = map.MpComp();
                 if (mapComp != null)
-                    foreach (var entry in mapComp.factionData)
-                        if (ReferenceEquals(entry.Value.designationManager, map.designationManager))
-                        {
-                            previousMapFaction = Find.FactionManager.GetById(entry.Key);
-                            break;
-                        }
+                {
+                    var manager = map.designationManager;
+                    if (manager != null && mapFactions.TryGetValue(manager, out var cached) &&
+                        mapComp.factionData.TryGetValue(cached.id, out var data) && ReferenceEquals(data.designationManager, manager))
+                        previousMapFaction = Find.FactionManager.GetById(cached.id);
+                    else
+                    {
+                        foreach (var entry in mapComp.factionData)
+                            if (ReferenceEquals(entry.Value.designationManager, manager))
+                            {
+                                previousMapFaction = Find.FactionManager.GetById(entry.Key);
+                                if (manager != null)
+                                {
+                                    mapFactions.Remove(manager);
+                                    mapFactions.Add(manager, new ManagerFaction { id = entry.Key });
+                                }
+                                break;
+                            }
+                    }
+                }
 
-                var worldComp = Multiplayer.WorldComp;
                 if (worldComp != null)
-                    foreach (var entry in worldComp.factionData)
-                        if (ReferenceEquals(entry.Value.storyteller, Current.Game.storyteller))
-                        {
-                            previousWorldFaction = Find.FactionManager.GetById(entry.Key);
-                            break;
-                        }
+                {
+                    var manager = Current.Game.storyteller;
+                    if (manager != null && worldFactions.TryGetValue(manager, out var cached) &&
+                        worldComp.factionData.TryGetValue(cached.id, out var data) && ReferenceEquals(data.storyteller, manager))
+                        previousWorldFaction = Find.FactionManager.GetById(cached.id);
+                    else
+                    {
+                        foreach (var entry in worldComp.factionData)
+                            if (ReferenceEquals(entry.Value.storyteller, manager))
+                            {
+                                previousWorldFaction = Find.FactionManager.GetById(entry.Key);
+                                if (manager != null)
+                                {
+                                    worldFactions.Remove(manager);
+                                    worldFactions.Add(manager, new ManagerFaction { id = entry.Key });
+                                }
+                                break;
+                            }
+                    }
+                }
 
                 try
                 {
@@ -183,27 +301,21 @@ internal static class SharedMapIncidentContext
                     throw;
                 }
             }
-
-            current = this;
         }
 
-        public void Dispose()
+        internal void Release()
         {
-            if (disposed)
-                return;
-            disposed = true;
-            try
-            {
-                if (pushed)
-                    RestoreFaction();
-            }
-            finally
-            {
-                current = parent;
-            }
+            active = false;
+            pushed = false;
+            map = null;
+            faction = previousMapFaction = previousWorldFaction = null;
+            incidentParms = null;
+            lord = null;
+            parent = available;
+            available = this;
         }
 
-        private void RestoreFaction()
+        internal void RestoreFaction()
         {
             try
             {

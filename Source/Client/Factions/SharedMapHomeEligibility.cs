@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
@@ -27,8 +26,17 @@ internal static class SharedMapHomeEligibility
         // Saved starts establish residence even while all colonists are away.
         // FactionMaps also includes visiting pawns, so it is deliberately not
         // used here. Existing saves/rejoins need no new state or migration.
-        return Find.World.GetComponent<SharedMapFactionStarts>()?.starts?.Any(start =>
-            start != null && start.factionId == faction.loadID && start.mapId == map.uniqueID) == true;
+        var starts = Find.World.GetComponent<SharedMapFactionStarts>()?.starts;
+        if (starts == null)
+            return false;
+
+        for (int i = 0; i < starts.Count; i++)
+        {
+            var start = starts[i];
+            if (start != null && start.factionId == faction.loadID && start.mapId == map.uniqueID)
+                return true;
+        }
+        return false;
     }
 
     internal static IEnumerable<IncidentTargetTagDef> HomeTags(IEnumerable<IncidentTargetTagDef> tags)

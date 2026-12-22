@@ -45,8 +45,46 @@ namespace RimWorldVersus
     // registered methods/delegates; their normal synchronization stays intact.
     internal static class BillOwnershipMenus
     {
+        // Drawing happens on every IMGUI event, but only a menu needs a captured
+        // source that survives the frame. Use a value-type drawing context.
+        internal readonly struct EditContext
+        {
+            private readonly Building originalBuilding;
+            private readonly Bill_Production originalBill;
+            private readonly bool fromTab;
+
+            internal bool HasSource => fromTab || originalBill != null;
+
+            internal EditContext(Building building)
+            {
+                originalBuilding = building;
+                originalBill = null;
+                fromTab = true;
+            }
+
+            internal EditContext(Bill_Production bill)
+            {
+                originalBuilding = null;
+                originalBill = bill;
+                fromTab = false;
+            }
+
+            internal bool CanEdit()
+            {
+                if (fromTab)
+                {
+                    Building_WorkTable selected = Find.Selector.SingleSelectedThing as Building_WorkTable;
+                    return !BillOwnership.IsReadOnly(originalBuilding) && selected != null &&
+                        !BillOwnership.IsReadOnly(selected);
+                }
+
+                Building building = originalBill?.billStack?.billGiver as Building;
+                return building != null && !BillOwnership.IsReadOnly(building);
+            }
+        }
+
         [ThreadStatic]
-        internal static Func<bool> CanEdit;
+        internal static EditContext Current;
 
         private static readonly AccessTools.FieldRef<FloatMenu, List<FloatMenuOption>> Options =
             AccessTools.FieldRefAccess<FloatMenu, List<FloatMenuOption>>("options");
@@ -56,8 +94,8 @@ namespace RimWorldVersus
 
         internal static void Guard(FloatMenu menu)
         {
-            Func<bool> canEdit = CanEdit;
-            if (canEdit == null || !BillOwnership.Active)
+            EditContext context = Current;
+            if (!context.HasSource || !BillOwnership.Active)
                 return;
 
             foreach (FloatMenuOption option in Options(menu))
@@ -65,28 +103,32 @@ namespace RimWorldVersus
                 if (option.action == null || GuardedOptions.TryGetValue(option, out _))
                     continue;
 
-                Action action = option.action;
-                option.action = () =>
-                {
-                    if (BillOwnership.Active && !canEdit())
-                    {
-                        BillOwnership.RejectEdit();
-                        return;
-                    }
-
-                    Func<bool> previous = CanEdit;
-                    CanEdit = canEdit;
-                    try
-                    {
-                        action();
-                    }
-                    finally
-                    {
-                        CanEdit = previous;
-                    }
-                };
+                option.action = GuardAction(option.action, context);
                 GuardedOptions.Add(option, new object());
             }
+        }
+
+        private static Action GuardAction(Action action, EditContext context)
+        {
+            return () =>
+            {
+                if (BillOwnership.Active && !context.CanEdit())
+                {
+                    BillOwnership.RejectEdit();
+                    return;
+                }
+
+                EditContext previous = Current;
+                Current = context;
+                try
+                {
+                    action();
+                }
+                finally
+                {
+                    Current = previous;
+                }
+            };
         }
     }
 
@@ -96,9 +138,9 @@ namespace RimWorldVersus
     [HarmonyPatch(typeof(ITab_Bills), "FillTab")]
     internal static class BillOwnershipTabPatch
     {
-        private static bool Prefix(out Func<bool> __state)
+        private static bool Prefix(out BillOwnershipMenus.EditContext __state)
         {
-            __state = BillOwnershipMenus.CanEdit;
+            __state = BillOwnershipMenus.Current;
             if (!BillOwnership.Active)
                 return true;
 
@@ -112,18 +154,13 @@ namespace RimWorldVersus
             // Per-bill menus capture the original bill; Add bill instead resolves
             // SelTable at click time. Both the original and current selection
             // must remain editable, so neither kind can target an enemy bench.
-            BillOwnershipMenus.CanEdit = () =>
-            {
-                Building_WorkTable selected = Find.Selector.SingleSelectedThing as Building_WorkTable;
-                return !BillOwnership.IsReadOnly(building) && selected != null &&
-                    !BillOwnership.IsReadOnly(selected);
-            };
+            BillOwnershipMenus.Current = new BillOwnershipMenus.EditContext(building);
             return true;
         }
 
-        private static Exception Finalizer(Exception __exception, Func<bool> __state)
+        private static Exception Finalizer(Exception __exception, BillOwnershipMenus.EditContext __state)
         {
-            BillOwnershipMenus.CanEdit = __state;
+            BillOwnershipMenus.Current = __state;
             return __exception;
         }
     }
@@ -133,9 +170,9 @@ namespace RimWorldVersus
     [HarmonyPatch(typeof(Dialog_BillConfig), nameof(Dialog_BillConfig.DoWindowContents))]
     internal static class BillOwnershipConfigPatch
     {
-        private static bool Prefix(Rect inRect, Bill_Production ___bill, out Func<bool> __state)
+        private static bool Prefix(Rect inRect, Bill_Production ___bill, out BillOwnershipMenus.EditContext __state)
         {
-            __state = BillOwnershipMenus.CanEdit;
+            __state = BillOwnershipMenus.Current;
             if (!BillOwnership.Active)
                 return true;
 
@@ -148,18 +185,14 @@ namespace RimWorldVersus
             // Medical bills and non-building bill givers are outside this fix.
             if (___bill.billStack?.billGiver is Building)
             {
-                BillOwnershipMenus.CanEdit = () =>
-                {
-                    Building building = ___bill.billStack?.billGiver as Building;
-                    return building != null && !BillOwnership.IsReadOnly(building);
-                };
+                BillOwnershipMenus.Current = new BillOwnershipMenus.EditContext(___bill);
             }
             return true;
         }
 
-        private static Exception Finalizer(Exception __exception, Func<bool> __state)
+        private static Exception Finalizer(Exception __exception, BillOwnershipMenus.EditContext __state)
         {
-            BillOwnershipMenus.CanEdit = __state;
+            BillOwnershipMenus.Current = __state;
             return __exception;
         }
     }
@@ -169,7 +202,7 @@ namespace RimWorldVersus
     {
         private static void Prefix(Window window)
         {
-            // No other menus are touched: CanEdit exists only while drawing the
+            // No other menus are touched: a context exists only while drawing the
             // bill UI or invoking one of its guarded local menu callbacks.
             if (window is FloatMenu menu)
                 BillOwnershipMenus.Guard(menu);
