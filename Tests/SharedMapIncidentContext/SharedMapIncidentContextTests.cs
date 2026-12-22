@@ -79,6 +79,15 @@ Check(!SharedMapIncidentContext.IsSharedResident(map, visitor), "Visiting pawns 
 Check(!SharedMapIncidentContext.IsSharedResident(map, spectator), "A spectator is not a receiving colony.");
 Check(!SharedMapIncidentContext.IsSharedResident(map, npc), "The NPC source is not a receiving colony.");
 var starts = Find.World.starts.starts;
+Find.World.starts.starts = [
+    new SharedMapFactionStart { factionId = npc.loadID, mapId = map.uniqueID },
+    new SharedMapFactionStart { factionId = visitor.loadID, mapId = map.uniqueID },
+    .. starts
+];
+int residentLookups = Find.FactionManager.lookups;
+Check(SharedMapIncidentContext.IsSharedResident(map, resident), "A matching saved start remains resident after unrelated starts.");
+Check(Find.FactionManager.lookups - residentLookups == 1, "A non-owner's residency scan must resolve only its own matching start.");
+Check(!SharedMapIncidentContext.IsSharedResident(map, Player(resident.loadID)), "A stale faction object cannot inherit another live faction's start merely by ID.");
 Find.World.starts.starts = [];
 Check(!SharedMapIncidentContext.IsSharedResident(map, owner), "Ordinary owner-only settlements retain existing behavior.");
 Find.World.starts.starts = [new SharedMapFactionStart { factionId = resident.loadID, mapId = 9 }];
@@ -173,6 +182,25 @@ visitingLord.LordTick();
 Restored(owner, spectator, visitor);
 ResetContext();
 
+// Manager identity caches must be invalidated if live storage remaps a known
+// manager. The global faction and the two actual manager selections are separate.
+var oldOwnerMapData = map.multiplayer.factionData[owner.loadID];
+var oldSpectatorMapData = map.multiplayer.factionData[spectator.loadID];
+var oldOwnerWorldData = Mp.WorldComp.factionData[owner.loadID];
+var oldVisitorWorldData = Mp.WorldComp.factionData[visitor.loadID];
+map.multiplayer.factionData[owner.loadID] = oldSpectatorMapData;
+map.multiplayer.factionData[spectator.loadID] = oldOwnerMapData;
+Mp.WorldComp.factionData[owner.loadID] = oldVisitorWorldData;
+Mp.WorldComp.factionData[visitor.loadID] = oldOwnerWorldData;
+ResetContext(owner, spectator, visitor);
+using (SharedMapIncidentContext.EnterLord(visitingLord)) Context(resident);
+Restored(owner, spectator, visitor);
+map.multiplayer.factionData[owner.loadID] = oldOwnerMapData;
+map.multiplayer.factionData[spectator.loadID] = oldSpectatorMapData;
+Mp.WorldComp.factionData[owner.loadID] = oldOwnerWorldData;
+Mp.WorldComp.factionData[visitor.loadID] = oldVisitorWorldData;
+ResetContext();
+
 var pawn = new Pawn { Faction = npc, Map = map, lord = visitingLord };
 visitingLord.ownedPawns.Add(pawn);
 var jobs = new Pawn_JobTracker(pawn);
@@ -209,6 +237,23 @@ Fixture.PawnAction = (p, _) =>
     }
     Context(resident);
     opponentPawn.Tick();
+    Context(resident);
+};
+pawn.Tick();
+Restored();
+var untrackedPawn = new Pawn { Faction = npc, Map = map };
+var otherTrackedPawn = new Pawn { Faction = npc, Map = map, lord = raidingLord };
+Fixture.PawnAction = (p, _) =>
+{
+    if (p == untrackedPawn)
+    {
+        Check(SharedMapIncidentContext.ReceivingFaction(map) == null, "A nested untracked NPC pawn cannot borrow a tracked pawn's receiving context.");
+        return;
+    }
+    if (p == otherTrackedPawn) { Context(owner); return; }
+    Context(resident);
+    untrackedPawn.Tick();
+    otherTrackedPawn.Tick();
     Context(resident);
 };
 pawn.Tick();
@@ -272,6 +317,125 @@ var scope = SharedMapIncidentContext.EnterLord(visitingLord);
 Context(resident);
 scope.Dispose();
 scope.Dispose();
+Restored();
+
+// Struct copies stay idempotent even after their pooled frame is reused.
+var stale = scope;
+var reused = SharedMapIncidentContext.EnterLord(visitingLord);
+stale.Dispose();
+Context(resident);
+reused.Dispose();
+Restored();
+default(SharedMapIncidentContext.Scope).Dispose();
+
+var outer = SharedMapIncidentContext.EnterLord(visitingLord);
+var inner = SharedMapIncidentContext.EnterPawn(pawn);
+try { outer.Dispose(); throw new Exception("Expected out-of-order disposal rejection"); }
+catch (InvalidOperationException) { checks++; }
+Context(resident);
+inner.Dispose();
+outer.Dispose();
+Restored();
+
+// A matching OfPlayer alone is insufficient: another native scope may have
+// selected different managers while this Lord's execution remains on the stack.
+using (SharedMapIncidentContext.EnterLord(visitingLord))
+{
+    map.multiplayer.SetFaction(spectator);
+    Mp.WorldComp.SetFaction(visitor);
+    using (SharedMapIncidentContext.EnterLord(visitingLord)) Context(resident);
+    Check(Faction.OfPlayer == resident, "Nested manager selection preserves the incoming global faction.");
+    Check(ReferenceEquals(map.designationManager, map.multiplayer.factionData[spectator.loadID].designationManager), "Nested execution restores its actual incoming map managers.");
+    Check(ReferenceEquals(Current.Game.storyteller, Mp.WorldComp.factionData[visitor.loadID].storyteller), "Nested execution restores its independent incoming world managers.");
+}
+Restored();
+
+Fixture.ThrowOnWorldSet = true;
+try { SharedMapIncidentContext.EnterLord(visitingLord); throw new Exception("Expected world setter failure"); }
+catch (InvalidOperationException) { checks++; }
+Restored();
+scope = SharedMapIncidentContext.EnterLord(visitingLord);
+Fixture.ThrowOnMapSet = true;
+try { scope.Dispose(); throw new Exception("Expected disposal setter failure"); }
+catch (InvalidOperationException) { checks++; }
+scope.Dispose();
+Restored();
+
+Fixture.PawnAction = null;
+Fixture.LordAction = null;
+using (SharedMapIncidentContext.EnterPawn(pawn))
+{
+    int reads = Find.World.startReads;
+    int lookups = Find.FactionManager.lookups;
+    jobs.JobTrackerTick();
+    jobs.StartJob();
+    visitingLord.ReceiveMemo("nested");
+    Check(Find.World.startReads == reads && Find.FactionManager.lookups == lookups, "Same-Lord pawn/job/signal nesting must not rescan saved starts or resolve factions.");
+    resident.defeated = true;
+    using (SharedMapIncidentContext.EnterPawn(pawn))
+        Check(SharedMapIncidentContext.ReceivingFaction(map) == null, "Defeated receivers must be suppressed even inside a warmed same-Lord execution.");
+    resident.defeated = false;
+    using (SharedMapIncidentContext.EnterLord(untrackedLord))
+        Check(SharedMapIncidentContext.ReceivingFaction(map) == null, "An untracked nested Lord still suppresses a warmed execution frame.");
+    Context(resident);
+}
+Restored();
+
+// Creation privileges do not survive an execution or suppression frame, even
+// when both have the same receiving map/faction as their parent incident.
+var executionCreated = new Lord { faction = npc };
+var suppressedCreated = new Lord { faction = npc };
+ResetContext(resident, owner);
+var creationParms = new IncidentParms { target = map, faction = npc };
+using (SharedMapIncidentContext.EnterIncident(visitorWorker, creationParms))
+{
+    using (SharedMapIncidentContext.EnterLord(visitingLord)) map.lordManager.AddLord(executionCreated);
+    using (SharedMapIncidentContext.EnterLord(untrackedLord)) map.lordManager.AddLord(suppressedCreated);
+    Context(resident);
+}
+using (SharedMapIncidentContext.EnterLord(executionCreated))
+    Check(SharedMapIncidentContext.ReceivingFaction(map) == null, "Nested execution must never inherit its incident parent's capture privileges.");
+using (SharedMapIncidentContext.EnterLord(suppressedCreated))
+    Check(SharedMapIncidentContext.ReceivingFaction(map) == null, "Suppressed creation must remain untracked.");
+Restored(resident, owner);
+ResetContext();
+
+long Allocated(Action action)
+{
+    for (int i = 0; i < 256; i++) action();
+    long before = GC.GetAllocatedBytesForCurrentThread();
+    for (int i = 0; i < 2048; i++) action();
+    return GC.GetAllocatedBytesForCurrentThread() - before;
+}
+long directBytes = Allocated(() =>
+{
+    using var a = SharedMapIncidentContext.EnterPawn(pawn);
+    using var b = SharedMapIncidentContext.EnterPawn(pawn);
+    using var c = SharedMapIncidentContext.EnterLord(visitingLord);
+    using var d = SharedMapIncidentContext.EnterLord(untrackedLord);
+});
+Check(directBytes == 0, $"Warmed outer/nested/suppression scopes must allocate no managed bytes; got {directBytes}.");
+Fixture.PawnAction = (_, method) => { if (method == "Tick") jobs.JobTrackerTick(); };
+long patchedBytes = Allocated(pawn.Tick);
+Check(patchedBytes == 0, $"Warmed production Harmony Pawn.Tick -> JobTrackerTick must allocate no managed bytes; got {patchedBytes}.");
+Fixture.PawnAction = null;
+long lordBytes = Allocated(() => visitingLord.ReceiveMemo("nested"));
+Check(lordBytes == 0, $"Warmed patched outer/nested Lord callbacks must allocate no managed bytes; got {lordBytes}.");
+long incidentBytes = Allocated(() => SharedMapIncidentContext.EnterIncident(visitorWorker, creationParms).Dispose());
+Check(incidentBytes == 0, $"Warmed incident creation scopes must allocate no managed bytes; got {incidentBytes}.");
+Restored();
+ResetContext(owner, spectator, visitor);
+long mismatchedBytes = Allocated(() => SharedMapIncidentContext.EnterLord(visitingLord).Dispose());
+Check(mismatchedBytes == 0, $"Warmed scopes with independent incoming map/world/global contexts must allocate no managed bytes; got {mismatchedBytes}.");
+Restored(owner, spectator, visitor);
+ResetContext();
+
+// Recheck outer eligibility instead of caching residence across game mutations.
+Find.World.starts.starts = [];
+using (SharedMapIncidentContext.EnterPawn(pawn))
+    Check(SharedMapIncidentContext.ReceivingFaction(map) == null, "Removing residence must invalidate the next outer pawn entry.");
+Find.World.starts.starts = starts;
+using (SharedMapIncidentContext.EnterPawn(pawn)) Context(resident);
 Restored();
 
 // Round-trip the receiving and source references through all native scribe passes.

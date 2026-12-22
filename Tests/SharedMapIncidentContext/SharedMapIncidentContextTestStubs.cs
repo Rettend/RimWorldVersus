@@ -14,6 +14,7 @@ internal static class Fixture
     internal static Action<Lord, string> LordAction;
     internal static Action<Pawn, string> PawnAction;
     internal static bool ThrowOnMapSet;
+    internal static bool ThrowOnWorldSet;
 }
 
 namespace RimWorld
@@ -33,7 +34,14 @@ namespace RimWorld
         public Faction ofPlayer;
         public Faction OfPlayer => ofPlayer;
         public List<Faction> factions = [];
-        public Faction GetById(int id) => factions.FirstOrDefault(f => f.loadID == id);
+        public int lookups;
+        public Faction GetById(int id)
+        {
+            lookups++;
+            for (int i = 0; i < factions.Count; i++)
+                if (factions[i].loadID == id) return factions[i];
+            return null;
+        }
     }
     public sealed class IncidentDef { }
     public static class IncidentDefOf
@@ -91,7 +99,8 @@ namespace Verse
     public sealed class World
     {
         public Multiplayer.Client.Factions.SharedMapFactionStarts starts = new();
-        public T GetComponent<T>() where T : class => starts as T;
+        public int startReads;
+        public T GetComponent<T>() where T : class { startReads++; return starts as T; }
     }
     public sealed class Game { public List<Map> Maps = []; public object storyteller; }
     public static class Current { public static Game Game = new(); }
@@ -196,6 +205,7 @@ namespace Multiplayer.Client
         public SortedDictionary<int, FactionWorldData> factionData = [];
         public void SetFaction(Faction faction)
         {
+            if (Fixture.ThrowOnWorldSet) { Fixture.ThrowOnWorldSet = false; throw new InvalidOperationException("world setter fixture"); }
             if (factionData.TryGetValue(faction.loadID, out var data)) Current.Game.storyteller = data.storyteller;
         }
     }

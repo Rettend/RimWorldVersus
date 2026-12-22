@@ -109,6 +109,33 @@ SharedMapHomeMapPatch.Postfix(map, ref addedHome);
 Check(addedHome, "The native home getter is extended for the active resident.");
 Check(settlement.Faction == owner, "Home recognition must not change real settlement ownership.");
 
+Find.World.starts.starts.Insert(0, null);
+Check(Home(), "Null saved starts are skipped without hiding a later resident match.");
+Find.World.starts.starts.RemoveAt(1);
+Check(!Home(), "A list containing only null starts cannot establish residence.");
+Find.World.starts.starts.Clear();
+Check(!Home(), "An empty start list cannot establish residence.");
+Find.World.starts.starts.Add(new SharedMapFactionStart { factionId = resident.loadID, mapId = map.uniqueID });
+
+void CheckHomeAllocations(Map target, string name)
+{
+    for (int i = 0; i < 10_000; i++)
+        SharedMapHomeEligibility.IsResidentHome(target);
+    long before = GC.GetAllocatedBytesForCurrentThread();
+    for (int i = 0; i < 10_000; i++)
+        SharedMapHomeEligibility.IsResidentHome(target);
+    long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+    Check(allocated == 0, $"{name}: allocated {allocated} bytes.");
+}
+CheckHomeAllocations(null, "Null-map early exits must not allocate");
+Mp.Client = null;
+CheckHomeAllocations(map, "Inactive-client early exits must not allocate");
+Mp.Client = new object();
+CheckHomeAllocations(map, "Resident saved-start matches must not allocate");
+Faction.OfPlayer = visitor;
+CheckHomeAllocations(map, "Saved-start misses must not allocate");
+Faction.OfPlayer = resident;
+
 var extra = new IncidentTargetTagDef();
 var tags = SharedMapHomeSettlementTagsPatch.Postfix([extra, IncidentTargetTagDefOf.Map_Misc], settlement).ToList();
 Check(tags.SequenceEqual([extra, IncidentTargetTagDefOf.Map_PlayerHome]), "Resident tags replace Map_Misc and preserve extra tags.");

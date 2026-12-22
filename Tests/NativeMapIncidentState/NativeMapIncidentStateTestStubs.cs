@@ -36,11 +36,17 @@ namespace RimWorld
     {
         public float DamageTakenEver;
         public int nativeCalls;
+        public bool throwNext;
         public void Notify_DamageTaken(Verse.Thing damagee, float amount)
         {
             // Simulate the Harmony dispatch; the production prefix deliberately
             // calls the native method again with a guarded re-entry.
             if (!NativeFactionDamageTaken.Prefix(this, damagee, amount)) return;
+            if (throwNext)
+            {
+                throwNext = false;
+                throw new InvalidOperationException("native damage fixture");
+            }
             nativeCalls++;
             if (damagee.Faction == Faction.OfPlayer) DamageTakenEver += amount;
         }
@@ -57,7 +63,20 @@ namespace RimWorld
     {
         public int lastCheckCanRunTick;
         public bool lastCanRunResult;
-        public bool CanFireNow(IncidentParms parms) => true;
+        public int subCalls;
+        public bool CanFireNow(IncidentParms parms)
+        {
+            NativeFactionIncidentCanFireCache.Cache state = null;
+            NativeFactionIncidentCanFireCache.Prefix(this, parms, ref state);
+            if (lastCheckCanRunTick != AsyncTimeComp.clock)
+            {
+                lastCheckCanRunTick = AsyncTimeComp.clock;
+                subCalls++;
+                lastCanRunResult = (++AsyncTimeComp.randomState & 1) != 0;
+            }
+            NativeFactionIncidentCanFireCache.Postfix(this, state);
+            return lastCanRunResult;
+        }
     }
     public sealed class Quest { public List<QuestTarget> QuestLookTargets = new(); }
     public sealed class QuestTarget
@@ -84,6 +103,18 @@ namespace Verse
         public Faction GetById(int id) => factions.GetValueOrDefault(id);
     }
     public static class Find { public static FactionManager FactionManager = new(); }
+    public static class Current { public static Game Game = new(); }
+    public sealed class Game
+    {
+        public object researchManager;
+        public object drugPolicyDatabase;
+        public object outfitDatabase;
+        public object foodRestrictionDatabase;
+        public object playSettings;
+        public object history;
+        public object storyteller;
+        public object storyWatcher;
+    }
 
     public sealed class Map : IIncidentTarget
     {
@@ -154,17 +185,57 @@ namespace Multiplayer.Client
     public sealed class WorldComp
     {
         public Faction active;
-        public void SetFaction(Faction faction) => active = faction;
+        public int setCalls;
+        public SortedDictionary<int, FactionWorldData> factionData = new();
+        public void SetFaction(Faction faction)
+        {
+            if (!factionData.TryGetValue(faction.loadID, out var data)) return;
+            active = faction;
+            setCalls++;
+            Verse.Current.Game.researchManager = data.researchManager;
+            Verse.Current.Game.drugPolicyDatabase = data.drugPolicyDatabase;
+            Verse.Current.Game.outfitDatabase = data.outfitDatabase;
+            Verse.Current.Game.foodRestrictionDatabase = data.foodRestrictionDatabase;
+            Verse.Current.Game.playSettings = data.playSettings;
+            Verse.Current.Game.history = data.history;
+            Verse.Current.Game.storyteller = data.storyteller;
+            Verse.Current.Game.storyWatcher = data.storyWatcher;
+        }
+    }
+    public sealed class FactionWorldData
+    {
+        public object researchManager = new();
+        public object drugPolicyDatabase = new();
+        public object outfitDatabase = new();
+        public object foodRestrictionDatabase = new();
+        public object playSettings = new();
+        public object history = new();
+        public object storyteller = new();
+        public object storyWatcher = new();
     }
     public sealed class MultiplayerMapComp(Verse.Map map)
     {
         public Verse.Map map = map;
         public SortedDictionary<int, FactionMapData> factionData = new();
+        public int setCalls;
+        public bool throwOnNextSet;
         public void SetFaction(Faction faction)
         {
             if (factionData.TryGetValue(faction.loadID, out var data)) SetFactionData(data);
         }
         public void SetFactionData(FactionMapData data)
+        {
+            setCalls++;
+            if (throwOnNextSet)
+            {
+                throwOnNextSet = false;
+                throw new InvalidOperationException("map manager selection fixture");
+            }
+            SetNativeManagers(data);
+            NativeFactionManagerSelection.Postfix(this, data);
+        }
+        // Model Map's native initialization/load, which does not invoke the MP setter.
+        public void SetNativeManagers(FactionMapData data)
         {
             map.designationManager = data.designationManager;
             map.areaManager = data.areaManager;
@@ -182,7 +253,15 @@ namespace Multiplayer.Client
     }
     public static class Extensions
     {
-        public static MultiplayerMapComp MpComp(this Verse.Map map) => map.comp;
+        public static MultiplayerMapComp MpComp(this Verse.Map map)
+        {
+            var comps = Multiplayer.game?.mapComps;
+            if (comps != null)
+                for (int i = 0; i < comps.Count; i++)
+                    if (comps[i].map == map)
+                        return comps[i];
+            return null;
+        }
         public static AsyncTimeComp AsyncTime(this Verse.Map map) => map.asyncTime;
     }
     public static class ExposeActor { public static void OnPostInit(Action action) { } }
@@ -191,21 +270,25 @@ namespace Multiplayer.Client
     {
         public static Verse.Map tickingMap;
         public static int clock;
+        public static int randomState;
         public int mapTicks;
+        public int randState;
         public int preCalls;
         public Faction lastReceivingFaction;
-        private Stack<int> clocks = new();
+        private Stack<(int clock, int random)> clocks = new();
         public void PreContext(Faction receivingFaction = null)
         {
             lastReceivingFaction = receivingFaction;
             map.PushFaction(receivingFaction ?? map.ParentFaction, force: true);
-            clocks.Push(clock);
+            clocks.Push((clock, randomState));
             clock = mapTicks;
+            randomState = randState;
             preCalls++;
         }
         public void PostContext()
         {
-            clock = clocks.Pop();
+            randState = randomState;
+            (clock, randomState) = clocks.Pop();
             map.PopFaction();
         }
     }

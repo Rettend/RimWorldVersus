@@ -25,8 +25,127 @@ internal static class IncidentTargetChecks
     public static void Run()
     {
         Candidates();
+        SearchSnapshots();
         NativeInstructions();
         Console.WriteLine($"Passed {checks} incident destination checks (managed fixtures/native IL; not a live game).");
+    }
+
+    private static void SearchSnapshots()
+    {
+        var owner = Uninitialized<Faction>();
+        var receiver = Uninitialized<Faction>();
+        var map = Uninitialized<Map>();
+        var otherMap = Uninitialized<Map>();
+        var first = Thing<Building>(receiver);
+        var second = Thing<Building>(receiver);
+        var foreign = Thing<Building>(owner);
+        var pawn = Thing<Pawn>(receiver);
+        var prisoner = Prisoner(owner, receiver);
+        List<Building> buildings = [foreign, first, second];
+        List<Pawn> pawns = [pawn, prisoner];
+        SharedMapIncidentContext.Map = map;
+        SharedMapIncidentContext.Faction = receiver;
+
+        using (SharedMapIncidentTargets.EnterSearch(map))
+        {
+            var snapshot = SharedMapIncidentTargets.Buildings(buildings, map);
+            Check(ReferenceEquals(snapshot, SharedMapIncidentTargets.Buildings(buildings, map)), "Repeated unmodified native candidates reuse their snapshot within one search.");
+            buildings.Reverse();
+            var reordered = SharedMapIncidentTargets.Buildings(buildings, map);
+            Check(reordered.SequenceEqual([second, first]) && !ReferenceEquals(reordered, snapshot), "Native order changes invalidate snapshot reuse even at the same count.");
+            Check(snapshot.SequenceEqual([first, second]), "A new candidate snapshot must not overwrite a result still used by native code.");
+            SetFaction(second, owner);
+            Check(SharedMapIncidentTargets.Buildings(buildings, map).SequenceEqual([first]), "Faction changes invalidate candidates even when native list identity and contents are unchanged.");
+            SetFaction(second, receiver);
+            Check(ReferenceEquals(reordered, SharedMapIncidentTargets.Buildings(buildings, map)), "Returning to a previous candidate sequence may safely reuse its unchanged snapshot.");
+
+            var colony = SharedMapIncidentTargets.ColonistsAndPrisoners(pawns, map);
+            Check(colony.SequenceEqual([pawn, prisoner], ReferenceEqualityComparer.Instance), "Scoped snapshots retain receiving colonists and hosted prisoners.");
+            AccessTools.Field(typeof(Pawn_GuestTracker), "hostFactionInt").SetValue(prisoner.guest, owner);
+            Check(SharedMapIncidentTargets.ColonistsAndPrisoners(pawns, map).SequenceEqual([pawn], ReferenceEqualityComparer.Instance), "Prisoner host mutations are observed without a native list change.");
+            Check(colony.SequenceEqual([pawn, prisoner], ReferenceEqualityComparer.Instance), "Host changes do not overwrite a preceding prisoner snapshot.");
+            Check(SharedMapIncidentTargets.Colonists(pawns, map).SequenceEqual([pawn], ReferenceEqualityComparer.Instance), "Colonists and prisoner queries use separate membership rules.");
+
+            using (SharedMapIncidentTargets.EnterSearch(map))
+            {
+                var nested = SharedMapIncidentTargets.Buildings(buildings, map);
+                Check(!ReferenceEquals(nested, reordered) && nested.SequenceEqual(reordered), "Reentrant searches lease independent snapshot buffers.");
+                buildings.Clear();
+                buildings.Add(first);
+                Check(SharedMapIncidentTargets.Buildings(buildings, map).SequenceEqual([first]), "Reentrant native reusable-list mutations are observed.");
+            }
+            Check(reordered.SequenceEqual([second, first]), "Returning a reentrant search cannot clear its caller's snapshot.");
+            Check(SharedMapIncidentTargets.Buildings(buildings, map).SequenceEqual([first]), "A caller observes source changes made by a reentrant search.");
+
+            SharedMapIncidentContext.Map = otherMap;
+            using (SharedMapIncidentTargets.EnterSearch(otherMap))
+                Check(SharedMapIncidentTargets.Buildings(buildings, otherMap).SequenceEqual([first]), "Different-map nested searches have independent lifetimes.");
+            SharedMapIncidentContext.Map = map;
+            Check(snapshot.SequenceEqual([first, second]), "Different-map reentrancy must not disturb the outer snapshot.");
+        }
+
+        var stale = SharedMapIncidentTargets.EnterSearch(map);
+        stale.Dispose();
+        using (var reused = SharedMapIncidentTargets.EnterSearch(map))
+        {
+            var active = SharedMapIncidentTargets.Buildings(buildings, map);
+            stale.Dispose();
+            Check(active.SequenceEqual([first]), "Stale copied search state cannot return an active recycled frame.");
+        }
+        default(SharedMapIncidentTargets.SearchScope).Dispose();
+
+        var outer = SharedMapIncidentTargets.EnterSearch(map);
+        var inner = SharedMapIncidentTargets.EnterSearch(map);
+        try { outer.Dispose(); throw new Exception("Expected search disposal order rejection"); }
+        catch (InvalidOperationException) { checks++; }
+        inner.Dispose();
+        outer.Dispose();
+
+        try
+        {
+            SharedMapIncidentTargetCandidatesPatch.Prefix(map, out var search);
+            try
+            {
+                SharedMapIncidentTargets.Buildings(buildings, map);
+                throw new InvalidOperationException("native destination fixture");
+            }
+            finally { SharedMapIncidentTargetCandidatesPatch.Finalizer(search); }
+        }
+        catch (InvalidOperationException) { checks++; }
+        var detached = SharedMapIncidentTargets.Buildings(buildings, map);
+        buildings.Clear();
+        using (SharedMapIncidentTargets.EnterSearch(map)) SharedMapIncidentTargets.Buildings(buildings, map);
+        Check(detached.SequenceEqual([first]), "Finalizer restoration leaves subsequent out-of-search snapshots independently owned.");
+
+        void Search()
+        {
+            buildings.Clear();
+            buildings.Add(foreign);
+            buildings.Add(first);
+            buildings.Add(second);
+            SharedMapIncidentTargetCandidatesPatch.Prefix(map, out var search);
+            try
+            {
+                SharedMapIncidentTargets.Buildings(buildings, map);
+                SharedMapIncidentTargets.Buildings(buildings, map);
+                SharedMapIncidentTargets.Colonists(pawns, map);
+                SharedMapIncidentTargets.ColonistsAndPrisoners(pawns, map);
+                SharedMapIncidentTargetReachabilityPatch.Prefix(map, out var reachability);
+                try { SharedMapIncidentTargets.ReachabilityBuildings(buildings, map, owner); }
+                finally { SharedMapIncidentTargetReachabilityPatch.Finalizer(reachability); }
+                buildings.RemoveAt(2);
+                SharedMapIncidentTargets.Buildings(buildings, map);
+            }
+            finally { SharedMapIncidentTargetCandidatesPatch.Finalizer(search); }
+        }
+        for (int i = 0; i < 256; i++) Search();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 2048; i++) Search();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Check(bytes == 0, $"Warmed nested destination/reachability searches and changed snapshots must allocate no managed bytes; got {bytes}.");
+        SharedMapIncidentContext.Faction = null;
+        using (SharedMapIncidentTargets.EnterSearch(map))
+            Check(ReferenceEquals(buildings, SharedMapIncidentTargets.Buildings(buildings, map)), "Unscoped search prefixes preserve the exact native candidates.");
     }
 
     private static void Candidates()
@@ -93,6 +212,7 @@ internal static class IncidentTargetChecks
         Check(destinations.Count == 4 && destinations.All(m => m != null), "All four audited native destination signatures must resolve.");
         foreach (var method in destinations)
         {
+            Check(method.GetParameters().Any(p => p.Name == "map" && p.ParameterType == typeof(Map)), $"Search prefixes must bind the audited map parameter: {method}.");
             var original = PatchProcessor.GetOriginalInstructions(method);
             var patched = SharedMapIncidentTargetCandidatesPatch.Transpiler(original, method).ToList();
             OriginalPreserved(original, patched, method);
@@ -113,6 +233,7 @@ internal static class IncidentTargetChecks
 
         foreach (var method in SharedMapIncidentTargetReachabilityPatch.TargetMethods())
         {
+            Check(AccessTools.Field(method.DeclaringType, "map")?.FieldType == typeof(Map), "Reachability search prefixes must bind the native map field.");
             var original = PatchProcessor.GetOriginalInstructions(method);
             var patched = SharedMapIncidentTargetReachabilityPatch.Transpiler(original, method).ToList();
             OriginalPreserved(original, patched, method);
@@ -159,9 +280,12 @@ internal static class IncidentTargetChecks
     private static T Thing<T>(Faction faction) where T : Verse.Thing
     {
         var thing = Uninitialized<T>();
-        AccessTools.Field(typeof(Verse.Thing), "factionInt").SetValue(thing, faction);
+        SetFaction(thing, faction);
         return thing;
     }
+
+    private static void SetFaction(Verse.Thing thing, Faction faction) =>
+        AccessTools.Field(typeof(Verse.Thing), "factionInt").SetValue(thing, faction);
 
     private static Pawn Prisoner(Faction original, Faction host)
     {
