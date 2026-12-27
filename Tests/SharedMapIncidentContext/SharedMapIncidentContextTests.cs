@@ -185,6 +185,31 @@ Fixture.LordAction = (_, _) => Context(resident);
 ceremonyLord.ReceiveMemo("danger");
 Restored();
 
+var gathering = new Lord { lordManager = map.lordManager, faction = resident };
+var ritual = new LordJob_Ritual { lord = gathering };
+gathering.LordJob = ritual;
+Faction completionRecipient = null;
+Fixture.LordAction = (lord, method) =>
+{
+    Context(resident);
+    if (method == nameof(Lord.LordTick)) ritual.ApplyOutcome();
+    else completionRecipient = Faction.OfPlayer;
+};
+gathering.LordTick();
+Check(completionRecipient == resident, "Anima completion uses the saved ritual faction even without an organizer pawn.");
+Restored();
+ritual.ApplyOutcome();
+Restored();
+Fixture.LordAction = (_, _) => throw new InvalidOperationException("ritual fixture");
+try { ritual.ApplyOutcome(); throw new Exception("Expected outcome failure"); }
+catch (InvalidOperationException) { checks++; }
+Restored();
+gathering.LordJob = new object();
+Fixture.LordAction = (_, _) => Context(resident);
+gathering.ReceiveMemo("depart");
+gathering.Cleanup();
+Restored();
+
 // Even mismatched incoming world/map/global contexts must be restored exactly.
 ResetContext(owner, spectator, visitor);
 Fixture.LordAction = (_, _) => Context(resident);

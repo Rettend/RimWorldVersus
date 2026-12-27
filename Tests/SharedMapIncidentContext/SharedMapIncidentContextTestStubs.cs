@@ -43,7 +43,12 @@ namespace RimWorld
             return null;
         }
     }
-    public sealed class LordJob_BestowingCeremony { public Verse.Pawn target; }
+    public class LordJob_Ritual
+    {
+        public Verse.AI.Group.Lord lord;
+        [MethodImpl(MethodImplOptions.NoInlining)] public virtual void ApplyOutcome() => Fixture.LordAction?.Invoke(lord, nameof(ApplyOutcome));
+    }
+    public sealed class LordJob_BestowingCeremony : LordJob_Ritual { public Verse.Pawn target; }
     public sealed class IncidentDef { }
     public static class IncidentDefOf
     {

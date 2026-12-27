@@ -59,6 +59,21 @@ internal static class SharedMapIncidentContextLordPatch
 }
 
 [HarmonyPatch]
+internal static class PlayerRitualOutcome
+{
+    internal static IEnumerable<MethodBase> TargetMethods() =>
+        typeof(LordJob_Ritual).Assembly.GetTypes()
+            .Where(t => typeof(LordJob_Ritual).IsAssignableFrom(t))
+            .SelectMany(t => AccessTools.GetDeclaredMethods(t))
+            .Where(m => m.Name == nameof(LordJob_Ritual.ApplyOutcome) && !m.IsAbstract);
+
+    internal static void Prefix(LordJob_Ritual __instance, out SharedMapIncidentContext.Scope __state) =>
+        __state = SharedMapIncidentContext.EnterLord(__instance.lord);
+
+    internal static void Finalizer(SharedMapIncidentContext.Scope __state) => __state.Dispose();
+}
+
+[HarmonyPatch]
 internal static class SharedMapIncidentContextPawnPatch
 {
     // TickInterval executes job drivers and think trees in 1.6. Tick handles

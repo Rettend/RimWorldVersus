@@ -113,6 +113,14 @@ internal static class SharedMapIncidentContext
             ceremony.target?.Faction is { } recipient && IsSharedResident(lord.Map, recipient))
             return Enter(lord.Map, recipient, lord: lord);
 
+        // Rituals (including anima linking) can have no organizer pawn. The saved Lord faction created the gathering.
+        if (Multiplayer.Client != null && Multiplayer.game?.gameComp?.multifaction == true &&
+            lord?.lordManager != null && lord.faction is { IsPlayer: true, defeated: false } owner &&
+            owner != Multiplayer.WorldComp?.spectatorFaction && lord.Map is { Disposed: false } map &&
+            map.MpComp()?.factionData.ContainsKey(owner.loadID) == true &&
+            Multiplayer.WorldComp?.factionData.ContainsKey(owner.loadID) == true)
+            return Enter(map, owner, lord: lord);
+
         if (lord?.lordManager != null && receivers.TryGetValue(lord, out var receiver) &&
             lord.faction?.IsPlayer == false &&
             // Tick -> job tracker and Lord -> signal callbacks are one native
