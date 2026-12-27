@@ -30,6 +30,8 @@ internal static class CommandTarget
             case HumanOvum ovum: return Allowed(ovum.fertilizingMan, actor);
             case Faction faction: return faction == actor || !PlayerRelations.Participating(faction);
             case Caravan caravan: return Allowed(caravan.Faction, actor);
+            case Caravan_PathFollower path: return Allowed(path.caravan, actor);
+            case Verse.AI.Group.Lord lord: return Allowed(lord.faction, actor);
             case Thing thing:
                 return Allowed(Owner(thing), actor);
             case IColonyCommand command: return command.Owner == actor;
@@ -75,7 +77,7 @@ internal static class CommandTarget
             if (type.IsDefined(typeof(CompilerGeneratedAttribute), false))
                 links = Array.FindAll(type.GetFields(flags), f => f.Name == "<>4__this" ||
                     f.Name.StartsWith("CS$<>8__locals", StringComparison.Ordinal) ||
-                    f.FieldType == typeof(MechanitorControlGroup) ||
+                    f.FieldType == typeof(MechanitorControlGroup) || f.FieldType == typeof(Caravan) ||
                     f.FieldType == typeof(IStorageGroupMember) || f.Name == "bedsToAffect" ||
                     type.DeclaringType == typeof(Building_Bed) && f.Name == "myPawn" ||
                     type.DeclaringType == typeof(CompBandNode) && f.Name is "bandNodes" or "localPawn" ||

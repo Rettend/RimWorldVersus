@@ -8,6 +8,7 @@ namespace Multiplayer.Client
 {
     internal static class TickPatch { internal static Faction currentExecutingCmdFaction; }
 
+    internal sealed record CaravanFormingSession(Faction faction);
     internal static class SyncMethods { }
     internal static class SyncDelegates { }
     internal record TabStorageWrapper(object Storage);
@@ -63,6 +64,11 @@ namespace Multiplayer.Client
     }
 }
 
+namespace Multiplayer.Client.Patches
+{
+    internal record struct StylingData(Pawn pawn);
+}
+
 namespace Multiplayer.Client.Persistent
 {
     internal sealed record RitualSession(Faction owner);
@@ -70,6 +76,10 @@ namespace Multiplayer.Client.Persistent
     internal sealed record MpTradeSession(Faction NegotiatorFaction);
     internal sealed record MpTransferableReference(object session);
     internal static class RedirectRitualDialogCast { }
+    internal static class CancelDialogSplitCaravanCtor { }
+    internal static class DialogFormCaravanCtorPatch { }
+    internal sealed record CaravanSplittingSession(RimWorld.Planet.Caravan Caravan);
+    internal sealed record MapPortalSession(MapPortal portal);
     internal sealed record GrowthMomentSession(Faction Owner)
     {
         internal static Faction Recipient(ChoiceLetter_GrowthMoment letter) => letter.pawn.Faction;

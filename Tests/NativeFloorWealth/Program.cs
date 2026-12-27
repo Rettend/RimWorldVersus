@@ -228,6 +228,16 @@ internal static class FloorChecks
         Check(!CommandOwnership.Method(order, jobs, [job], false) &&
               !CommandOwnership.Field(group, "mechRechargeThresholds"),
             "The target of an order cannot issue it or change the issuer's mechanitor settings.");
+        var attack = AccessTools.Method(typeof(SettlementUtility), nameof(SettlementUtility.Attack));
+        var caravan = New<Caravan>();
+        caravan.factionInt = resident;
+        var settlement = New<Settlement>();
+        settlement.factionInt = host;
+        Check(CommandOwnership.Method(attack, null, [caravan, settlement], false),
+            "A caravan may attack a foreign settlement.");
+        TickPatch.currentExecutingCmdFaction = host;
+        Check(!CommandOwnership.Method(attack, null, [caravan, settlement], false),
+            "A settlement cannot order the attacking caravan.");
         var ship = New<TransportShip>();
         var depart = New<ShipJob_FlyAway>();
         depart.transportShip = ship;

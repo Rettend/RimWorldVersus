@@ -79,6 +79,7 @@ namespace Multiplayer.Client.Persistent
         /// </summary>
         public void OpenWindow(bool sound = true)
         {
+            if (Factions.PlayerRelations.Active && !Factions.CommandTarget.Allowed(Caravan, Multiplayer.RealPlayerFaction)) return;
             dialog = PrepareDialogProxy();
             if (!sound)
                 dialog.soundAppear = null;
@@ -173,6 +174,7 @@ namespace Multiplayer.Client.Persistent
 
         public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
         {
+            if (Factions.PlayerRelations.Active && !Factions.CommandTarget.Allowed(Caravan, Multiplayer.RealPlayerFaction)) return null;
             if (!Caravan.pawns.Contains(entry.pawn))
                 return null;
 

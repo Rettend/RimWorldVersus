@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
@@ -10,6 +12,16 @@ namespace Multiplayer.Client.Factions;
 
 static class CommandOwnership
 {
+    // These registrations pass the receiver as argument zero. Later arguments can be foreign.
+    static readonly HashSet<Type> firstArgumentTargets =
+    [
+        typeof(RedirectRitualDialogCast), typeof(RoyalTitlePermitWorker_DropResources), typeof(ShipUtility),
+        typeof(CaravanShuttleUtility), typeof(WorldSelector), typeof(SettlementUtility), typeof(SettleInEmptyTileUtility),
+        typeof(CancelDialogSplitCaravanCtor), typeof(DialogFormCaravanCtorPatch), typeof(FoodUtility),
+        typeof(PawnColumnWorker_Designator), typeof(PawnColumnWorker_FollowDrafted), typeof(PawnColumnWorker_FollowFieldwork),
+        typeof(PawnColumnWorker_Sterilize), typeof(MechanitorUtility), typeof(PawnBanishUtility), typeof(InstallBlueprintUtility)
+    ];
+
     static bool OwnsCaptive(Pawn pawn, Faction actor) =>
         PlayerRelations.Player(actor) && (pawn.IsPrisoner ? pawn.HostFaction == actor : pawn.IsSlave && pawn.Faction == actor);
 
@@ -35,9 +47,12 @@ static class CommandOwnership
         RitualSession ritual => ritual.owner == actor,
         TransporterLoading loading => loading.faction == actor &&
             loading.transporters.All(t => CommandTarget.Allowed(t, actor)),
-        MpTransferableReference { session: TransporterLoading loading } => Allowed(loading, actor),
+        CaravanFormingSession forming => CommandTarget.Allowed(forming.faction, actor),
+        CaravanSplittingSession splitting => CommandTarget.Allowed(splitting.Caravan, actor),
+        IColonyCommand command => command.Owner == actor,
+        MapPortalSession portal => CommandTarget.Allowed(portal.portal, actor),
         MpTradeSession session => PlayerRelations.Player(actor) && session.NegotiatorFaction == actor,
-        MpTransferableReference { session: MpTradeSession trade } => Allowed(trade, actor),
+        MpTransferableReference reference => Allowed(reference.session, actor),
         _ => true
     };
 
@@ -65,22 +80,19 @@ static class CommandOwnership
             method.Name == "<GetPawnGizmos>b__0")
             return AccessTools.Field(target.GetType(), "p").GetValue(target) is Pawn participant &&
                    CommandTarget.Allowed(participant, actor);
-        if (method.DeclaringType == typeof(RedirectRitualDialogCast))
-            return CommandTarget.Allowed(args[0], actor);
-        if (method.DeclaringType == typeof(RoyalTitlePermitWorker_DropResources) ||
-            method.DeclaringType == typeof(ShipUtility) || method.DeclaringType == typeof(CaravanShuttleUtility))
-            return CommandTarget.Allowed(args[0], actor);
+        if (firstArgumentTargets.Contains(method.DeclaringType) || method.DeclaringType == typeof(MapPortalSession) && method.IsStatic)
+            return args.Length > 0 && CommandTarget.Allowed(args[0], actor);
+        if (method.IsStatic && args is [Patches.StylingData style, ..]) return CommandTarget.Allowed(style.pawn, actor);
+        if (method.IsStatic && args is [Verse.AI.Pawn_JobTracker jobs, ..]) return CommandTarget.Allowed(jobs, actor);
+        if (method.DeclaringType == typeof(CaravanFormingUtility))
+            return args.All(arg => CommandTarget.Allowed(arg, actor));
+        if (method.DeclaringType == typeof(CaravanMergeUtility) || method.DeclaringType == typeof(WITab_Caravan_Gear))
+            return Find.WorldSelector.selected.All(s => CommandTarget.Allowed(s, actor)) &&
+                   args.All(arg => arg is not Pawn || CommandTarget.Allowed(arg, actor));
         if (!CommandTarget.Allowed(target, actor)) return false;
         if (method.DeclaringType?.DeclaringType == typeof(StorageGroupUtility) &&
             method.Name == "<StorageGroupMemberGizmos>b__0")
             return CommandTarget.Allowed(StorageGroupUtility.tmpMembers, actor);
-        if (method.DeclaringType == typeof(FoodUtility) || method.DeclaringType == typeof(PawnColumnWorker_Designator) ||
-            method.DeclaringType == typeof(PawnColumnWorker_FollowDrafted) || method.DeclaringType == typeof(PawnColumnWorker_FollowFieldwork) ||
-            method.DeclaringType == typeof(PawnColumnWorker_Sterilize))
-            return CommandTarget.Allowed(args[0], actor);
-        if (method.DeclaringType == typeof(MechanitorUtility) || method.DeclaringType == typeof(PawnBanishUtility) ||
-            method.DeclaringType == typeof(InstallBlueprintUtility))
-            return CommandTarget.Allowed(args[0], actor);
         if (method.DeclaringType == typeof(SyncMethods))
         {
             if (method.Name is "SyncDesiredGenepackState" or "CompPlantable_AddCell")
@@ -97,7 +109,7 @@ static class CommandOwnership
         if (target is Building_Enterable && method.Name == nameof(Building_Enterable.SelectPawn))
             return CommandTarget.Allowed(args[0], actor);
         if (target is Building_GeneAssembler assembler && method.Name == nameof(Building_GeneAssembler.Start))
-            return args[0] is System.Collections.Generic.List<Genepack> packs &&
+            return args[0] is List<Genepack> packs &&
                    packs.All(pack => assembler.GetGeneBankHoldingPack(pack)?.parent.Faction == assembler.Faction);
         if (!syncedSelection) return true;
 

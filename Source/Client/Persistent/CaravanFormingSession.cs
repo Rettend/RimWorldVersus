@@ -199,6 +199,7 @@ namespace Multiplayer.Client
 
         public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
         {
+            if (Factions.PlayerRelations.Active && !Factions.CommandTarget.Allowed(faction, Multiplayer.RealPlayerFaction)) return null;
             return new FloatMenuOption("MpCaravanFormingSession".Translate(), () =>
             {
                 OpenWindow();
