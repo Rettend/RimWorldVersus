@@ -130,7 +130,8 @@ namespace Multiplayer.Client.Persistent
 
         static IEnumerable<MethodBase> TargetMethods()
         {
-            yield return typeof(Dialog_BeginRitual).GetConstructors(BindingFlags.Public | BindingFlags.Instance).First();
+            yield return typeof(Dialog_BeginRitual).GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+                .Single(ctor => ctor.GetParameters().FirstOrDefault()?.ParameterType == typeof(string));
         }
 
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> insts, ILGenerator gen)

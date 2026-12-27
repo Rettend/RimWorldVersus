@@ -3,6 +3,7 @@ using System.Reflection;
 using HarmonyLib;
 using Multiplayer.Client.Persistent;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 
 namespace Multiplayer.Client.Factions;
@@ -21,6 +22,10 @@ static class CommandOwnership
 
     static bool Allowed(object obj, Faction actor) => obj switch
     {
+        TabStorageWrapper storage => CommandTarget.Allowed(storage.Storage, actor),
+        PenAnimalsWrapper animals => CommandTarget.Allowed(animals.PenMarker, actor),
+        PenAutocutWrapper pen => CommandTarget.Allowed(pen.PenMarker, actor),
+        DefaultAutocutWrapper cut => CommandTarget.Allowed(cut.AutoCut, actor),
         BillStack stack => OwnsStack(stack, actor),
         Bill bill => OwnsStack(bill.billStack, actor),
         BillConfigWrapper config => config.Bill != null && OwnsStack(config.Bill.billStack, actor),
@@ -28,7 +33,6 @@ static class CommandOwnership
         ChoiceLetter_GrowthMoment letter => GrowthMomentSession.Recipient(letter) == actor,
         GrowthMomentSession growth => growth.Owner == actor,
         RitualSession ritual => ritual.owner == actor,
-        MpRitualAssignments assignments => assignments.session?.owner == actor,
         TransporterLoading loading => loading.faction == actor &&
             loading.transporters.All(t => CommandTarget.Allowed(t, actor)),
         MpTransferableReference { session: TransporterLoading loading } => Allowed(loading, actor),
@@ -44,7 +48,7 @@ static class CommandOwnership
         if (target is Pawn pawn)
         {
             if (path.Contains("/guest/")) return OwnsCaptive(pawn, actor);
-            if (path.EndsWith("/playerSettings/medCare")) return Captivity.CanTreat(pawn, actor);
+            if (path.EndsWith("/playerSettings/medCare")) return Captivity.CanTreat(pawn, actor) && CommandTarget.Allowed(pawn, actor);
         }
         return Allowed(target, actor) && CommandTarget.Allowed(target, actor);
     }
@@ -55,19 +59,41 @@ static class CommandOwnership
         var actor = TickPatch.currentExecutingCmdFaction;
         if (!Allowed(target, actor) || args.Any(arg => !Allowed(arg, actor))) return false;
         if (method.DeclaringType == typeof(HealthCardUtility) && method.Name == nameof(HealthCardUtility.CreateSurgeryBill))
-            return args[0] is Pawn patient && Captivity.CanTreat(patient, actor);
-        if (method.DeclaringType?.DeclaringType == typeof(LordJob_BestowingCeremony) &&
+            return args[0] is Pawn patient && Captivity.CanTreat(patient, actor) && CommandTarget.Allowed(patient, actor);
+        if ((method.DeclaringType?.DeclaringType == typeof(LordJob_BestowingCeremony) ||
+             method.DeclaringType?.DeclaringType == typeof(LordJob_Ritual)) &&
             method.Name == "<GetPawnGizmos>b__0")
             return AccessTools.Field(target.GetType(), "p").GetValue(target) is Pawn participant &&
                    CommandTarget.Allowed(participant, actor);
         if (method.DeclaringType == typeof(RedirectRitualDialogCast))
             return CommandTarget.Allowed(args[0], actor);
+        if (method.DeclaringType == typeof(RoyalTitlePermitWorker_DropResources) ||
+            method.DeclaringType == typeof(ShipUtility) || method.DeclaringType == typeof(CaravanShuttleUtility))
+            return CommandTarget.Allowed(args[0], actor);
         if (!CommandTarget.Allowed(target, actor)) return false;
+        if (method.DeclaringType?.DeclaringType == typeof(StorageGroupUtility) &&
+            method.Name == "<StorageGroupMemberGizmos>b__0")
+            return CommandTarget.Allowed(StorageGroupUtility.tmpMembers, actor);
+        if (method.DeclaringType == typeof(FoodUtility) || method.DeclaringType == typeof(PawnColumnWorker_Designator) ||
+            method.DeclaringType == typeof(PawnColumnWorker_FollowDrafted) || method.DeclaringType == typeof(PawnColumnWorker_FollowFieldwork) ||
+            method.DeclaringType == typeof(PawnColumnWorker_Sterilize))
+            return CommandTarget.Allowed(args[0], actor);
         if (method.DeclaringType == typeof(MechanitorUtility) || method.DeclaringType == typeof(PawnBanishUtility) ||
             method.DeclaringType == typeof(InstallBlueprintUtility))
             return CommandTarget.Allowed(args[0], actor);
-        if (method.DeclaringType == typeof(SyncMethods) && method.Name == "SyncDesiredGenepackState")
-            return CommandTarget.Allowed(args[1], actor);
+        if (method.DeclaringType == typeof(SyncMethods))
+        {
+            if (method.Name is "SyncDesiredGenepackState" or "CompPlantable_AddCell")
+                return CommandTarget.Allowed(args[1], actor);
+            if (method.Name == "SyncTargeterInterruptingSelfCast")
+                return CommandTarget.Allowed(args[0], actor) && CommandTarget.Allowed(args[1], actor);
+            if (method.Name == "DoSyncBookcaseTryDrop")
+                return CommandTarget.Allowed(args[0], actor);
+        }
+        if (method.DeclaringType == typeof(SyncDelegates) && method.Name == "SyncedCreateImplantEmbryoBill")
+            return CommandTarget.Allowed(args[0], actor) && CommandTarget.Allowed(args[1], actor);
+        if (target is Building_GrowthVat && method.Name == nameof(Building_GrowthVat.SelectEmbryo))
+            return CommandTarget.Allowed(args[0], actor);
         if (target is Building_Enterable && method.Name == nameof(Building_Enterable.SelectPawn))
             return CommandTarget.Allowed(args[0], actor);
         if (target is Building_GeneAssembler assembler && method.Name == nameof(Building_GeneAssembler.Start))

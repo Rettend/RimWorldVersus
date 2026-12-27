@@ -3,9 +3,15 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 
 namespace Multiplayer.Client.Factions;
+
+internal interface IColonyCommand
+{
+    Faction Owner { get; }
+}
 
 internal static class CommandTarget
 {
@@ -19,10 +25,21 @@ internal static class CommandTarget
         if (target == null) return true;
         switch (target)
         {
+            case Xenogerm implant: return Allowed(implant.targetPawn, actor);
+            case HumanEmbryo embryo: return Allowed(embryo.implantTarget, actor);
+            case HumanOvum ovum: return Allowed(ovum.fertilizingMan, actor);
+            case Faction faction: return faction == actor || !PlayerRelations.Participating(faction);
+            case Caravan caravan: return Allowed(caravan.Faction, actor);
             case Thing thing:
-                var owner = Owner(thing);
-                return owner == actor || !PlayerRelations.Participating(owner);
-            case ShipJob job: return Allowed(job.transportShip?.shipThing, actor);
+                return Allowed(Owner(thing), actor);
+            case IColonyCommand command: return command.Owner == actor;
+            case Dialog_BeginRitual ritual: return Allowed(ritual.assignments, actor);
+            case PawnRitualRoleSelectionWidget widget: return Allowed(widget.ritualAssignments, actor);
+            case PriorityWork work: return Allowed(work.pawn, actor);
+            case OutfitForcedHandler forced: return forced.forcedAps.TrueForAll(a => Allowed(a.Wearer, actor));
+            case ShipJob job: return Allowed(ShipOwnership.Owner(job.transportShip) ?? job.transportShip?.shipThing?.Faction, actor);
+            case ActivityGizmo activity: return Allowed(activity.thing, actor);
+            case Dialog_RenameBuildingStorage_CreateNew rename: return Allowed(rename.building, actor);
             case RoyalTitlePermitWorker_Targeted permit: return Allowed(permit.CasterPawn, actor);
             case ThingComp comp: return Allowed(comp.parent, actor);
             case Gene gene: return Allowed(gene.pawn, actor);
@@ -34,11 +51,18 @@ internal static class CommandTarget
             case MechanitorControlGroup group: return Allowed(group.Tracker?.Pawn, actor);
             case MechCarrierGizmo carrier: return Allowed(carrier.carrier, actor);
             case Dialog_CreateXenogerm dialog: return Allowed(dialog.geneAssembler, actor);
-            case StorageSettings settings: return Allowed(settings.owner as Thing, actor);
-            case Command_LoadToTransporter load: return Allowed(load.transComp, actor);
-            case Command_SetPlantToGrow plant: return Allowed(plant.settable as Thing, actor);
-            case Command_SetTargetFuelLevel fuel: return Allowed(fuel.refuelable, actor);
+            case StorageSettings settings: return Allowed(settings.owner, actor);
+            case StorageGroup storage: return storage.members.TrueForAll(member => Allowed(member, actor));
+            case Command_LoadToTransporter load: return Allowed(load.transComp, actor) && Allowed(load.transporters, actor);
+            case Command_SetPlantToGrow plant: return Allowed(plant.settable, actor) && Allowed(plant.settables, actor);
+            case Command_SetTargetFuelLevel fuel: return Allowed(fuel.refuelable, actor) && Allowed(fuel.refuelables, actor);
+            case IEnumerable<object> receivers when target is IEnumerable<Thing> or IEnumerable<ThingComp> or
+                IEnumerable<IStorageGroupMember> or IEnumerable<IPlantToGrowSettable>:
+                foreach (var receiver in receivers)
+                    if (!Allowed(receiver, actor)) return false;
+                return true;
             case LordJob_BestowingCeremony job: return Allowed(job.target, actor);
+            case LordJob_Ritual ritual: return Allowed(ritual.lord?.faction ?? ritual.Organizer?.Faction, actor);
             case LordToil_BestowingCeremony_Wait wait: return Allowed(wait.target, actor);
             case Command_BestowerCeremony ceremony: return Allowed(ceremony.forPawn, actor);
         }
@@ -52,6 +76,12 @@ internal static class CommandTarget
                 links = Array.FindAll(type.GetFields(flags), f => f.Name == "<>4__this" ||
                     f.Name.StartsWith("CS$<>8__locals", StringComparison.Ordinal) ||
                     f.FieldType == typeof(MechanitorControlGroup) ||
+                    f.FieldType == typeof(IStorageGroupMember) || f.Name == "bedsToAffect" ||
+                    type.DeclaringType == typeof(Building_Bed) && f.Name == "myPawn" ||
+                    type.DeclaringType == typeof(CompBandNode) && f.Name is "bandNodes" or "localPawn" ||
+                    f.FieldType == typeof(Pawn) && (type.DeclaringType == typeof(Xenogerm) ||
+                        type.DeclaringType == typeof(HumanEmbryo) || type.DeclaringType == typeof(HumanOvum) ||
+                        type.DeclaringType == typeof(Building_GeneExtractor) || type.DeclaringType == typeof(CompPsylinkable)) ||
                     f.FieldType == typeof(Pawn) && (type.DeclaringType == typeof(PawnColumnWorker_ControlGroup) ||
                         type.DeclaringType == typeof(RoyalTitlePermitWorker_CallShuttle) && f.Name == "caller"));
             else if (type.Name.StartsWith("Pawn_", StringComparison.Ordinal) && type.GetField("pawn", flags) is { } pawn && pawn.FieldType == typeof(Pawn))

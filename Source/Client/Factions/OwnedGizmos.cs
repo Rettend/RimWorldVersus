@@ -14,6 +14,14 @@ static class OwnedGizmos
     static readonly Dictionary<Faction, bool> living = new();
     static int frame = -1;
 
+    static bool Living(Faction faction)
+    {
+        if (!PlayerRelations.Player(faction)) return false;
+        if (!living.TryGetValue(faction, out var active))
+            living[faction] = active = PlayerRelations.Participating(faction);
+        return active;
+    }
+
     static IEnumerable<Gizmo> Get(ISelectable selected)
     {
         if (!PlayerRelations.Active || selected is not Thing thing) return selected.GetGizmos();
@@ -25,11 +33,9 @@ static class OwnedGizmos
             frame = Time.frameCount;
             living.Clear();
         }
-        if (!living.TryGetValue(owner, out var active))
-            living[owner] = active = PlayerRelations.Participating(owner);
-        if (!active) return selected.GetGizmos();
+        if (!Living(owner)) return selected.GetGizmos();
 
-        if (thing is Pawn && PlayerRelations.CanNegotiate(actor, thing.Faction))
+        if (thing is Pawn && actor != thing.Faction && Living(actor) && Living(thing.Faction))
             return new Gizmo[] { RelationMenu.Command(thing.Faction) };
         return Array.Empty<Gizmo>();
     }

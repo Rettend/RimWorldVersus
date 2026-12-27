@@ -6,9 +6,10 @@ using static RimWorld.Dialog_BeginRitual;
 
 namespace Multiplayer.Client.Persistent
 {
-    public class MpRitualAssignments : RitualRoleAssignments
+    public class MpRitualAssignments : RitualRoleAssignments, Factions.IColonyCommand
     {
         public RitualSession session;
+        Faction Factions.IColonyCommand.Owner => session?.owner;
     }
 
     public class RitualData : ISynchronizable
