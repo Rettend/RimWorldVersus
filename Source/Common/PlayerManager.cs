@@ -165,7 +165,7 @@ namespace Multiplayer.Common
             if (server.settings.multifaction && (standalonePrimaryPlayer || player.IsHost) &&
                 !server.factions.owners.ContainsKey(server.worldData.hostFactionId) &&
                 server.worldData.hostFactionId != server.worldData.spectatorFactionId)
-                server.factions.owners[server.worldData.hostFactionId] = new ColonyOwner(player);
+                server.factions.Assign(server.worldData.hostFactionId, new ColonyOwner(player));
 
             player.FactionId = server.settings.multifaction ? server.factions.Home(player) : server.worldData.hostFactionId;
 

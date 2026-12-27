@@ -152,6 +152,15 @@ public class StandalonePersistence
                 server.commands.lastSequence = Math.Max(server.commands.lastSequence,
                     ScheduledCommand.Deserialize(new ByteReader(stream.Last())).sequence);
 
+        if (server.settings.multifaction)
+        {
+            server.factions.RestoreStandalone(server.worldData.savedGame);
+            foreach (var stream in server.worldData.mapCmds.Values)
+                foreach (var bytes in stream)
+                    if (bytes[0] is (byte)CommandType.CreateFaction or (byte)CommandType.TransferFaction)
+                        server.factions.RestoreCommand(ScheduledCommand.Deserialize(new ByteReader(bytes)));
+        }
+
         // Load replay info for metadata
         ReplayInfo? info = null;
         if (File.Exists(InfoPath))

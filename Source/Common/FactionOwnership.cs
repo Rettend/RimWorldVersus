@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using System.IO.Compression;
+using System.Xml;
 using Multiplayer.Common.Networking.Packet;
 
 namespace Multiplayer.Common;
@@ -35,6 +38,46 @@ public class FactionOwnership(MultiplayerServer server)
             .Select(pair => pair.Key).DefaultIfEmpty(Spectator).First();
     }
 
+    internal void RestoreStandalone(byte[] save)
+    {
+        using var gzip = new GZipStream(new MemoryStream(save), CompressionMode.Decompress);
+        using var reader = XmlReader.Create(gzip);
+        while (reader.Read())
+        {
+            if (reader.NodeType != XmlNodeType.Element || reader.Name is not ("versusColonyOwners" or "sharedMapFactionStarts"))
+                continue;
+            bool legacy = reader.Name == "sharedMapFactionStarts";
+            using var subtree = reader.ReadSubtree();
+            var doc = new XmlDocument();
+            doc.Load(subtree);
+            foreach (XmlNode entry in doc.DocumentElement!.ChildNodes)
+            {
+                if (!int.TryParse(entry["factionId"]?.InnerText, out int id) || legacy && owners.ContainsKey(id))
+                    continue;
+                ulong.TryParse(entry["steamId"]?.InnerText, out var steam);
+                owners[id] = new ColonyOwner(entry[legacy ? "creatorName" : "name"]?.InnerText ?? "", steam);
+            }
+        }
+    }
+
+    internal void RestoreCommand(ScheduledCommand cmd)
+    {
+        var reader = new ByteReader(cmd.data);
+        if (cmd.type == CommandType.CreateFaction)
+            pending[cmd.sequence] = ColonyOwner.Read(reader);
+        else if (cmd.type == CommandType.TransferFaction)
+            owners[reader.ReadInt32()] = ColonyOwner.Read(reader);
+    }
+
+    internal void Assign(int factionId, ColonyOwner target)
+    {
+        owners[factionId] = target;
+        var writer = new ByteWriter();
+        writer.WriteInt32(factionId);
+        target.Write(writer);
+        server.commands.Send(CommandType.TransferFaction, ScheduledCommand.NoFaction, ScheduledCommand.Global, writer.ToArray());
+    }
+
     internal bool Begin(ServerPlayer player, int mapId, int sequence, ref byte[] data)
     {
         if (!server.freezeManager.HoldsSetup(player, mapId) || data.Length > 64000)
@@ -53,7 +96,8 @@ public class FactionOwnership(MultiplayerServer server)
 
     public void Complete(ServerPlayer reporter, int sequence, int factionId)
     {
-        if (!reporter.IsHost || !pending.TryGetValue(sequence, out var owner))
+        var authority = server.IsStandaloneServer ? server.PlayingPlayers.FirstOrDefault() : server.PlayingPlayers.FirstOrDefault(p => p.IsHost);
+        if (reporter != authority || !pending.TryGetValue(sequence, out var owner))
             return;
         pending.Remove(sequence);
         if (factionId < 0 || factionId == Spectator || owners.ContainsKey(factionId))
@@ -77,11 +121,7 @@ public class FactionOwnership(MultiplayerServer server)
             var target = new ColonyOwner(player);
             if (transfer && sender.IsHost)
             {
-                owners[factionId] = target;
-                var writer = new ByteWriter();
-                writer.WriteInt32(factionId);
-                target.Write(writer);
-                server.commands.Send(CommandType.TransferFaction, ScheduledCommand.NoFaction, ScheduledCommand.Global, writer.ToArray());
+                Assign(factionId, target);
                 foreach (var other in server.playerManager.Players.Where(p => p != player && p.FactionId == factionId))
                     Switch(other, Spectator);
             }

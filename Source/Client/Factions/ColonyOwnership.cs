@@ -116,7 +116,7 @@ sealed class ColonyCreation(ScheduledCommand command, ColonyOwner owner)
         {
             if (session != Multiplayer.session)
                 return;
-            if (Multiplayer.LocalServer != null)
+            if (Multiplayer.LocalServer != null || session.ConnectedToStandaloneServer)
                 Multiplayer.Client.Send(new ClientFactionCreatedPacket(command.sequence, factionId));
             if (command.IsIssuedBySelf() && faction != null)
                 session.retryColony = null;

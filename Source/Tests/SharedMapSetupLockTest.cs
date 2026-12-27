@@ -92,6 +92,22 @@ public class SharedMapSetupLockTest
     }
 
     [Test]
+    public void StandaloneUsesTheFirstPlayingClientForCreationResults()
+    {
+        server.IsStandaloneServer = true;
+        server.hostUsername = null;
+        server.StartInitData().SetResult(new ServerInitData([], false, "test", [], [], default, [], 41, 42, 43));
+        spectator.hasJoined = true;
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        server.commands.Send(CommandType.Sync, 11, 0, ByteWriter.GetBytes(41), spectator);
+        var seq = LastPacket<ServerCommandPacket>(host, Packets.Server_Command).sequence;
+        server.factions.Complete(spectator, seq, 10);
+        Assert.That(spectator.FactionId, Is.EqualTo(11));
+        server.factions.Complete(host, seq, 12);
+        Assert.That(spectator.FactionId, Is.EqualTo(12));
+    }
+
+    [Test]
     public void NewMapRequiresOneAuthorizedDraftAndRejectsLegacyPawnUploads()
     {
         server.StartInitData().SetResult(new ServerInitData([], false, "test", [], [], default, [], 41, 42, 43));

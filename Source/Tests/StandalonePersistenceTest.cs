@@ -73,6 +73,40 @@ public class StandalonePersistenceTest
     }
 
     [Test]
+    public void RestoresSavedOwnersAndLaterTransfersBeforeFirstConnection()
+    {
+        var persistence = new StandalonePersistence(tempDir);
+        var server = MultiplayerServer.instance = new MultiplayerServer(new ServerSettings { multifaction = true })
+        {
+            IsStandaloneServer = true,
+        };
+        using var buffer = new MemoryStream();
+        using (var gzip = new System.IO.Compression.GZipStream(buffer, System.IO.Compression.CompressionMode.Compress, true))
+            gzip.Write("""
+                <savegame><game><world><components>
+                  <li><versusColonyOwners><li><factionId>10</factionId><name>original</name><steamId>5678</steamId></li></versusColonyOwners></li>
+                  <li><sharedMapFactionStarts>
+                    <li><factionId>10</factionId><creatorName>old name</creatorName></li>
+                    <li><factionId>12</factionId><creatorName>guest</creatorName></li>
+                  </sharedMapFactionStarts></li>
+                </components></world></game></savegame>
+                """u8);
+        server.worldData.savedGame = buffer.ToArray();
+        var data = new ByteWriter();
+        data.WriteInt32(12);
+        new ColonyOwner("new name", 0).Write(data);
+        server.commands.Send(CommandType.TransferFaction, -1, -1, data.ToArray());
+        persistence.WriteJoinPoint(server.worldData, 10);
+        var loaded = MultiplayerServer.instance = new MultiplayerServer(server.settings) { IsStandaloneServer = true };
+        persistence.LoadInto(loaded);
+        Assert.That(loaded.factions.Home(new ColonyOwner("renamed", 5678)), Is.EqualTo(10));
+        Assert.That(loaded.factions.Home(new ColonyOwner("new name", 0)), Is.EqualTo(12));
+        Assert.That(loaded.factions.Home(new ColonyOwner("guest", 0)), Is.EqualTo(loaded.worldData.spectatorFactionId));
+        loaded.commands.Send(CommandType.PauseAll, -1, -1, []);
+        Assert.That(ScheduledCommand.Deserialize(new ByteReader(loaded.worldData.mapCmds[-1].Last())).sequence, Is.EqualTo(2));
+    }
+
+    [Test]
     public void LoadInto_FallsBackToLatestReplaySectionTick()
     {
         var persistence = new StandalonePersistence(tempDir);
