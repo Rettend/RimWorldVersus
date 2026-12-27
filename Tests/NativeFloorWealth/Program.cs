@@ -57,6 +57,7 @@ internal static class FloorChecks
         EntryPoints();
         NativeWealthLoop();
         Persistence();
+        FallingPod();
         RebuildAndGravship();
         ZeroValues();
         MixedZeroValues();
@@ -416,6 +417,44 @@ internal static class FloorChecks
         var disabledLoaded = ReadLedger(xml);
         Check(Scribe.saver.DebugOutputFor(disabledLoaded) == xml, "Zero-value mods preserve already saved metadata losslessly.");
         NativeFloorWealth.UpdateValues([0, 3, 4, 8, 11]);
+    }
+
+    private static void FallingPod()
+    {
+        ThingDef Def(string name, ThingCategory category)
+        {
+            var def = New<ThingDef>();
+            def.defName = name;
+            def.category = category;
+            def.stackLimit = 75;
+            def.comps = [];
+            DefDatabase<ThingDef>.Add(def);
+            return def;
+        }
+
+        Current.Game.tickManager = New<TickManager>();
+        var pod = new ActiveTransporter
+        {
+            def = Def("TestPod", ThingCategory.Ethereal), thingIDNumber = 100, age = 27,
+            Contents = new RimWorldVersus.VersusStartingSuppliesPodInfo { startingFaction = resident }
+        };
+        var pawn = new Pawn { def = Def("TestPawn", ThingCategory.Pawn), thingIDNumber = 101, factionInt = resident };
+        var item = new Thing { def = Def("TestMeal", ThingCategory.Item), thingIDNumber = 102, stackCount = 17 };
+        ((ThingOwner<Thing>)pod.Contents.innerContainer).innerList.AddRange([pawn, item]);
+        var document = new XmlDocument();
+        document.LoadXml(Scribe.saver.DebugOutputFor(pod));
+        Scribe.mode = LoadSaveMode.LoadingVars;
+        Scribe.loader.crossRefs.loadedObjectDirectory.RegisterLoaded(resident);
+        var loaded = ScribeExtractor.SaveableFromNode<ActiveTransporter>(document.DocumentElement, []);
+        DeepProfiler.enabled = false;
+        Scribe.loader.FinalizeLoading();
+        Check(loaded.age == 27 && loaded.Contents is RimWorldVersus.VersusStartingSuppliesPodInfo info &&
+              info.startingFaction == resident && info.parent == loaded, "Falling pod preserves owner and parent.");
+        var cargo = loaded.Contents.innerContainer;
+        Check(cargo.Count == 2 && cargo[0] is Pawn { thingIDNumber: 101 } colonist &&
+              colonist.Faction == resident && colonist.holdingOwner == cargo, "Falling pod preserves colonist.");
+        Check(cargo[1].thingIDNumber == 102 && cargo[1].stackCount == 17 && cargo[1].holdingOwner == cargo,
+            "Falling pod preserves the supplies.");
     }
 
     private static void RebuildAndGravship()
