@@ -121,8 +121,6 @@ public static class SyncConfigs
         Path.Combine(TempConfigsPath, GenText.SanitizeFilename($"Mod_{modId}_{handleName}.xml"));
 }
 
-// Affects both reading and writing
-[EarlyPatch]
 [HarmonyPatch(typeof(WindowStack), nameof(WindowStack.Add))]
 static class MultiplayerModSettings
 {
@@ -147,6 +145,8 @@ static class MultiplayerModSettings
     }
 }
 
+// Affects both reading and writing
+[EarlyPatch]
 [HarmonyPatch(typeof(LoadedModManager), nameof(LoadedModManager.GetSettingsFilename))]
 static class OverrideConfigsPatch
 {
