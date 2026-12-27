@@ -14,14 +14,18 @@ namespace Multiplayer.Client
             faction.RelationKindWith(door.Faction) == FactionRelationKind.Ally &&
             (door.compForbiddable == null || door.Map.MpComp().GetCustomFactionData(door.Faction).unforbidden.Contains(door));
 
-        sealed class Exit { internal int mapId = -1; }
+        sealed class Exit { internal int mapId = -1, hostId = -1; }
         static readonly ConditionalWeakTable<Pawn, Exit> exits = new();
 
         internal static void Recovered(Pawn pawn)
         {
-            if (PlayerRelations.Active && pawn.Spawned && PlayerRelations.Player(pawn.Faction) &&
-                pawn.RaceProps.Humanlike && !pawn.IsPrisoner && !pawn.IsSlave && pawn.GetRoom()?.TouchesMapEdge == false)
-                exits.GetOrCreateValue(pawn).mapId = pawn.Map.uniqueID;
+            if (!PlayerRelations.Active || !pawn.Spawned || !pawn.RaceProps.Humanlike || pawn.IsPrisoner || pawn.IsSlave)
+                return;
+            var host = pawn.HostFaction ?? pawn.CurrentBed()?.Faction;
+            if (!PlayerRelations.Pair(pawn.Faction, host) || pawn.GetRoom()?.TouchesMapEdge != false) return;
+            var exit = exits.GetOrCreateValue(pawn);
+            exit.mapId = pawn.Map.uniqueID;
+            exit.hostId = host.loadID;
         }
 
         internal static void CheckExit(Pawn pawn)
@@ -34,16 +38,23 @@ namespace Multiplayer.Client
         internal static void Expose(Pawn pawn)
         {
             int id = exits.TryGetValue(pawn, out var exit) ? exit.mapId : -1;
+            int host = exit?.hostId ?? -1;
             Scribe_Values.Look(ref id, "mpRecoveryMap", -1);
-            if (Scribe.mode == LoadSaveMode.LoadingVars && id >= 0)
-                exits.GetOrCreateValue(pawn).mapId = id;
+            Scribe_Values.Look(ref host, "mpRecoveryHost", -1);
+            if (Scribe.mode == LoadSaveMode.LoadingVars && id >= 0 && host >= 0)
+            {
+                exit = exits.GetOrCreateValue(pawn);
+                exit.mapId = id;
+                exit.hostId = host;
+            }
         }
 
         internal static bool NativePassage(Building_Door door, Pawn pawn) =>
+            !door.CheckFaction || door.Map.Parent?.doorsAlwaysOpenForPlayerPawns == true && pawn.Faction == Faction.OfPlayer ||
             pawn.guest?.Released == true || pawn.CanOpenAnyDoor || PrisonBreakUtility.IsPrisonBreaking(pawn) ||
             SlaveRebellionUtility.IsRebelling(pawn) ||
             (!pawn.IsPrisoner && !pawn.IsSlave && (pawn.HostFaction == door.Faction ||
-                exits.TryGetValue(pawn, out var exit) && exit.mapId == door.Map.uniqueID) &&
+                exits.TryGetValue(pawn, out var exit) && exit.mapId == door.Map.uniqueID && exit.hostId == door.Faction.loadID) &&
                 !pawn.Faction.HostileTo(door.Faction));
 
         static void Postfix(Building_Door __instance, Pawn p, ref bool __result)

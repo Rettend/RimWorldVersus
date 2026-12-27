@@ -86,6 +86,15 @@ internal static class FloorChecks
         Check(!Captivity.CanTreat(pawn, host) && Captivity.CanTreat(pawn, resident), "Only the captor controls medical care.");
         Check(!RecruitOwnCaptives.Prefix(pawn, host) && RecruitOwnCaptives.Prefix(pawn, resident), "Only the captor can recruit a player prisoner.");
         Check(Captivity.Survivor(pawn, host, false) && !Captivity.Survivor(pawn, host, true), "Captives preserve protection but permit restart.");
+        pawn.guest.guestStatusInt = GuestStatus.Slave;
+        pawn.guest.slaveFactionInt = host;
+        pawn.factionInt = resident;
+        Check(pawn.IsSlaveOfColony && !CaptiveOrders.Slave(pawn) && Captivity.CanTreat(pawn, resident) &&
+              !Captivity.CanTreat(pawn, host), "A slave keeps native status while only the captor can issue orders.");
+        Check(Captivity.Survivor(pawn, host, false) && !Captivity.Survivor(pawn, host, true),
+            "An enslaved colonist protects the original colony but permits restart.");
+        pawn.guest.slaveFactionInt = null;
+        pawn.guest.guestStatusInt = GuestStatus.Prisoner;
         pawn.factionInt = npc;
         Check(pawn.IsPrisonerOfColony && !CaptiveOrders.Prisoner(pawn), "A raider held by the other colony is still a prisoner.");
         pawn.guest.hostFactionInt = npc;
