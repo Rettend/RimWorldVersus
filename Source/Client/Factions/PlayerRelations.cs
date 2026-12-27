@@ -157,7 +157,7 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
                 _ => "MpVersusNowNeutral".Translate(a.Name, b.Name)
             };
         FactionLetterStack.Deliver(Find.FactionManager.AllFactions.Where(Participating), proposal ? b : null,
-            () => Find.LetterStack.ReceiveLetter("MpVersusRelations".Translate(), text, LetterDefOf.NeutralEvent));
+            () => RelationLetter.Send(a, b, kind, proposal, text));
     }
 }
 

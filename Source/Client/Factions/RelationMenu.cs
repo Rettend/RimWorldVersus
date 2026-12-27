@@ -20,6 +20,21 @@ static class RelationMenu
         _ => current == FactionRelationKind.Hostile ? "MpVersusOfferPeace" : "MpVersusEndAlliance"
     };
 
+    public static Command_Action Command(Faction other)
+    {
+        var command = new Command_Action
+        {
+            defaultLabel = "MpVersusRelations".Translate(),
+            defaultDesc = other.Name,
+            icon = other.def.FactionIcon,
+            groupKey = other.loadID,
+            alsoClickIfOtherInGroupClicked = false,
+            action = () => Open(other)
+        };
+        command.SetColorOverride(other.Color);
+        return command;
+    }
+
     public static void Draw(Rect rect, Faction other)
     {
         var actor = Faction.OfPlayer;

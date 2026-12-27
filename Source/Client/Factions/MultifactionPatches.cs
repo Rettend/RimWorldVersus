@@ -299,15 +299,18 @@ static class PawnChangeRelationGizmo
             yield return gizmo;
 
         if (PlayerRelations.CanNegotiate(Faction.OfPlayer, __instance.Faction))
-        {
-            var otherFaction = __instance.Faction;
-            yield return new Command_Action
-            {
-                defaultLabel = "MpVersusRelations".Translate(),
-                icon = MultiplayerStatic.ChangeRelationIcon,
-                action = () => RelationMenu.Open(otherFaction)
-            };
-        }
+            yield return RelationMenu.Command(__instance.Faction);
+    }
+}
+
+[HarmonyPatch(typeof(Settlement), nameof(Settlement.GetGizmos))]
+static class SettlementRelationGizmo
+{
+    static IEnumerable<Gizmo> Postfix(IEnumerable<Gizmo> __result, Settlement __instance)
+    {
+        foreach (var gizmo in __result) yield return gizmo;
+        if (PlayerRelations.CanNegotiate(Faction.OfPlayer, __instance.Faction))
+            yield return RelationMenu.Command(__instance.Faction);
     }
 }
 
