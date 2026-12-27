@@ -137,7 +137,10 @@ static class MultiplayerModSettings
             Dialog_Options options => options.selectedMod,
             _ => null
         };
-        if (mod == null && window.GetType().FullName != "HugsLib.Settings.Dialog_ModSettings") return true;
+        if (mod == null && window.GetType().FullName is not ("HugsLib.Settings.Dialog_ModSettings" or
+            "XmlExtensions.ModSettingsWindow" or "XmlExtensions.XmlExtensionsMenuModSettings" or
+            "XmlExtensions.UnusedSettings_Window" or "XmlExtensions.Setting.DisplayWindow+SettingsWindow" or
+            "XmlExtensions.Action.DisplayWindow+SettingsWindow")) return true;
         if (!Locked(mod?.Content?.PackageIdPlayerFacing ?? SyncConfigs.HugsLibId)) return true;
 
         Messages.Message("Mod settings can't be changed during a multiplayer game.", MessageTypeDefOf.RejectInput, false);
