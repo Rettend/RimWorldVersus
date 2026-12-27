@@ -213,6 +213,18 @@ internal static class FloorChecks
         TickPatch.currentExecutingCmdFaction = host;
         Check(CommandOwnership.Method(AccessTools.PropertySetter(typeof(CompForbiddable), nameof(CompForbiddable.Forbidden)), forbid, [true], false),
             "Forbidding a foreign item changes only the issuer's forbidden set.");
+        var table = New<Building_WorkTable>();
+        table.factionInt = resident;
+        var unfinished = New<UnfinishedThing>();
+        var bill = New<Bill_ProductionWithUft>();
+        bill.billStack = New<BillStack>();
+        bill.billStack.billGiver = table;
+        unfinished.boundBillInt = bill;
+        bill.boundUftInt = unfinished;
+        Check(!CommandTarget.Allowed(unfinished, host) && CommandTarget.Allowed(unfinished, resident),
+            "An unfinished item follows its work table while bound.");
+        bill.boundUftInt = null;
+        Check(CommandTarget.Owner(unfinished) == null, "A stale link cannot claim an unfinished item.");
         var orders = new TestOrders { parent = pawn };
         var closure = orders.WithTarget(patient).Target;
         var tracker = New<Pawn_MechanitorTracker>();

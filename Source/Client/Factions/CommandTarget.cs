@@ -17,8 +17,14 @@ internal static class CommandTarget
 {
     static readonly Dictionary<Type, FieldInfo[]> fields = new();
 
-    internal static Faction Owner(Thing thing) =>
-        thing is Pawn pawn ? Captivity.Captor(pawn) ?? pawn.Faction : ShipOwnership.Owner(thing) ?? thing?.Faction;
+    internal static Faction Owner(Thing thing)
+    {
+        if (thing is Pawn pawn) return Captivity.Captor(pawn) ?? pawn.Faction;
+        if (thing is UnfinishedThing unfinished && unfinished.boundBillInt is { deleted: false } bill &&
+            bill.BoundUft == unfinished && bill.billStack?.billGiver is Building { Destroyed: false } table)
+            return table.Faction;
+        return ShipOwnership.Owner(thing) ?? thing?.Faction;
+    }
 
     internal static void FilterSelection(List<object> selected, Faction actor)
     {
