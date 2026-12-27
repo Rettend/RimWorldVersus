@@ -26,6 +26,8 @@ namespace Multiplayer.Client
         public PacketLogWindow writerLog = new(true);
         public PacketLogWindow readerLog = new(false);
         public int myFactionId;
+        public int setupOwner = -1;
+        public int setupRequest;
         public List<PlayerInfo> players = new();
         public GameDataSnapshot dataSnapshot;
         public LocationPings locationPings = new();

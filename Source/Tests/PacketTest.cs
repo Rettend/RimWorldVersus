@@ -164,7 +164,9 @@ public class PacketTest
 
         yield return new ServerFreezePacket(true, 1234, true);
         yield return new ServerFreezePacket(false, 9876, false);
-        yield return new ServerFreezePacket(true, 575, false);
+        yield return new ServerFreezePacket(true, 575, false, 5, 42);
+        yield return new ClientSharedMapSetupPacket(true, 0, 42, renew: true);
+        yield return new ClientSharedMapSetupPacket(false, 0, 42, cancelOwner: 5);
         yield return ClientFreezePacket.Freeze();
         yield return ClientFreezePacket.Unfreeze();
 

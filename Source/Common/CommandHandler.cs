@@ -18,6 +18,9 @@ namespace Multiplayer.Common
 
         public void Send(CommandType cmdType, int factionId, int mapId, byte[] data, ServerPlayer? sourcePlayer = null, ServerPlayer? fauxSource = null)
         {
+            if (server.freezeManager.SettingUp && cmdType is CommandType.MapTimeSpeed or CommandType.GlobalTimeSpeed or CommandType.TimeSpeedVote)
+                return;
+
             // policy
             if (sourcePlayer != null)
             {

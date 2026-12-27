@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using Multiplayer.Common.Networking.Packet;
 
@@ -15,6 +15,8 @@ namespace Multiplayer.Common
         [PacketHandler(Packets.Client_RequestRejoin)]
         public void HandleRejoin(ByteReader data)
         {
+            Player.UpdateStatus(PlayerStatus.Simulating);
+            Server.freezeManager.Tick();
             connection.ChangeState(ConnectionStateEnum.ServerLoading);
             Player.ResetTimeVotes();
         }
@@ -218,14 +220,21 @@ namespace Multiplayer.Common
         [TypedPacketHandler]
         public void HandleSharedMapSetup(ClientSharedMapSetupPacket packet)
         {
+            var freeze = Server.freezeManager;
+            if (packet.cancelOwner >= 0)
+            {
+                freeze.CancelSetup(Player, packet.cancelOwner, packet.requestId);
+                return;
+            }
             if (!packet.begin)
             {
                 Server.freezeManager.EndSharedMapSetup(Player, packet.mapId, packet.requestId);
                 return;
             }
-            bool granted = Server.freezeManager.TryBeginSharedMapSetup(Player, packet.mapId, packet.requestId);
+            bool granted = (!packet.renew || freeze.HoldsSetup(Player, packet.mapId)) &&
+                freeze.TryBeginSharedMapSetup(Player, packet.mapId, packet.requestId);
             if (granted)
-                Player.SendPacket(new ServerFreezePacket(Server.freezeManager.Frozen, Server.gameTimer, Server.freezeManager.WaitingForPlayers));
+                Player.SendPacket(freeze.State);
             Player.SendPacket(new ServerSharedMapSetupPacket(granted, packet.mapId, Server.gameTimer, packet.requestId));
         }
 

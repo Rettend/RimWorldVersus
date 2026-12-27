@@ -131,6 +131,9 @@ public class ClientLoadingState(ConnectionBase connection) : ClientBaseState(con
         for (int i = 0; i < syncInfos; i++)
             initialOpinions.Add(ClientSyncOpinion.Deserialize(new ByteReader(data.ReadPrefixedBytes())));
 
+        Session.setupOwner = data.ReadInt32();
+        Session.setupRequest = data.ReadInt32();
+
         Log.Message(syncInfos > 0
             ? $"Initial sync opinions: {initialOpinions.First().startTick}...{initialOpinions.Last().startTick}"
             : "No initial sync opinions");

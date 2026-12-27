@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Ionic.Zlib;
@@ -173,6 +173,9 @@ namespace Multiplayer.Client
         [TypedPacketHandler]
         public void HandleFreeze(ServerFreezePacket packet)
         {
+            Session.setupOwner = packet.setupOwner;
+            Session.setupRequest = packet.setupRequest;
+            Factions.SharedMapSetupLock.CheckOwner();
             TickPatch.serverFrozen = packet.frozen;
             TickPatch.frozenAt = packet.gameTimer;
             TickPatch.serverWaitingForPlayers = packet.waitingForPlayers;

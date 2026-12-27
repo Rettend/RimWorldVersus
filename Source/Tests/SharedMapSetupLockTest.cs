@@ -98,6 +98,57 @@ public class SharedMapSetupLockTest
     }
 
     [Test]
+    public void SetupBlocksSpeedAndJoinPointsUntilRelease()
+    {
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        foreach (var type in new[] { CommandType.MapTimeSpeed, CommandType.GlobalTimeSpeed, CommandType.TimeSpeedVote })
+            server.commands.Send(type, 10, 0, [1], host);
+        host.ResetTimeVotes();
+        Assert.That(server.worldData.TryStartJoinPointCreation(force: true), Is.False);
+        Assert.That(server.worldData.WaitJoinPoint().IsCompleted, Is.True);
+        Assert.That(server.commands.SentCmds, Is.Zero);
+        server.freezeManager.EndSharedMapSetup(spectator, 0);
+        Assert.That(server.commands.SentCmds, Is.EqualTo(1));
+        Assert.That(server.worldData.TryStartJoinPointCreation(force: true), Is.True);
+        Assert.That(server.freezeManager.TryBeginSharedMapSetup(spectator, 0), Is.False);
+    }
+
+    [Test]
+    public void OnlyHostCanCancelAndLateRenewalCannotReacquire()
+    {
+        var freeze = server.freezeManager;
+        freeze.TryBeginSharedMapSetup(spectator, 0, 3);
+        Assert.That(LastPacket<ServerFreezePacket>(host, Packets.Server_Freeze).setupOwner, Is.EqualTo(spectator.id));
+        freeze.CancelSetup(spectator, spectator.id, 3);
+        freeze.CancelSetup(host, spectator.id, 2);
+        Assert.That(freeze.Frozen, Is.True);
+        freeze.CancelSetup(host, spectator.id, 3);
+        ((ServerPlayingState)spectator.conn.StateObj!).HandleSharedMapSetup(new(true, 0, 3, renew: true));
+        Assert.That(freeze.Frozen, Is.False);
+        Assert.That(LastPacket<ServerFreezePacket>(host, Packets.Server_Freeze).setupOwner, Is.EqualTo(-1));
+    }
+
+    [Test]
+    public void SetupLeaseRenewsOnServerTimeAndExpiresEvenWhenFrozen()
+    {
+        var timer = typeof(MultiplayerServer).GetProperty(nameof(server.NetTimer))!;
+        var freeze = server.freezeManager;
+        freeze.TryBeginSharedMapSetup(spectator, 0, 3);
+        timer.SetValue(server, FreezeManager.LeaseTicks - 1);
+        ((ServerPlayingState)spectator.conn.StateObj!).HandleSharedMapSetup(new(true, 0, 3, renew: true));
+        timer.SetValue(server, FreezeManager.LeaseTicks + 1);
+        freeze.Tick();
+        Assert.That(freeze.Frozen, Is.True);
+        timer.SetValue(server, 2 * FreezeManager.LeaseTicks);
+        freeze.Tick();
+        Assert.That(freeze.Frozen, Is.False);
+        freeze.TryBeginSharedMapSetup(spectator, 0);
+        spectator.FactionId = 10;
+        freeze.Tick();
+        Assert.That(freeze.Frozen, Is.False);
+    }
+
+    [Test]
     public void SecondSetupIsRejected()
     {
         var another = AddPlayer(2, "another", 11);

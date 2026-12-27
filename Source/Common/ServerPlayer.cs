@@ -122,6 +122,11 @@ namespace Multiplayer.Common
 
         public void ResetTimeVotes()
         {
+            if (Server.freezeManager.SettingUp)
+            {
+                Server.freezeManager.DeferReset(this);
+                return;
+            }
             Server.commands.Send(
                 CommandType.TimeSpeedVote,
                 ScheduledCommand.NoFaction,

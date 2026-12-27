@@ -11,6 +11,31 @@ namespace Multiplayer.Common
         private int? setupOwner;
         private int setupMap;
         private int setupRequest;
+        private readonly System.Collections.Generic.List<ServerPlayer> deferredResets = new();
+        private int renewedAt;
+        private int announcedOwner = -1;
+        public const int LeaseTicks = 120 * MultiplayerServer.NetTicksPerSecond;
+        public bool SettingUp => setupOwner.HasValue;
+        public int OwnerId => setupOwner ?? -1;
+        public int RequestId => setupRequest;
+        public ServerFreezePacket State => new(frozen, Server.gameTimer, waitingForPlayers, OwnerId, setupRequest);
+
+        public bool HoldsSetup(ServerPlayer player, int mapId) =>
+            setupOwner == player.id && setupMap == mapId && ValidHolder(player) && Server.NetTimer - renewedAt < LeaseTicks;
+
+        private bool ValidHolder(ServerPlayer? player) =>
+            player is { IsPlaying: true, status: PlayerStatus.Playing } && player.FactionId == Server.worldData.spectatorFactionId;
+
+        internal void DeferReset(ServerPlayer player) => deferredResets.Add(player);
+
+        public void CancelSetup(ServerPlayer host, int ownerId, int requestId)
+        {
+            if (host.IsHost && setupOwner == ownerId && requestId == setupRequest)
+            {
+                setupOwner = null;
+                Tick();
+            }
+        }
 
         public bool Frozen => frozen;
         public bool WaitingForPlayers => waitingForPlayers;
@@ -26,11 +51,12 @@ namespace Multiplayer.Common
 
         public bool TryBeginSharedMapSetup(ServerPlayer player, int mapId, int requestId = 0)
         {
-            if (!Server.settings.multifaction || !player.IsPlaying || player.status != PlayerStatus.Playing ||
-                player.FactionId != Server.worldData.spectatorFactionId || !Server.worldData.mapData.ContainsKey(mapId) ||
+            if (!Server.settings.multifaction || Server.worldData.CreatingJoinPoint || !ValidHolder(player) ||
+                !Server.worldData.mapData.ContainsKey(mapId) ||
                 setupOwner.HasValue && (setupOwner != player.id || setupMap != mapId || setupRequest != requestId))
                 return false;
 
+            renewedAt = Server.NetTimer;
             setupOwner = player.id;
             setupMap = mapId;
             setupRequest = requestId;
@@ -52,8 +78,14 @@ namespace Multiplayer.Common
             {
                 var owner = Server.GetPlayer(setupOwner.Value);
                 // Disconnection, rejoin and desync cannot strand a setup lock.
-                if (owner is not { IsPlaying: true, status: PlayerStatus.Playing })
+                if (!ValidHolder(owner) || Server.NetTimer - renewedAt >= LeaseTicks)
                     setupOwner = null;
+            }
+            if (!SettingUp && deferredResets.Count != 0)
+            {
+                foreach (var player in deferredResets)
+                    player.ResetTimeVotes();
+                deferredResets.Clear();
             }
             bool wasWaiting = waitingForPlayers;
             var hostPlayer = Server.PlayingPlayers.FirstOrDefault(p => p.IsHost);
@@ -77,10 +109,11 @@ namespace Multiplayer.Common
             // Setup holds stop simulation without being a network wait. Keep
             // native waits independent, including while a setup hold is active.
             bool shouldFreeze = setupOwner.HasValue || waitingForPlayers;
-            if (frozen != shouldFreeze || wasWaiting != waitingForPlayers)
+            if (frozen != shouldFreeze || wasWaiting != waitingForPlayers || announcedOwner != OwnerId)
             {
                 frozen = shouldFreeze;
-                Server.SendToPlaying(new ServerFreezePacket(frozen, Server.gameTimer, waitingForPlayers));
+                announcedOwner = OwnerId;
+                Server.SendToPlaying(State);
             }
         }
     }

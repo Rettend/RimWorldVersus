@@ -38,6 +38,9 @@ public class WorldData
 
     public bool TryStartJoinPointCreation(bool force = false, ServerPlayer? sourcePlayer = null)
     {
+        if (Server.freezeManager.SettingUp)
+            return false;
+
         int currentTick = CurrentJoinPointTick;
 
         if (!force && lastJoinPointAtTick >= 0 && currentTick - lastJoinPointAtTick < 30)

@@ -84,6 +84,8 @@ public class ServerLoadingState : AsyncConnectionState
         foreach (var syncInfo in Server.worldData.syncInfos)
             writer.WritePrefixedBytes(syncInfo);
 
+        writer.WriteInt32(Server.freezeManager.OwnerId);
+        writer.WriteInt32(Server.freezeManager.RequestId);
         byte[] packetData = writer.ToArray();
         connection.SendFragmented(Packets.Server_WorldData, packetData);
 

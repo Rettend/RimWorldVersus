@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <MpVersusBillOwnerOnly>Only the owning faction can edit bills.</MpVersusBillOwnerOnly>
   <MpVersusFactionSettled>{0} has settled on this map.</MpVersusFactionSettled>
@@ -17,6 +17,9 @@
   <MpVersusUnsupportedStartingSupplies>This scenario's starting supplies cannot be used to settle on an existing map.</MpVersusUnsupportedStartingSupplies>
   <MpVersusNoSafeColonySpace>There is no safe space for another colony on this map. Choose a larger or less crowded map.</MpVersusNoSafeColonySpace>
 
+  <MpVersusSettingUp>{0} is setting up a colony.</MpVersusSettingUp>
+  <MpVersusCancelSetup>Cancel setup</MpVersusCancelSetup>
+  <MpVersusSetupEnded>Colony setup ended.</MpVersusSetupEnded>
   <MpVersusFactionSetupAlreadyOpen>Faction setup is already open.</MpVersusFactionSetupAlreadyOpen>
   <MpVersusFactionSetupUnavailable>Faction setup is unavailable. Another player may be setting up.</MpVersusFactionSetupUnavailable>
   <MpVersusFactionSetupSubmitFailed>Could not submit the faction setup. Check the log for details.</MpVersusFactionSetupSubmitFailed>

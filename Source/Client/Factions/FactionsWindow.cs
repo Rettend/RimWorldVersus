@@ -24,6 +24,15 @@ public class FactionsWindow : Window
         var group = DragAndDropWidget.NewGroup();
 
         Layouter.BeginArea(inRect);
+        if (SharedMapSetupLock.OwnerName is { } owner)
+        {
+            var session = Multiplayer.session;
+            Layouter.BeginHorizontal();
+            Layouter.Label("MpVersusSettingUp".Translate(owner));
+            if (Multiplayer.LocalServer != null && Layouter.Button("MpVersusCancelSetup".Translate(), 140f, 28f))
+                Multiplayer.Client.Send(new ClientSharedMapSetupPacket(false, 0, session.setupRequest, cancelOwner: session.setupOwner));
+            Layouter.EndHorizontal();
+        }
         Layouter.BeginScroll(ref scroll, spacing: 0f);
 
         var factions = Find.FactionManager.AllFactions.Where(f => f.IsPlayer).ToList();

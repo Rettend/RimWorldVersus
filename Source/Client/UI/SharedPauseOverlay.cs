@@ -1,4 +1,4 @@
-using HarmonyLib;
+﻿using HarmonyLib;
 using Multiplayer.Client.AsyncTime;
 using Multiplayer.Client.Util;
 using Multiplayer.Common;
@@ -29,7 +29,9 @@ static class SharedPauseOverlay
         if (time == null || !time.Paused && !TickPatch.Frozen)
             return;
 
-        var label = "Paused".Translate().CapitalizeFirst();
+        var label = Factions.SharedMapSetupLock.OwnerName is { } owner
+            ? "MpVersusSettingUp".Translate(owner)
+            : "Paused".Translate().CapitalizeFirst();
         // A session/menu or server hold can stop a map without a manual time change.
         // Never credit the underlying desired speed's author for that hold.
         if (!TickPatch.Frozen && time.ActualRateMultiplier(TimeSpeed.Normal) != 0f)

@@ -1,8 +1,10 @@
-namespace Multiplayer.Common.Networking.Packet;
+﻿namespace Multiplayer.Common.Networking.Packet;
 
 [PacketDefinition(Packets.Client_SharedMapSetup)]
-public record struct ClientSharedMapSetupPacket(bool begin, int mapId, int requestId = 0) : IPacket
+public record struct ClientSharedMapSetupPacket(bool begin, int mapId, int requestId = 0, bool renew = false, int cancelOwner = -1) : IPacket
 {
+    public bool renew = renew;
+    public int cancelOwner = cancelOwner;
     public bool begin = begin;
     public int mapId = mapId;
     public int requestId = requestId;
@@ -12,6 +14,8 @@ public record struct ClientSharedMapSetupPacket(bool begin, int mapId, int reque
         buf.Bind(ref begin);
         buf.Bind(ref mapId);
         buf.Bind(ref requestId);
+        buf.Bind(ref renew);
+        buf.Bind(ref cancelOwner);
     }
 }
 

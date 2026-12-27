@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
 using RimWorld;
@@ -16,6 +16,19 @@ static class SharedMapSetupLock
     static int sequence;
     static int? frozenAt;
     static Action open;
+    static long renewAt;
+    internal static string OwnerName => Multiplayer.session.GetPlayerInfo(Multiplayer.session.setupOwner)?.username;
+
+    internal static void CheckOwner()
+    {
+        if (connection != null && frozenAt.HasValue && (Multiplayer.session.setupOwner != Multiplayer.session.playerId ||
+            Multiplayer.session.setupRequest != requestId))
+        {
+            Cancel();
+            Messages.Message("MpVersusSetupEnded".Translate(), MessageTypeDefOf.RejectInput, false);
+        }
+    }
+
     internal static Action cleanup;
 
     public static void Acquire(int targetMap, Action openPages)
@@ -44,6 +57,7 @@ static class SharedMapSetupLock
             return;
         }
         frozenAt = packet.gameTimer;
+        renewAt = Multiplayer.clock.ElapsedMilliseconds + 10000;
     }
 
     static void Poll(int request)
@@ -54,6 +68,11 @@ static class SharedMapSetupLock
         {
             Cancel();
             return;
+        }
+        if (frozenAt.HasValue && Multiplayer.clock.ElapsedMilliseconds >= renewAt)
+        {
+            renewAt = Multiplayer.clock.ElapsedMilliseconds + 10000;
+            connection.Send(new ClientSharedMapSetupPacket(true, mapId, requestId, renew: true));
         }
         // Catch up through all earlier commands before introducing any preview
         // objects. The freeze acknowledgement alone is not sufficient.

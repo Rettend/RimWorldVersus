@@ -1,10 +1,12 @@
-namespace Multiplayer.Common.Networking.Packet;
+﻿namespace Multiplayer.Common.Networking.Packet;
 
 [PacketDefinition(Packets.Server_Freeze)]
-public record struct ServerFreezePacket(bool frozen, int gameTimer, bool waitingForPlayers) : IPacket
+public record struct ServerFreezePacket(bool frozen, int gameTimer, bool waitingForPlayers, int setupOwner = -1, int setupRequest = 0) : IPacket
 {
     public bool frozen = frozen;
     public int gameTimer = gameTimer;
+    public int setupOwner = setupOwner;
+    public int setupRequest = setupRequest;
     public bool waitingForPlayers = waitingForPlayers;
 
     public void Bind(PacketBuffer buf)
@@ -12,6 +14,8 @@ public record struct ServerFreezePacket(bool frozen, int gameTimer, bool waiting
         buf.Bind(ref frozen);
         buf.Bind(ref gameTimer);
         buf.Bind(ref waitingForPlayers);
+        buf.Bind(ref setupOwner);
+        buf.Bind(ref setupRequest);
     }
 }
 

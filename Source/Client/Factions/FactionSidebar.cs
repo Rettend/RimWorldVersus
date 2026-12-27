@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Multiplayer.Client.Factions;
@@ -334,7 +334,9 @@ namespace Multiplayer.Client
                 viewRect.width,
                 buttonHeight
             );
-            if (Widgets.ButtonText(createFactionRect, "MpSettleFaction".Translate()))
+            if (SharedMapSetupLock.OwnerName is { } owner)
+                Widgets.Label(createFactionRect, "MpVersusSettingUp".Translate(owner));
+            else if (Widgets.ButtonText(createFactionRect, "MpSettleFaction".Translate()))
             {
                 var tile = SelectedStartingTile();
                 var sharedMap = Find.Maps.FirstOrDefault(m => m.Tile == tile && m.ParentFaction?.IsPlayer == true);
