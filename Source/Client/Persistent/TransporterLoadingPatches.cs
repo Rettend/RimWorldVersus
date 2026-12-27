@@ -82,7 +82,7 @@ namespace Multiplayer.Client.Persistent
             {
                 // Sets the transferables list back to the session list
                 // as it gets reset in CalculateAndRecacheTransferables
-                mp.transferables = mp.Session.transferables;
+                if (mp.Session is { } session) mp.transferables = session.transferables;
                 return false;
             }
 
@@ -148,7 +148,7 @@ namespace Multiplayer.Client.Persistent
                 var comp = map.MpComp();
                 TransporterLoading loading = comp.CreateTransporterLoadingSession(Faction.OfPlayer, transporters);
                 if (TickPatch.currentExecutingCmdIssuedBySelf)
-                    loading.OpenWindow();
+                    loading?.OpenWindow();
             }
         }
     }

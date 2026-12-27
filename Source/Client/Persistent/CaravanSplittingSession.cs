@@ -174,6 +174,6 @@ namespace Multiplayer.Client.Persistent
 
         public override bool IsCurrentlyPausing(Map map) => true;
 
-        public bool CanExistWith(Session other) => other is not CaravanSplittingSession;
+        public bool CanExistWith(Session other) => other is not CaravanSplittingSession split || split.Caravan?.Faction != Caravan?.Faction;
     }
 }

@@ -42,7 +42,7 @@ namespace Multiplayer.Client
 
         public CaravanFormingSession CreateCaravanFormingSession(Faction faction, bool reform, Action onClosed, bool mapAboutToBeRemoved, IntVec3? meetingSpot = null)
         {
-            var caravanForming = sessionManager.GetFirstOfType<CaravanFormingSession>();
+            var caravanForming = sessionManager.GetFirstOfType<CaravanFormingSession>(s => s.faction == faction);
             if (caravanForming == null)
             {
                 caravanForming = new CaravanFormingSession(faction, map, reform, onClosed, mapAboutToBeRemoved, meetingSpot);
@@ -58,7 +58,7 @@ namespace Multiplayer.Client
 
         public TransporterLoading CreateTransporterLoadingSession(Faction faction, List<CompTransporter> transporters)
         {
-            var transporterLoading = sessionManager.GetFirstOfType<TransporterLoading>();
+            var transporterLoading = sessionManager.GetFirstOfType<TransporterLoading>(s => s.faction == faction);
             if (transporterLoading == null)
             {
                 transporterLoading = new TransporterLoading(faction, map, transporters);

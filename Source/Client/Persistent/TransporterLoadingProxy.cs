@@ -11,7 +11,9 @@ namespace Multiplayer.Client
 
         public static TransporterLoadingProxy drawing;
 
-        public TransporterLoading Session => map.MpComp().sessionManager.GetFirstOfType<TransporterLoading>();
+        public int originalSessionId;
+        public TransporterLoading Session => map.MpComp().sessionManager.GetFirstWithId<TransporterLoading>(originalSessionId)
+            is { } session && (!Factions.PlayerRelations.Active || session.faction == Multiplayer.RealPlayerFaction) ? session : null;
 
         public TransporterLoadingProxy(Map map, List<CompTransporter> transporters) : base(map, transporters)
         {
@@ -28,6 +30,7 @@ namespace Multiplayer.Client
                 if (session == null)
                 {
                     Close();
+                    return;
                 }
                 else if (session.uiDirty)
                 {

@@ -44,7 +44,7 @@ namespace Multiplayer.Client.Persistent
             //Otherwise cancel creation of the Dialog_SplitCaravan.
             //  If there's already an active session, open the window associated with it.
             //  Otherwise, create a new session.
-            if (Multiplayer.WorldComp.sessionManager.GetFirstOfType<CaravanSplittingSession>() is { } session)
+            if (Multiplayer.WorldComp.sessionManager.GetFirstOfType<CaravanSplittingSession>(s => s.Caravan?.Faction == caravan.Faction) is { } session)
             {
                 session.OpenWindow();
             }
@@ -64,8 +64,15 @@ namespace Multiplayer.Client.Persistent
         [SyncMethod]
         public static void CreateSplittingSession(Caravan caravan)
         {
-            var session = CaravanSplittingSession.Of(caravan);
-            if (Multiplayer.WorldComp.sessionManager.AddSession(session) && TickPatch.currentExecutingCmdIssuedBySelf)
+            if (caravan?.Spawned != true || Factions.PlayerRelations.Active && caravan.Faction != TickPatch.currentExecutingCmdFaction) return;
+            var manager = Multiplayer.WorldComp.sessionManager;
+            var session = manager.GetFirstOfType<CaravanSplittingSession>(s => s.Caravan?.Faction == caravan.Faction);
+            if (session == null)
+            {
+                session = CaravanSplittingSession.Of(caravan);
+                if (!manager.AddSession(session)) return;
+            }
+            if (TickPatch.currentExecutingCmdIssuedBySelf)
                 session.OpenWindow();
         }
     }

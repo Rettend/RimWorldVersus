@@ -225,7 +225,7 @@ namespace Multiplayer.Client
             });
         }
 
-        public bool CanExistWith(Session other) => other is not CaravanFormingSession;
+        public bool CanExistWith(Session other) => other is not CaravanFormingSession forming || forming.faction != faction;
     }
 
 }

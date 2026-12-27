@@ -105,6 +105,7 @@ namespace Multiplayer.Client
             return new TransporterLoadingProxy(map, transporters)
             {
                 itemsReady = true,
+                originalSessionId = SessionId,
                 transferables = transferables
             };
         }

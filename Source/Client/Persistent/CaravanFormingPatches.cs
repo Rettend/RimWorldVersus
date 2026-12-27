@@ -197,7 +197,7 @@ namespace Multiplayer.Client.Persistent
             if (Multiplayer.ExecutingCmds || Multiplayer.Ticking)
             {
                 var comp = map.MpComp();
-                if (comp.sessionManager.GetFirstOfType<CaravanFormingSession>() == null)
+                if (comp.sessionManager.GetFirstOfType<CaravanFormingSession>(s => s.faction == faction) == null)
                     comp.CreateCaravanFormingSession(faction, reform, onClosed, mapAboutToBeRemoved, designatedMeetingPoint);
             }
             else // Handles opening from the interface: forming gizmos, reforming gizmos and caravan hitching spots
@@ -212,7 +212,7 @@ namespace Multiplayer.Client.Persistent
             var comp = map.MpComp();
             var session = comp.CreateCaravanFormingSession(faction, reform, null, false, designatedMeetingPoint);
 
-            if (TickPatch.currentExecutingCmdIssuedBySelf &&
+            if (session != null && TickPatch.currentExecutingCmdIssuedBySelf &&
                 (!Factions.PlayerRelations.Active || Factions.CommandTarget.Allowed(session.faction, faction)))
             {
                 CaravanFormingProxy dialog = session.OpenWindow();

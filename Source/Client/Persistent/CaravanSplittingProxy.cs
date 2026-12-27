@@ -49,7 +49,8 @@ namespace Multiplayer.Client.Persistent
 
             try
             {
-                if (session == null || Multiplayer.WorldComp.sessionManager.GetFirstWithId(session.SessionId) != session)
+                if (session == null || Factions.PlayerRelations.Active && session.Caravan?.Faction != Multiplayer.RealPlayerFaction ||
+                    Multiplayer.WorldComp.sessionManager.GetFirstWithId(session.SessionId) != session)
                 {
                     Close(false);
                     return;
