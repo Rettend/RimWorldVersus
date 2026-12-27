@@ -16,6 +16,7 @@ internal static class Cleaning
         const string settings = root + "CleaningAreaRelaunched_Settings";
         const string lister = root + "Patch_ListerFilthInCleaningArea+Patch_ListerFilthInHomeArea_";
         var plan = new ModPatches(assembly, typeof(Cleaning));
+        plan.Add(settings, "set_useModCleanArea", "Void(Boolean)", prefix: nameof(SinglePlayer));
         plan.Add(settings, "get_useModCleanArea", "Boolean()", prefix: nameof(SinglePlayer));
         plan.Add(util, "ToggleInternalArea", "static Void(Boolean)", prefix: nameof(SinglePlayer));
         plan.Add(root + "CleaningAreaRelaunched_MapComponent", "FinalizeInit", "Void()", prefix: nameof(SinglePlayer));
