@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Net;
@@ -109,13 +109,7 @@ namespace Multiplayer.Common
                     byte[] playerCountData = ByteWriter.GetBytes(player.currentMapId, -1); // previousMap: player's map, newMap: -1 (disconnected)
                     server.commands.Send(CommandType.PlayerCount, ScheduledCommand.NoFaction, ScheduledCommand.Global, playerCountData);
                 }
-                // todo check player.IsPlaying?
-                // todo FactionId might throw when called for not fully initialized players
-                // if (Players.All(p => p.FactionId != player.FactionId))
-                // {
-                //     byte[] data = ByteWriter.GetBytes(player.FactionId);
-                //     server.commands.Send(CommandType.FactionOffline, ScheduledCommand.NoFaction, ScheduledCommand.Global, data);
-                // }
+                if (!player.IsArbiter) server.factions.CancelIfVacant(player.FactionId);
 
                 server.SendNotification("MpPlayerDisconnected", conn.username);
                 server.SendChat($"{conn.username} has left.");
@@ -169,6 +163,10 @@ namespace Multiplayer.Common
                 server.factions.Assign(server.worldData.hostFactionId, new ColonyOwner(player));
 
             player.FactionId = server.settings.multifaction ? server.factions.Home(player) : server.worldData.hostFactionId;
+
+            if (server.settings.multifaction && !player.IsArbiter && !Players.Any(p => p != player && p.hasJoined && !p.IsArbiter))
+                server.commands.Send(CommandType.CancelSessions, ScheduledCommand.NoFaction, ScheduledCommand.Global,
+                    ByteWriter.GetBytes(player.FactionId, true));
 
             server.SendNotification("MpPlayerConnected", player.Username);
             server.SendChat($"{player.Username} has joined.");

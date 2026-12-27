@@ -391,9 +391,12 @@ public static class ColonistBarTimeControl
 
     static List<FloatMenuOption> GetBlockingWindowOptions(ColonistBar.Entry entry, ITickable tickable)
     {
-        return Multiplayer.WorldComp.sessionManager.AllSessions
-            .ConcatIfNotNull(entry.map?.MpComp().sessionManager.AllSessions)
-            .Select(s => s.GetBlockingWindowOptions(entry)).AllNotNull().ToList();
+        var sessions = Multiplayer.WorldComp.sessionManager.AllSessions
+            .ConcatIfNotNull(entry.map?.MpComp().sessionManager.AllSessions);
+        var options = sessions.Select(s => s.GetBlockingWindowOptions(entry)).AllNotNull().ToList();
+        if (Multiplayer.LocalServer != null && Factions.PlayerRelations.Active)
+            options.AddRange(sessions.Select(Persistent.CancelColonySessions.HostOption).AllNotNull());
+        return options;
     }
 
     static void SwitchToMapOrWorld(Map map)

@@ -1,4 +1,4 @@
-﻿using Multiplayer.API;
+using Multiplayer.API;
 using RimWorld;
 using Verse;
 using Verse.AI.Group;
@@ -8,6 +8,8 @@ namespace Multiplayer.Client.Persistent;
 public class PsychicRitualSession : SemiPersistentSession, ISessionWithCreationRestrictions
 {
     public Map map;
+    public Faction owner;
+    internal bool Visible => !Factions.PlayerRelations.Active || owner == Multiplayer.RealPlayerFaction;
     public PsychicRitualDef ritual;
     public PsychicRitualCandidatePool candidatePool;
     public MpPsychicRitualAssignments assignments;
@@ -21,6 +23,7 @@ public class PsychicRitualSession : SemiPersistentSession, ISessionWithCreationR
 
     public PsychicRitualSession(Map map, PsychicRitualDef ritual, PsychicRitualCandidatePool candidatePool, MpPsychicRitualAssignments assignments) : this(map)
     {
+        owner = TickPatch.currentExecutingCmdFaction ?? Faction.OfPlayer;
         this.ritual = ritual;
         this.assignments = assignments;
         this.candidatePool = candidatePool;
@@ -37,7 +40,7 @@ public class PsychicRitualSession : SemiPersistentSession, ISessionWithCreationR
             return;
         }
 
-        var session = map.MpComp().sessionManager.GetFirstOfType<PsychicRitualSession>();
+        var session = map.MpComp().sessionManager.GetFirstOfType<PsychicRitualSession>(s => s.Visible);
         if (session == null)
             CreateSession(ritual, target);
         else
@@ -77,6 +80,7 @@ public class PsychicRitualSession : SemiPersistentSession, ISessionWithCreationR
 
     public void OpenWindow(bool sound = true)
     {
+        if (!Visible) return;
         var dialog = new PsychicRitualBeginProxy(
             ritual,
             candidatePool,
@@ -91,6 +95,7 @@ public class PsychicRitualSession : SemiPersistentSession, ISessionWithCreationR
 
     public override void Sync(SyncWorker sync)
     {
+        sync.Bind(ref owner);
         sync.Bind(ref ritual);
         sync.Bind(ref candidatePool);
 
@@ -104,6 +109,7 @@ public class PsychicRitualSession : SemiPersistentSession, ISessionWithCreationR
 
     public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
     {
+        if (!Visible) return null;
         return new FloatMenuOption("MpPsychicRitualSession".Translate(), () =>
         {
             SwitchToMapOrWorld(entry.map);
@@ -111,10 +117,11 @@ public class PsychicRitualSession : SemiPersistentSession, ISessionWithCreationR
         });
     }
 
-    public bool CanExistWith(Session other) => other is not PsychicRitualSession;
+    public bool CanExistWith(Session other) => other is not PsychicRitualSession psychic || psychic.owner != owner;
 }
 
-public class MpPsychicRitualAssignments : PsychicRitualRoleAssignments
+public class MpPsychicRitualAssignments : PsychicRitualRoleAssignments, Factions.IColonyCommand
 {
+    Faction Factions.IColonyCommand.Owner => session?.owner;
     public PsychicRitualSession session;
 }

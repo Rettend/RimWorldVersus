@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using Multiplayer.Common.Networking.Packet;
 
@@ -30,7 +30,7 @@ namespace Multiplayer.Common
                         return;
                     factionId = sourcePlayer.FactionId;
                 }
-                if (cmdType is CommandType.CreateFaction or CommandType.TransferFaction or CommandType.InitPlayerData or CommandType.CreateJoinPoint)
+                if (cmdType is CommandType.CreateFaction or CommandType.TransferFaction or CommandType.CancelSessions or CommandType.InitPlayerData or CommandType.CreateJoinPoint)
                     return;
                 if (cmdType == CommandType.Sync && data.Length < sizeof(int))
                     return;

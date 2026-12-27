@@ -45,6 +45,7 @@ static class CommandOwnership
         ChoiceLetter_GrowthMoment letter => GrowthMomentSession.Recipient(letter) == actor,
         GrowthMomentSession growth => growth.Owner == actor,
         RitualSession ritual => ritual.owner == actor,
+        PsychicRitualSession psychic => psychic.owner == actor,
         TransporterLoading loading => loading.faction == actor &&
             loading.transporters.All(t => CommandTarget.Allowed(t, actor)),
         CaravanFormingSession forming => CommandTarget.Allowed(forming.faction, actor),

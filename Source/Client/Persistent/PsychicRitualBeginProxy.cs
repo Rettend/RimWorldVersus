@@ -1,4 +1,4 @@
-﻿using RimWorld;
+using RimWorld;
 using UnityEngine;
 using Verse;
 using Verse.AI.Group;
@@ -9,7 +9,9 @@ public class PsychicRitualBeginProxy : Dialog_BeginPsychicRitual, ISwitchToMap
 {
     public static PsychicRitualBeginProxy drawing;
 
-    public PsychicRitualSession Session => map.MpComp().sessionManager.GetFirstOfType<PsychicRitualSession>();
+    private readonly int sessionId;
+    public PsychicRitualSession Session => map.MpComp().sessionManager.GetFirstWithId<PsychicRitualSession>(sessionId)
+        is { Visible: true } session ? session : null;
 
     public PsychicRitualBeginProxy(
         PsychicRitualDef def,
@@ -18,6 +20,7 @@ public class PsychicRitualBeginProxy : Dialog_BeginPsychicRitual, ISwitchToMap
         Map map) :
         base(def, candidatePool, assignments, map)
     {
+        sessionId = ((MpPsychicRitualAssignments)assignments).session.SessionId;
         var session = Session;
 
         if (Session == null)
@@ -59,6 +62,7 @@ public class PsychicRitualBeginProxy : Dialog_BeginPsychicRitual, ISwitchToMap
             {
                 soundClose = SoundDefOf.Click;
                 Close();
+                return;
             }
 
             base.DoWindowContents(inRect);

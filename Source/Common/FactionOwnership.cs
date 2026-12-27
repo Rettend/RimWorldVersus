@@ -107,6 +107,14 @@ public class FactionOwnership(MultiplayerServer server)
         return true;
     }
 
+    internal void CancelIfVacant(int id)
+    {
+        if (!server.settings.multifaction || id == Spectator ||
+            server.playerManager.Players.Any(p => p.hasJoined && !p.IsArbiter && p.FactionId == id)) return;
+        server.commands.Send(CommandType.CancelSessions, ScheduledCommand.NoFaction, ScheduledCommand.Global,
+            ByteWriter.GetBytes(id, false));
+    }
+
     internal void Disconnected(ServerPlayer player)
     {
         foreach (var key in backups.Keys.Where(k => k.player == player).ToArray())
@@ -146,7 +154,8 @@ public class FactionOwnership(MultiplayerServer server)
         {
             owners[old.Key] = old.Value with { Retired = true };
             foreach (var occupant in server.playerManager.Players.Where(p => p.FactionId == old.Key))
-                Switch(occupant, Spectator);
+                Switch(occupant, Spectator, false);
+            CancelIfVacant(old.Key);
         }
         if (TransferredLater(factionId)) return;
         owners.Add(factionId, owner);
@@ -171,7 +180,7 @@ public class FactionOwnership(MultiplayerServer server)
                     return false;
                 Assign(factionId, target);
                 foreach (var other in server.playerManager.Players.Where(p => p != player && p.FactionId == factionId))
-                    Switch(other, Spectator);
+                    Switch(other, Spectator, false);
             }
             else if (!current.Matches(target))
                 return false;
@@ -180,11 +189,13 @@ public class FactionOwnership(MultiplayerServer server)
         return true;
     }
 
-    void Switch(ServerPlayer player, int factionId)
+    void Switch(ServerPlayer player, int factionId, bool cancel = true)
     {
         if (player.FactionId == factionId)
             return;
+        int previous = player.FactionId;
         player.FactionId = factionId;
+        if (cancel && player.hasJoined) CancelIfVacant(previous);
         server.freezeManager.Tick();
         server.SendToPlaying(new ServerSetFactionPacket(player.id, factionId));
     }

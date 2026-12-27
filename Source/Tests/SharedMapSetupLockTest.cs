@@ -57,6 +57,36 @@ public class SharedMapSetupLockTest
     }
 
     [Test]
+    public void OnlyTheLastDepartureCancelsAndClientsCannotForgeCleanup()
+    {
+        host.hasJoined = spectator.hasJoined = true;
+        server.factions.owners.Add(10, new ColonyOwner(host));
+        var partner = AddPlayer(2, "partner", 10);
+        partner.hasJoined = true;
+        int Cancellations() => server.worldData.mapCmds.Values.SelectMany(list => list)
+            .Count(bytes => ScheduledCommand.Deserialize(new ByteReader(bytes)).type == CommandType.CancelSessions);
+        server.commands.Send(CommandType.CancelSessions, 10, -1, ByteWriter.GetBytes(10, false), host);
+        server.playerManager.SetDisconnected(partner.conn, MpDisconnectReason.ClientLeft);
+        Assert.That(Cancellations(), Is.Zero);
+        server.playerManager.SetDisconnected(host.conn, MpDisconnectReason.ClientLeft);
+        Assert.That(Cancellations(), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void FirstJoinRecoversAbandonedDialogsAndSwitchingAwayReleasesTheLastColony()
+    {
+        server.factions.owners.Add(10, new ColonyOwner(host));
+        server.worldData.hostFactionId = 10;
+        server.playerManager.OnJoin(host);
+        var startup = LastPacket<ServerCommandPacket>(host, Packets.Server_Command);
+        Assert.That(startup.type, Is.EqualTo(CommandType.CancelSessions));
+        Assert.That(startup.data, Is.EqualTo(ByteWriter.GetBytes(10, true)));
+        Assert.That(server.factions.Request(host, host, 11, false), Is.True);
+        var leaving = LastPacket<ServerCommandPacket>(host, Packets.Server_Command);
+        Assert.That(leaving.type, Is.EqualTo(CommandType.CancelSessions));
+        Assert.That(leaving.data, Is.EqualTo(ByteWriter.GetBytes(10, false)));
+    }
+    [Test]
     public void CommandsUseTheCurrentServerAssignmentEvenAfterTransfer()
     {
         server.factions.owners.Add(10, new ColonyOwner(host));

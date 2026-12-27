@@ -235,6 +235,8 @@ namespace Multiplayer.Client
             SyncMethod.Register(typeof(Pawn_InventoryStockTracker), nameof(Pawn_InventoryStockTracker.SetCountForGroup));
             SyncMethod.Register(typeof(Pawn_InventoryStockTracker), nameof(Pawn_InventoryStockTracker.SetThingForGroup));
 
+            SyncMethod.Register(typeof(Persistent.CancelColonySessions), nameof(Persistent.CancelColonySessions.CancelOne)).SetHostOnly();
+
             // Used by "Set to standard playstyle" in storyteller settings
             SyncMethod.Register(typeof(Difficulty), nameof(Difficulty.CopyFrom))
                 .SetHostOnly()

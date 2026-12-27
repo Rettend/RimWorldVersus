@@ -19,4 +19,5 @@ public enum CommandType : byte
     PlayerCount,
     CreateFaction,
     TransferFaction,
+    CancelSessions,
 }

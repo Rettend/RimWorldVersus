@@ -72,6 +72,7 @@ namespace Multiplayer.Client.Patches
 namespace Multiplayer.Client.Persistent
 {
     internal sealed record RitualSession(Faction owner);
+    internal sealed record PsychicRitualSession(Faction owner);
     internal sealed record TransporterLoading(Faction faction, List<CompTransporter> transporters);
     internal sealed record MpTradeSession(Faction NegotiatorFaction);
     internal sealed record MpTransferableReference(object session);

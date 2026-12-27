@@ -159,6 +159,11 @@ namespace Multiplayer.Client
         {
             map.MpComp().sessionManager.RemoveSession(this);
 
+            StopRoutePlanner();
+        }
+
+        internal void StopRoutePlanner()
+        {
             if (Find.WorldRoutePlanner.currentFormCaravanDialog is CaravanFormingProxy proxy && proxy.originalSessionId == sessionId)
                 Find.WorldRoutePlanner.Stop();
         }

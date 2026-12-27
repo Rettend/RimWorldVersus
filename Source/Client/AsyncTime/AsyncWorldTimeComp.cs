@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -6,6 +6,7 @@ using Multiplayer.Client.Comp;
 using Multiplayer.Client.Desyncs;
 using Multiplayer.Client.Factions;
 using Multiplayer.Client.Patches;
+using Multiplayer.Client.Persistent;
 using Multiplayer.Client.Saving;
 using Multiplayer.Client.Util;
 using Multiplayer.Common;
@@ -227,7 +228,13 @@ public class AsyncWorldTimeComp : IExposable, ITickable
             if (cmdType == CommandType.CreateFaction)
                 ColonyCreation.Execute(cmd, data);
             if (cmdType == CommandType.TransferFaction)
-                ColonyOwnership.Instance.Set(data.ReadInt32(), ColonyOwner.Read(data));
+            {
+                int id = data.ReadInt32();
+                CancelColonySessions.Cancel(id);
+                ColonyOwnership.Instance.Set(id, ColonyOwner.Read(data));
+            }
+            if (cmdType == CommandType.CancelSessions)
+                CancelColonySessions.Cancel(data.ReadInt32(), data.ReadBool());
 
             if (cmdType == CommandType.Sync)
             {
