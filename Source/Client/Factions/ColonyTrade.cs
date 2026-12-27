@@ -32,7 +32,7 @@ static class ColonyStock
 
         var factions = thing.Map.MpComp().factionData;
         if (!factions.ContainsKey(actor.loadID)) return false;
-        int stockOwner = LooseItemWealth.Owner(thing.Position, factions.Values);
+        int stockOwner = LooseItemWealth.Owner(thing.Position, factions.Values, actor.loadID);
         return stockOwner < 0 || stockOwner == actor.loadID;
     }
 

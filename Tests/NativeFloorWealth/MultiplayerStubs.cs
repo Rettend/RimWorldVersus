@@ -46,6 +46,11 @@ namespace Multiplayer.Client
 
 namespace Multiplayer.Client.Factions
 {
+    internal static partial class ColonyProperty
+    {
+        internal static bool Protected(Faction owner, Faction actor) => PlayerRelations.Pair(owner, actor);
+    }
+
     internal static class PlayerRelations
     {
         internal static bool Active => Multiplayer.game.gameComp.multifaction;

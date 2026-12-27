@@ -120,10 +120,14 @@ internal static class FloorChecks
         Check(Receiver() == 12, "Loose items in a resident's home area belong to it.");
         residents[0].areaManager.Home.InnerGrid[2] = true;
         Check(Receiver() == 10, "Overlapping homes count once in stable faction order.");
+        int Seller(int id) => LooseItemWealth.Owner(Cell(2), residents, id);
+        Check(Seller(10) == 10 && Seller(12) == 12 && Seller(15) != 15, "Either overlapping home may sell the item.");
+        Check(LooseItemWealth.Owner(Cell(2), residents.AsEnumerable().Reverse()) == 10, "Wealth attribution is independent of iteration order.");
         var group = New<SlotGroup>();
         group.parent = New<Zone_Stockpile>();
         residents[2].haulDestinationManager.groupGrid[2, 0, 0] = group;
         Check(Receiver() == 15, "A third colony's stockpile takes precedence over both home areas.");
+        Check(Seller(10) == 15 && Seller(12) == 15 && Seller(15) == 15, "A stockpile beats a seller's overlapping home.");
         var shelf = New<Building_Storage>();
         shelf.factionInt = resident;
         group.parent = shelf;
@@ -177,6 +181,12 @@ internal static class FloorChecks
         using (NativeFloorWealth.Construct(comp.map, cell, smooth, host))
             NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, smooth, grid);
         Check(Owner(comp, 1, TerrainLayer.Top) == 10, "An explicit player construction owns its layer before any second faction joins.");
+        AcceptanceReport report = true;
+        Check(FloorBlueprints.Prefix(other, Cell(1), comp.map, ref report), "The owner can lay a replacement floor.");
+        Find.FactionManager.ofPlayer = resident;
+        Check(!FloorBlueprints.Prefix(other, Cell(1), comp.map, ref report) && !report.Accepted, "Another colony cannot cover a protected floor.");
+        Check(ColonyProperty.BlocksFloor(bridge, Cell(1), comp.map), "An instant foundation cannot remove a protected floor.");
+        Find.FactionManager.ofPlayer = host;
 
         comp.factionData[resident.loadID] = new();
 

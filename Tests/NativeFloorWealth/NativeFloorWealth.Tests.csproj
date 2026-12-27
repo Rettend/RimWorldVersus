@@ -19,6 +19,7 @@
     <Publicize Include="Assembly-CSharp" />
     <Compile Include="..\..\Source\Client\Factions\TerrainOwnership.cs" Link="TerrainOwnership.cs" />
     <Compile Include="..\..\Source\Client\Factions\NativeFloorWealth.cs" Link="NativeFloorWealth.cs" />
+    <Compile Include="..\..\Source\Client\Factions\FloorBlueprints.cs" Link="FloorBlueprints.cs" />
     <Compile Include="..\..\Source\Client\Factions\ColonyCaptives.cs" Link="ColonyCaptives.cs" />
     <Compile Include="..\..\Source\Client\Factions\LooseItemWealth.cs" Link="LooseItemWealth.cs" />
     <Compile Include="..\..\Source\Client\Factions\NativeFloorRebuild.cs" Link="NativeFloorRebuild.cs" />

@@ -9,20 +9,10 @@ using Verse;
 
 namespace Multiplayer.Client.Factions;
 
-static class ColonyProperty
+static partial class ColonyProperty
 {
     internal static bool Protected(Faction owner, Faction actor) =>
         PlayerRelations.Pair(owner, actor) && !FactionElimination.IsEliminated(owner);
-
-    internal static bool FloorProtected(Map map, IntVec3 cell, bool foundation)
-    {
-        if (!PlayerRelations.Active || !cell.InBounds(map) || map.MpComp()?.terrainOwnership is not { } ledger)
-            return false;
-        int index = map.cellIndices.CellToIndex(cell);
-        int id = foundation ? ledger.Owner(index, TerrainLayer.Foundation, map.terrainGrid.FoundationAt(index))
-            : ledger.Owner(index, TerrainLayer.Top, map.terrainGrid.TopTerrainAt(index));
-        return id > 0 && id != Faction.OfPlayer.loadID && Protected(Find.FactionManager.GetById(id), Faction.OfPlayer);
-    }
 
     internal static bool BlocksLaunch(Building_GravEngine engine) =>
         PlayerRelations.Active && engine?.Map is { } map && !map.listerThings.AnyThingWithDef(ThingDefOf.GravAnchor) &&

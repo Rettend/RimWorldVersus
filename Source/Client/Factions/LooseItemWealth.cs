@@ -25,8 +25,11 @@ internal static class LooseItemWealth
         watcher.tmpThings.RemoveAll(item => item.Spawned && Owner(item.Position, residents) != factionId);
     }
 
-    internal static int Owner(IntVec3 cell, IEnumerable<FactionMapData> residents)
+    internal static int Owner(IntVec3 cell, IEnumerable<FactionMapData> residents, int seller = -1)
     {
+        bool Prefer(int candidate, int current) =>
+            current < 0 || candidate == seller || current != seller && candidate < current;
+
         int stockpile = -1;
         int home = -1;
         foreach (var data in residents)
@@ -34,9 +37,9 @@ internal static class LooseItemWealth
             var storage = data.haulDestinationManager.SlotGroupParentAt(cell);
             if (storage is Thing building && building.Faction != null)
                 return building.Faction.loadID;
-            if (storage != null && stockpile < 0)
+            if (storage != null && Prefer(data.factionId, stockpile))
                 stockpile = data.factionId;
-            if (home < 0 && data.areaManager.Home[cell])
+            if (data.areaManager.Home[cell] && Prefer(data.factionId, home))
                 home = data.factionId;
         }
         return stockpile >= 0 ? stockpile : home;
