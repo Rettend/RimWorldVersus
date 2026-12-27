@@ -69,6 +69,13 @@ static class SharedSettlementInspectPatch
     }
 }
 
+[HarmonyPatch(typeof(Settlement), nameof(Settlement.GetInspectString))]
+static class SharedSettlementRelationPatch
+{
+    static void Postfix(Settlement __instance, ref string __result) =>
+        __result = SharedSettlementPresentation.InspectString(__instance, __result);
+}
+
 [HarmonyPatch(typeof(MemoryUtility), nameof(MemoryUtility.ClearAllMapsAndWorld))]
 static class SharedSettlementClearPatch
 {

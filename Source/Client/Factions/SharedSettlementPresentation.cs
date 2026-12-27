@@ -123,6 +123,19 @@ static class SharedSettlementPresentation
         return appearances.TryGetValue(settlement, out appearance);
     }
 
+    internal static string InspectString(Settlement settlement, string text)
+    {
+        var faction = settlement.Faction;
+        if (faction == Faction.OfPlayer || !TryGet(settlement, out _)) return text;
+
+        var relation = "\n" + faction.PlayerRelationKind.GetLabelCap();
+        if (!faction.Hidden) relation += " (" + faction.PlayerGoodwill.ToStringWithSign() + ")";
+        int start = text.LastIndexOf(relation, StringComparison.Ordinal);
+        if (start < 0) return text;
+        int end = start + relation.Length;
+        return end == text.Length || text[end] == '\n' ? text.Remove(start, relation.Length) : text;
+    }
+
     internal static void Clear()
     {
         foreach (var appearance in appearances.Values)

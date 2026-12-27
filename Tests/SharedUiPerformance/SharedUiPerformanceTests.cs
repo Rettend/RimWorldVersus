@@ -56,6 +56,24 @@ NextFrame();
 var appearance = Appearance(settlement);
 Check(appearance?.Matches([owner, resident, visitor]) == true, "Settlement segments use faction IDs, not manager order.");
 Check(Find.World.renderer.Changes == 1, "A newly shared settlement invalidates the static mesh.");
+var originalPlayer = Faction.OfPlayer;
+Faction.OfPlayer = resident;
+var factions = appearance.FactionLine;
+var neutral = factions + "\nNeutral (0)";
+Check(SharedSettlementPresentation.InspectString(settlement, neutral) == factions, "Shared settlements omit the owner's relation.");
+owner.PlayerRelationKind = "Ally";
+owner.PlayerGoodwill = 70;
+Check(SharedSettlementPresentation.InspectString(settlement, factions + "\nCooldown\nAlly (+70)\nTrade") ==
+    factions + "\nCooldown\nTrade", "Only the relation line is removed.");
+owner.Hidden = true;
+Check(SharedSettlementPresentation.InspectString(settlement, factions + "\nAlly") == factions, "Hidden goodwill has no suffix.");
+owner.Hidden = false;
+owner.PlayerRelationKind = "Neutral";
+owner.PlayerGoodwill = 0;
+Faction.OfPlayer = owner;
+Check(SharedSettlementPresentation.InspectString(settlement, factions + "\nSettled: today") == factions + "\nSettled: today",
+    "The owner retains the native settlement date.");
+Faction.OfPlayer = originalPlayer;
 for (int i = 0; i < 30; i++) NextFrame();
 long before = GC.GetAllocatedBytesForCurrentThread();
 for (int i = 0; i < 1000; i++) NextFrame();
@@ -90,6 +108,9 @@ Check(Appearance(settlement) != null, "Restoring a faction rechecks its saved st
 starts.Clear();
 NextFrame();
 Check(Appearance(settlement) == null, "Removing a saved start removes a resident without pawns.");
+Faction.OfPlayer = resident;
+Check(SharedSettlementPresentation.InspectString(settlement, neutral) == neutral, "A single faction's relation stays visible.");
+Faction.OfPlayer = originalPlayer;
 starts.Add(new SharedMapFactionStart { factionId = resident.loadID, mapId = map.uniqueID });
 NextFrame();
 Check(Appearance(settlement) != null, "Adding a saved start updates the icon.");

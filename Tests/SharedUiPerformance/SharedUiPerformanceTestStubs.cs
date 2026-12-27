@@ -163,6 +163,8 @@ namespace Verse
     static class TextExtensions
     {
         public static string Translate(this string value) => value;
+        public static string GetLabelCap(this string value) => value;
+        public static string ToStringWithSign(this int value) => value.ToString("+0;-0;0");
         public static bool NullOrEmpty(this string value) => string.IsNullOrEmpty(value);
         public static bool NullOrEmpty(this TaggedString value) => string.IsNullOrEmpty(value.value);
     }
@@ -181,6 +183,9 @@ namespace RimWorld
     sealed class Faction
     {
         public static Faction OfPlayer;
+        public string PlayerRelationKind = "Neutral";
+        public int PlayerGoodwill;
+        public bool Hidden;
         public int loadID;
         public bool defeated;
         public bool IsPlayer = true;
