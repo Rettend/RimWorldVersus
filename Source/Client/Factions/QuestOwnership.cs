@@ -4,6 +4,8 @@ using System.Reflection;
 using HarmonyLib;
 using Multiplayer.Client.Comp;
 using RimWorld;
+using UnityEngine;
+using Verse.Sound;
 using Verse;
 
 namespace Multiplayer.Client.Factions;
@@ -15,6 +17,14 @@ internal static class QuestOwnership
     internal static bool CanAct(Quest quest) => !Enabled ||
         quest != null && (!quest.TryGetPlayerFaction(out var owner) || owner == (TickPatch.currentExecutingCmdFaction ?? Faction.OfPlayer));
 
+    public static void SetDismissed(Quest quest, bool dismissed)
+    {
+        if (quest == null || quest.Historical || !CanAct(quest)) return;
+        quest.dismissed = dismissed;
+        foreach (var child in quest.GetSubquests())
+            if (CanAct(child)) child.dismissed = dismissed;
+    }
+
     internal struct Scope : IDisposable
     {
         private SharedMapIncidentContext.Scope incident;
@@ -25,7 +35,7 @@ internal static class QuestOwnership
 
         internal static Scope Enter(Quest quest, bool accepting = false)
         {
-            if (Multiplayer.Client == null || quest == null)
+            if (Multiplayer.Client == null || quest == null || quest.cleanedUp && quest.Historical)
                 return default;
 
             Scope scope = default;
@@ -85,6 +95,27 @@ internal static class QuestOwnership
                 }
             }
         }
+    }
+}
+
+[HarmonyPatch(typeof(MainTabWindow_Quests), nameof(MainTabWindow_Quests.DoDismissButton))]
+static class DismissQuest
+{
+    static bool Prefix(MainTabWindow_Quests __instance, Quest ___selected, Rect innerRect)
+    {
+        if (Multiplayer.Client == null) return true;
+        if (!QuestOwnership.CanAct(___selected)) return false;
+        if (___selected.Historical) return true;
+        bool dismiss = !___selected.dismissed;
+        var rect = new Rect(innerRect.xMax - 36f, innerRect.y, 32f, 32f);
+        if (Widgets.ButtonImage(rect, dismiss ? MainTabWindow_Quests.DismissIcon : MainTabWindow_Quests.ResumeQuestIcon))
+        {
+            QuestOwnership.SetDismissed(___selected, dismiss);
+            (dismiss ? SoundDefOf.Tick_Low : SoundDefOf.Tick_High).PlayOneShotOnCamera();
+            __instance.Select(null);
+        }
+        TooltipHandler.TipRegion(rect, (dismiss ? "DismissQuest" : "UnDismissQuest").Translate());
+        return false;
     }
 }
 

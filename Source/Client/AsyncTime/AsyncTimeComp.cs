@@ -140,6 +140,7 @@ namespace Multiplayer.Client
                     Find.StoryWatcher.StoryWatcherTick();
 
                 QuestManagerTickAsyncTime();
+                FactionLetterTick.Tick(map);
 
                 map.MapPostTick();
                 Find.TickManager.ticksThisFrame = 1;

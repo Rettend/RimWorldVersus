@@ -177,6 +177,14 @@ static class FactionLetterStack
         return true;
     }
 
+    internal static bool HasTimeout(History history, Map map)
+    {
+        foreach (var letter in ForHistory(history).letters)
+            if (letter is LetterWithTimeout { TimeoutActive: true } timed && LetterClock.Source(timed) == map)
+                return true;
+        return false;
+    }
+
     internal static void Restore()
     {
         if (!Active)

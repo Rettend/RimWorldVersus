@@ -39,9 +39,39 @@ namespace RimWorld
 
 namespace Verse
 {
+    public class Map(int id)
+    {
+        public int uniqueID = id;
+        public int mapTicks;
+        public Map AsyncTime() => this;
+    }
+    public class Maps : List<Map>
+    {
+        public Map GetById(int id) => Find(m => m.uniqueID == id);
+    }
+    public class TickManager
+    {
+        public int ticksGameInt;
+        public int TicksGame => ticksGameInt;
+        public int worldTicks;
+    }
+    public class LetterWithTimeout(int id) : Letter(id)
+    {
+        public int disappearAtTick = -1;
+        public int defaults;
+        public bool TimeoutActive => disappearAtTick >= 0;
+        public bool TimeoutPassed => TimeoutActive && Find.TickManager.TicksGame >= disappearAtTick;
+        public bool LastTickBeforeTimeout => TimeoutActive && Find.TickManager.TicksGame + 1 >= disappearAtTick;
+        public override bool CanShowInLetterStack => !TimeoutPassed;
+        public void StartTimeout(int duration) => disappearAtTick = Find.TickManager.TicksGame + duration;
+        public void PostProcessedLabel() { }
+    }
     public class Letter(int id)
     {
         public int ID = id;
+        public virtual bool CanShowInLetterStack => true;
+        public Letter lookTargets => this;
+        public void TryHighlight() { }
         public int received;
         public int removed;
         public bool read;
@@ -56,7 +86,9 @@ namespace Verse
         public List<Letter> letterQueue = new();
         public int mouseoverLetterIndex;
         public List<Letter> LettersListForReading => letters;
-        public void RemoveLetter(Letter letter) { }
+        public void RemoveLetter(Letter letter) { letters.Remove(letter); letter.removed++; }
+        public void LetterStackUpdate() { }
+        public void LetterStackTick() { }
     }
     public class FactionManager
     {
@@ -66,6 +98,8 @@ namespace Verse
     public static class Find
     {
         public static LetterStack LetterStack = new();
+        public static TickManager TickManager = new();
+        public static Maps Maps = new();
         public static RimWorld.History History;
         public static FactionManager FactionManager = new();
     }
@@ -127,14 +161,27 @@ namespace Multiplayer.Client
     public class MultiplayerGameComp
     {
         public bool multifaction = true;
+        public bool asyncTime = true;
     }
     public static class Multiplayer
     {
         public static object Client = new();
+        public static bool InInterface, ShouldSync, ExecutingCmds;
+        public static Map MapContext;
+        public static TickManager AsyncWorldTime => Find.TickManager;
         public static MultiplayerGame game = new();
         public static MultiplayerGameComp GameComp = new();
         public static MultiplayerWorldComp WorldComp = new();
         public static RimWorld.Faction RealPlayerFaction;
+    }
+}
+
+namespace Multiplayer.Client.Patches
+{
+    static class IsDrawingGrowthMomentDialog { public static bool isDrawing => false; }
+    static class CloseDialogsForExpiredLetters
+    {
+        public static bool ApplyDefault(LetterWithTimeout letter) { letter.defaults++; return true; }
     }
 }
 
@@ -143,13 +190,14 @@ namespace Multiplayer.Client.Factions
     public static class FactionExtensions
     {
         public static Stack<(RimWorld.Faction, RimWorld.History)> contexts = new();
-        public static void PushFaction(object map, RimWorld.Faction faction, bool force)
+        public static void PushFaction(this Map map, RimWorld.Faction faction, bool force)
         {
             contexts.Push((RimWorld.Faction.OfPlayer, Find.History));
             RimWorld.Faction.OfPlayer = faction;
             Find.History = Multiplayer.WorldComp.factionData[faction.loadID].history;
             FactionLetterStack.SetHistory(Find.History);
         }
+        public static void PopFaction(this Map map) => PopFaction();
         public static void PopFaction()
         {
             (RimWorld.Faction.OfPlayer, Find.History) = contexts.Pop();

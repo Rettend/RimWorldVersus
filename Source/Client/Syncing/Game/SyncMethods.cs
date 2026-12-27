@@ -156,6 +156,7 @@ namespace Multiplayer.Client
             SyncMethod.Register(typeof(Command_LoadToTransporter), nameof(Command_LoadToTransporter.ProcessInput));
 
             SyncMethod.Register(typeof(Quest), nameof(Quest.Accept));
+            SyncMethod.Register(typeof(Factions.QuestOwnership), nameof(Factions.QuestOwnership.SetDismissed)).SetVersion(4);
             SyncMethod.Register(typeof(PatchQuestChoices), nameof(PatchQuestChoices.Choose));
 
             {

@@ -66,8 +66,11 @@ internal static class FloorChecks
     private static void Captives()
     {
         var pawn = New<Pawn>();
-        pawn.def = new ThingDef { race = new RaceProperties { intelligence = Intelligence.Humanlike } };
+        pawn.def = New<ThingDef>();
+        pawn.def.race = New<RaceProperties>();
+        pawn.def.race.intelligence = Intelligence.Humanlike;
         pawn.health = New<Pawn_HealthTracker>();
+        pawn.health.healthState = PawnHealthState.Mobile;
         pawn.factionInt = host;
         pawn.guest = New<Pawn_GuestTracker>();
         pawn.guest.pawn = pawn;

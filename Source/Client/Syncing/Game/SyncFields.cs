@@ -31,7 +31,6 @@ namespace Multiplayer.Client
         public static ISyncField SyncAutoRebuild;
         public static SyncField[] SyncDefaultCare;
 
-        public static ISyncField SyncQuestDismissed;
         public static ISyncField SyncFactionAcceptRoyalFavor;
         public static ISyncField SyncFactionAcceptGoodwill;
 
@@ -137,7 +136,6 @@ namespace Multiplayer.Client
                 nameof(PlaySettings.defaultCareForTamedAnimal)
             ).SetBufferChanges();
 
-            SyncQuestDismissed = Sync.Field(typeof(Quest), nameof(Quest.dismissed));
             SyncFactionAcceptRoyalFavor = Sync.Field(typeof(Faction), nameof(Faction.allowRoyalFavorRewards));
             SyncFactionAcceptGoodwill = Sync.Field(typeof(Faction), nameof(Faction.allowGoodwillRewards));
 
@@ -283,12 +281,6 @@ namespace Multiplayer.Client
             SyncMedCare.Watch(pawn);
             SyncSlaveInteractionMode.Watch(pawn);
             SyncIdeoForConversion.Watch(pawn);
-        }
-
-        [MpPrefix(typeof(MainTabWindow_Quests), nameof(MainTabWindow_Quests.DoDismissButton))]
-        static void MainTabWindow_Quests__DoDismissButtonPatch(Quest ___selected)
-        {
-            SyncQuestDismissed.Watch(___selected);
         }
 
         [MpPrefix(typeof(Dialog_RewardPrefsConfig), nameof(Dialog_RewardPrefsConfig.DoWindowContents))]
