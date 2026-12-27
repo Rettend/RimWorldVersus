@@ -1,4 +1,4 @@
-using RimWorld;
+﻿using RimWorld;
 using Verse;
 
 namespace Multiplayer.Client.Factions
@@ -42,6 +42,8 @@ namespace Multiplayer.Client.Factions
                 // This faction and its pawns exist only in the setup UI.
                 // FactionManager.Remove notifies quests, tales and live pawns;
                 // none of those simulation callbacks belong to a local preview.
+                foreach (var map in Find.Maps)
+                    map.attackTargetsCache.Notify_FactionRemoved(_temporaryFactionForPawnCreation);
                 _temporaryFactionForPawnCreation.RemoveAllRelations();
                 Find.FactionManager.allFactions.Remove(_temporaryFactionForPawnCreation);
                 ScribeUtil.sharedCrossRefs.Unregister(_temporaryFactionForPawnCreation);
@@ -92,7 +94,19 @@ namespace Multiplayer.Client.Factions
 
         private void GeneratingPawns()
         {
-            _scenario.PostIdeoChosen();
+            var game = Current.Game;
+            var policies = game.drugPolicyDatabase.AllPolicies;
+            var originalPolicies = policies.ToArray();
+            var xenotypes = game.customXenotypeDatabase?.customXenotypes;
+            var originalXenotypes = xenotypes?.ToArray();
+            try { _scenario.PostIdeoChosen(); }
+            finally
+            {
+                policies.Clear();
+                policies.AddRange(originalPolicies);
+                xenotypes?.Clear();
+                xenotypes?.AddRange(originalXenotypes);
+            }
         }
     }
 }

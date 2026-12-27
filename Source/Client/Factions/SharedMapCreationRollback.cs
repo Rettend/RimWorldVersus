@@ -97,6 +97,8 @@ sealed class SharedMapCreationRollback
         foreach (var faction in Find.FactionManager.AllFactionsListForReading.Where(f => !factions.Contains(f)).ToList())
             Attempt(() =>
             {
+                foreach (var existingMap in Find.Maps)
+                    existingMap.attackTargetsCache.Notify_FactionRemoved(faction);
                 faction.RemoveAllRelations();
                 Find.FactionManager.allFactions.Remove(faction);
                 Find.FactionManager.toRemove.Remove(faction);
