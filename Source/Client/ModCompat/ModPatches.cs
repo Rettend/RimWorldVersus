@@ -14,6 +14,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
     {
         Install("dhultgren.smarterconstruction", "Smarter Construction", "SmarterConstruction", Construction.Resolve);
         Install("mlie.smarterdeconstructionandmining", "Smarter Deconstruction and Mining", "SmartDeconstruct", Deconstruction.Resolve);
+        Install("duz.almosttherefork", "Almost There!", "AT1.6", AlmostThere.Resolve);
         Install("mehni.pickupandhaul", "Pick Up And Haul", "PickUpAndHaul", Hauling.Resolve);
         Install("avilmask.commonsense", "Common Sense", "CommonSense", CommonSense.Resolve);
     }
@@ -126,9 +127,14 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
     internal void Add(string type, string name, string signature, string prefix = null, string postfix = null,
         string finalizer = null, Action<List<CodeInstruction>> change = null, params Read[] reads)
     {
-        var method = assembly.GetType(type, true).GetMethods(Declared).SingleOrDefault(m =>
-            m.Name == name && Signature(m) == signature) ?? throw new MissingMethodException(type, name + " " + signature);
+        var method = Method(type, name, signature);
         targets.Add(new Target(method, Hook(prefix), Hook(postfix), Hook(finalizer), reads, change));
+    }
+
+    internal MethodInfo Method(string type, string name, string signature)
+    {
+        return assembly.GetType(type, true).GetMethods(Declared).SingleOrDefault(m =>
+            m.Name == name && Signature(m) == signature) ?? throw new MissingMethodException(type, name + " " + signature);
 
         static string Signature(MethodInfo m) =>
             (m.IsStatic ? "static " : "") + m.ReturnType.Name + "(" +

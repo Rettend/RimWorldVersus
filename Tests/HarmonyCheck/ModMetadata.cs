@@ -17,6 +17,7 @@ internal static class ModMetadata
         using var metadata = new MetadataLoadContext(new PathAssemblyResolver(paths));
         CheckMod("Construction", "2202185773/v1.7/Assemblies/SmarterConstruction.dll");
         CheckMod("Deconstruction", "3261302741/1.7/Assemblies/SmartDeconstruct.dll");
+        CheckMod("AlmostThere", "3515165298/1.6/Assemblies/AT1.6.dll");
         CheckMod("Hauling", "1279012058/1.6/Assemblies/PickUpAndHaul.dll");
         CheckMod("CommonSense", "1561769193/1.7/Assemblies/CommonSense.dll");
 
