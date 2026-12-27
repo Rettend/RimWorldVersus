@@ -317,11 +317,21 @@ internal static class FloorChecks
             !targets.Contains(typeof(FoodUtility)) && !targets.Contains(typeof(SocialProperness)), "Ownership applies to work and tabs, not food.");
         Check(pawn.IsPrisonerOfColony && !CaptiveOrders.Prisoner(pawn), "A captured colonist still eats as a prisoner.");
         Check(!Captivity.CanTreat(pawn, host) && Captivity.CanTreat(pawn, resident), "Only the captor controls medical care.");
+        Check(!SendablePawns.Allowed(pawn, host) && SendablePawns.Allowed(pawn, resident), "Only the captor can load a prisoner.");
+        var medical = New<BillStack>();
+        medical.billGiver = pawn;
+        TickPatch.currentExecutingCmdFaction = host;
+        Check(!CommandOwnership.Field(medical, "bill") && !Captivity.CanOperate(pawn, host),
+            "The original colony cannot change a captive's procedures.");
+        TickPatch.currentExecutingCmdFaction = resident;
+        Check(CommandOwnership.Field(medical, "bill") && Captivity.CanOperate(pawn, resident),
+            "The captor can manage the same procedures it sees.");
         Check(!RecruitOwnCaptives.Prefix(pawn, host) && RecruitOwnCaptives.Prefix(pawn, resident), "Only the captor can recruit a player prisoner.");
         Check(Captivity.Survivor(pawn, host, false) && !Captivity.Survivor(pawn, host, true), "Captives preserve protection but permit restart.");
         pawn.guest.guestStatusInt = GuestStatus.Slave;
         pawn.guest.slaveFactionInt = host;
         pawn.factionInt = resident;
+        Check(!SendablePawns.Allowed(pawn, host) && SendablePawns.Allowed(pawn, resident), "Only the captor can load a slave.");
         Check(pawn.IsSlaveOfColony && !CaptiveOrders.Slave(pawn) && Captivity.CanTreat(pawn, resident) &&
               !Captivity.CanTreat(pawn, host), "A slave keeps native status while only the captor can issue orders.");
         Check(Captivity.Survivor(pawn, host, false) && !Captivity.Survivor(pawn, host, true),

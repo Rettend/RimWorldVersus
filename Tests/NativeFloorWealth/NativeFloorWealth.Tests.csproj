@@ -28,6 +28,7 @@
     <Compile Include="..\..\Source\Client\Factions\PrisonerThoughts.cs" Link="PrisonerThoughts.cs" />
     <Compile Include="..\..\Source\Client\Factions\Forbiddables.cs" Link="Forbiddables.cs" />
     <Compile Include="..\..\Source\Client\Factions\ColonyCaptives.cs" Link="ColonyCaptives.cs" />
+    <Compile Include="..\..\Source\Client\Factions\SendablePawns.cs" Link="SendablePawns.cs" />
     <Compile Include="..\..\Source\Client\Factions\LooseItemWealth.cs" Link="LooseItemWealth.cs" />
     <Compile Include="..\..\Source\Client\Factions\NativeFloorRebuild.cs" Link="NativeFloorRebuild.cs" />
     <Compile Include="..\..\Source\Client\Patches\PawnLifeStage.cs" Link="PawnLifeStage.cs" />

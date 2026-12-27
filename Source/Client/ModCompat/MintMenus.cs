@@ -106,7 +106,7 @@ internal static class MintMenus
         __1 is { Count: 1 } && __1.First() is Building_WorkTable { Spawned: true } table && table.Faction == Faction.OfPlayer;
 
     private static bool Patient(Pawn __1, Thing __2) => SinglePlayer() ||
-        __1 is { Spawned: true, Dead: false } && __1 == __2 && CommandTarget.Owner(__1) == Faction.OfPlayer;
+        __1 is { Spawned: true, Dead: false } && __1 == __2 && Captivity.CanOperate(__1, Faction.OfPlayer);
 
     private static bool CanPlant(IPlantToGrowSettable __0, ThingDef __1)
     {

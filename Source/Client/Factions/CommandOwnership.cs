@@ -28,7 +28,7 @@ static class CommandOwnership
     static bool OwnsStack(BillStack stack, Faction actor) => stack?.billGiver switch
     {
         Building building => building.Spawned && building.Faction == actor && PlayerRelations.Player(actor),
-        Pawn pawn when pawn.IsPrisoner || pawn.IsSlave => OwnsCaptive(pawn, actor),
+        Pawn pawn => Captivity.CanOperate(pawn, actor),
         _ => true
     };
 
@@ -64,7 +64,7 @@ static class CommandOwnership
         if (target is Pawn pawn)
         {
             if (path.Contains("/guest/")) return OwnsCaptive(pawn, actor);
-            if (path.EndsWith("/playerSettings/medCare")) return Captivity.CanTreat(pawn, actor) && CommandTarget.Allowed(pawn, actor);
+            if (path.EndsWith("/playerSettings/medCare")) return Captivity.CanTreat(pawn, actor);
         }
         return Allowed(target, actor) && CommandTarget.Allowed(target, actor);
     }
@@ -75,7 +75,7 @@ static class CommandOwnership
         var actor = TickPatch.currentExecutingCmdFaction;
         if (!Allowed(target, actor) || args.Any(arg => !Allowed(arg, actor))) return false;
         if (method.DeclaringType == typeof(HealthCardUtility) && method.Name == nameof(HealthCardUtility.CreateSurgeryBill))
-            return args[0] is Pawn patient && Captivity.CanTreat(patient, actor) && CommandTarget.Allowed(patient, actor);
+            return args[0] is Pawn patient && Captivity.CanOperate(patient, actor);
         if ((method.DeclaringType?.DeclaringType == typeof(LordJob_BestowingCeremony) ||
              method.DeclaringType?.DeclaringType == typeof(LordJob_Ritual)) &&
             method.Name == "<GetPawnGizmos>b__0")
@@ -135,7 +135,7 @@ static class CaptiveOperations
     static void Postfix(ITab_Pawn_Health __instance, ref bool __result)
     {
         if (__result && PlayerRelations.Active)
-            __result = Captivity.CanTreat(__instance.PawnForHealth, Faction.OfPlayer);
+            __result = Captivity.CanOperate(__instance.PawnForHealth, Faction.OfPlayer);
     }
 }
 

@@ -16,8 +16,19 @@ static class Captivity
 {
     internal static Faction Captor(Pawn pawn) => pawn.IsPrisoner ? pawn.HostFaction : pawn.IsSlave ? pawn.Faction : null;
 
-    internal static bool CanTreat(Pawn pawn, Faction actor) =>
-        !PlayerRelations.Active || !pawn.IsPrisoner && !pawn.IsSlave || PlayerRelations.Player(actor) && Captor(pawn) == actor;
+    internal static bool CanOperate(Pawn pawn, Faction actor)
+    {
+        if (!PlayerRelations.Active) return true;
+        if (!PlayerRelations.Player(actor) || pawn == null || pawn.Dead) return false;
+        if (pawn.IsPrisoner || pawn.IsSlave) return Captor(pawn) == actor;
+        if (PlayerRelations.Player(pawn.Faction)) return pawn.Faction == actor;
+        return pawn.HostFaction == actor || pawn.Downed && !pawn.RaceProps.Humanlike &&
+            pawn.CurrentBed()?.Faction == actor;
+    }
+
+    internal static bool CanTreat(Pawn pawn, Faction actor) => CanOperate(pawn, actor) ||
+        PlayerRelations.Player(actor) && pawn is { Dead: false, Downed: true } && !pawn.IsPrisoner && !pawn.IsSlave &&
+        pawn.RaceProps.Animal && pawn.CurrentBed()?.Faction == actor;
 
     internal static bool Survivor(Pawn pawn, Faction faction, bool forRestart)
     {
