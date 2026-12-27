@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
-using MethodInvoker = HarmonyLib.MethodInvoker;
 using Multiplayer.API;
 using Multiplayer.Client.Util;
 using Multiplayer.Common;
@@ -52,7 +51,7 @@ namespace Multiplayer.Client
             this.targetType = targetType;
             this.instancePath = instancePath;
 
-            methodDelegate = MethodInvoker.GetHandler(method);
+            methodDelegate = SyncInvoker.Create(method);
             argTypes = CheckArgs(method, inTypes);
             argNames = method.GetParameters().Names();
             argTransformers = new SyncTransformer[argTypes.Length];

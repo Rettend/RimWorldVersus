@@ -71,6 +71,7 @@ foreach (var type in mp.GetTypes().Concat(Assembly.LoadFrom(dirs[1] + "/Multipla
 }
 
 if (args.Length == 3) ModMetadata.Check(mp, args[1], args[2]);
+LongMethods.Check(mp);
 var caravan = GrowthSessions.Check(game, mp);
 ModPolicies.Check(game, mp, caravan);
 CleaningLists.Check(game, mp);
