@@ -123,13 +123,8 @@ static class SettlementIncidentTargetTagsPatch
     {
         foreach (var tag in tags)
         {
-            // Each map ticks its storyteller in that map's faction context. Do not let
-            // another player faction's settlement advertise itself as this map's player home.
             if (tag == IncidentTargetTagDefOf.Map_PlayerHome &&
-                Multiplayer.Client != null &&
-                Multiplayer.GameComp.multifaction &&
-                __instance.Faction is { IsPlayer: true } faction &&
-                faction != Faction.OfPlayer)
+                Factions.SharedMapHomeEligibility.SuppressForeignHome(__instance))
                 continue;
 
             // Only return Map_Misc if player's faction is (heuristically) visiting the map

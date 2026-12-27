@@ -22,7 +22,7 @@ static class UIRootPrefix
             Find.WindowStack.WindowOfType<Page>() == null
         )
             Find.WindowStack.ImmediateWindow(
-                "MpWindowFaction".GetHashCode(),
+                GenText.StableStringHash("MpWindowFaction"),
                 new Rect(0, UI.screenHeight / 2f - 400 / 2f, 332, 370),
                 WindowLayer.GameUI,
                 () =>

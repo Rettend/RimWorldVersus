@@ -39,6 +39,11 @@ internal static class SharedMapHomeEligibility
         return false;
     }
 
+    internal static bool SuppressForeignHome(Settlement settlement) =>
+        Multiplayer.Client != null && Current.Game != null && Multiplayer.game?.gameComp?.multifaction == true &&
+        settlement.Faction is { IsPlayer: true } owner && owner != Faction.OfPlayerSilentFail &&
+        !IsResidentHome(settlement.Map);
+
     internal static IEnumerable<IncidentTargetTagDef> HomeTags(IEnumerable<IncidentTargetTagDef> tags)
     {
         bool hasHome = false;

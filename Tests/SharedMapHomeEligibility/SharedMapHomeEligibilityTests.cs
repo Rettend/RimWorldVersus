@@ -137,6 +137,7 @@ CheckHomeAllocations(map, "Saved-start misses must not allocate");
 Faction.OfPlayer = resident;
 
 var extra = new IncidentTargetTagDef();
+Check(!SharedMapHomeEligibility.SuppressForeignHome(settlement), "The storyteller filter preserves the resident's home tag.");
 var tags = SharedMapHomeSettlementTagsPatch.Postfix([extra, IncidentTargetTagDefOf.Map_Misc], settlement).ToList();
 Check(tags.SequenceEqual([extra, IncidentTargetTagDefOf.Map_PlayerHome]), "Resident tags replace Map_Misc and preserve extra tags.");
 Check(SharedMapHomeSettlementTagsPatch.Postfix([], settlement).SequenceEqual([IncidentTargetTagDefOf.Map_PlayerHome]),
@@ -145,7 +146,9 @@ tags = SharedMapHomeEligibility.HomeTags([IncidentTargetTagDefOf.Map_PlayerHome,
 Check(tags.SequenceEqual([IncidentTargetTagDefOf.Map_PlayerHome, extra]), "Home tags are not duplicated.");
 Check(SharedMapHomeEligibility.HomeTags(tags).SequenceEqual(tags), "Tag conversion is idempotent.");
 Faction.OfPlayer = visitor;
+Check(SharedMapHomeEligibility.SuppressForeignHome(settlement), "A visitor cannot inherit a defeated owner's home tag.");
 Check(ReferenceEquals(SharedMapHomeSettlementTagsPatch.Postfix(misc, settlement), misc), "Visitors retain the existing native/filter tag path.");
 Faction.OfPlayer = owner;
+Check(!SharedMapHomeEligibility.SuppressForeignHome(settlement), "The owner's home tag stays native.");
 Check(ReferenceEquals(SharedMapHomeSettlementTagsPatch.Postfix(misc, settlement), misc), "Owner tag handling remains entirely native.");
 Console.WriteLine($"Passed {checks} shared-map home eligibility checks (managed fixtures, not a live game).");
