@@ -184,9 +184,7 @@ static class SharedBattlefieldNotificationsRaidText
     }
 }
 
-// Short circuits send directly rather than through SendIncidentLetter. Do not
-// repeat DoShortCircuit itself: it drains batteries, explodes and starts fires.
-// Scope only its notification call, not collateral injury/death letters.
+// Use the building owner for the letter, leaving explosions and damage in their native context.
 [HarmonyPatch]
 static class SharedBattlefieldNotificationsShortCircuit
 {
@@ -201,11 +199,19 @@ static class SharedBattlefieldNotificationsShortCircuit
         var receive = AccessTools.Method(typeof(LetterStack), nameof(LetterStack.ReceiveLetter),
             [typeof(TaggedString), typeof(TaggedString), typeof(LetterDef), typeof(LookTargets), typeof(Faction),
                 typeof(Quest), typeof(List<ThingDef>), typeof(string), typeof(int), typeof(bool)]);
+        var player = AccessTools.PropertyGetter(typeof(Faction), nameof(Faction.OfPlayer));
         int replaced = 0;
         foreach (var instruction in instructions)
         {
+            if (instruction.Calls(player))
+            {
+                // Rain uses OfPlayer to choose between a letter and a message.
+                yield return new CodeInstruction(OpCodes.Ldarg_0);
+                instruction.operand = AccessTools.Method(typeof(SharedBattlefieldNotificationsShortCircuit), nameof(Receiver));
+            }
             if (instruction.Calls(receive))
             {
+                yield return new CodeInstruction(OpCodes.Ldarg_0);
                 instruction.opcode = OpCodes.Call;
                 instruction.operand = AccessTools.Method(typeof(SharedBattlefieldNotificationsShortCircuit), nameof(ReceiveLetter));
                 replaced++;
@@ -216,13 +222,18 @@ static class SharedBattlefieldNotificationsShortCircuit
             throw new InvalidOperationException($"Expected one short-circuit notification, found {replaced}.");
     }
 
+    internal static Faction Receiver(Thing culprit) =>
+        SharedBattlefieldNotifications.Active && culprit.Faction is { IsPlayer: true } owner &&
+        owner != Multiplayer.WorldComp.spectatorFaction ? owner : Faction.OfPlayer;
+
     static void ReceiveLetter(LetterStack stack, TaggedString label, TaggedString text, LetterDef def,
         LookTargets lookTargets, Faction relatedFaction, Quest quest, List<ThingDef> hyperlinkThingDefs,
-        string debugInfo, int delayTicks, bool playSound)
+        string debugInfo, int delayTicks, bool playSound, Thing culprit)
     {
         var previous = SharedBattlefieldNotifications.current;
-        var map = lookTargets?.PrimaryTarget.Map;
-        SharedBattlefieldNotifications.current = SharedBattlefieldNotifications.Active && map != null ? new(map) : null;
+        SharedBattlefieldNotifications.current = null;
+        bool route = SharedBattlefieldNotifications.Active;
+        if (route) FactionExtensions.PushFaction(null, Receiver(culprit), force: true);
         try
         {
             stack.ReceiveLetter(label, text, def, lookTargets, relatedFaction, quest,
@@ -231,6 +242,7 @@ static class SharedBattlefieldNotificationsShortCircuit
         finally
         {
             SharedBattlefieldNotifications.current = previous;
+            if (route) FactionExtensions.PopFaction();
         }
     }
 }

@@ -34,6 +34,16 @@ Find.FactionManager.AllFactionsListForReading.AddRange([visitor, npc, resident, 
 Mp.WorldComp.spectatorFaction = spectator;
 Mp.RealPlayerFaction = owner;
 Faction.OfPlayer = owner;
+Mp.Ticking = true;
+var console = new Thing { Faction = resident };
+Check(SharedBattlefieldNotificationsShortCircuit.Receiver(console) == resident, "Short circuits go to the building owner.");
+foreach (var name in new[] { "VisitorGroup", "TraderCaravanArrival", "OrbitalTraderArrival", "ShortCircuit" })
+    Check(!SharedBattlefieldNotifications.IsPublicIncident(new IncidentDef { defName = name }),
+        $"{name} must not forward a private notification.");
+Check(SharedBattlefieldNotifications.IsPublicIncident(new IncidentDef { defName = "RaidEnemy", workerClass = typeof(IncidentWorker_RaidEnemy) }),
+    "An enemy raid remains public.");
+Mp.Ticking = false;
+Check(SharedBattlefieldNotificationsShortCircuit.Receiver(console) == owner, "Outside simulation keep native routing.");
 var settlement = new Settlement { Faction = owner };
 var map = new Map { uniqueID = 1, Parent = settlement };
 var pawn = new Pawn { Faction = visitor };
