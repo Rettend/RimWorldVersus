@@ -53,6 +53,13 @@ static class CommandOwnership
         if (method.DeclaringType == typeof(MechanitorUtility) || method.DeclaringType == typeof(PawnBanishUtility) ||
             method.DeclaringType == typeof(InstallBlueprintUtility))
             return CommandTarget.Allowed(args[0], actor);
+        if (method.DeclaringType == typeof(SyncMethods) && method.Name == "SyncDesiredGenepackState")
+            return CommandTarget.Allowed(args[1], actor);
+        if (target is Building_Enterable && method.Name == nameof(Building_Enterable.SelectPawn))
+            return CommandTarget.Allowed(args[0], actor);
+        if (target is Building_GeneAssembler assembler && method.Name == nameof(Building_GeneAssembler.Start))
+            return args[0] is System.Collections.Generic.List<Genepack> packs &&
+                   packs.All(pack => assembler.GetGeneBankHoldingPack(pack)?.parent.Faction == assembler.Faction);
         if (!syncedSelection) return true;
 
         // SyncUtil installed the selection serialized with this command.

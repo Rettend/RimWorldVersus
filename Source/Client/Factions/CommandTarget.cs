@@ -31,6 +31,7 @@ internal static class CommandTarget
             case Verb verb: return Allowed(verb.caster, actor);
             case MechanitorControlGroup group: return Allowed(group.Tracker?.Pawn, actor);
             case MechCarrierGizmo carrier: return Allowed(carrier.carrier, actor);
+            case Dialog_CreateXenogerm dialog: return Allowed(dialog.geneAssembler, actor);
             case StorageSettings settings: return Allowed(settings.owner as Thing, actor);
             case Command_LoadToTransporter load: return Allowed(load.transComp, actor);
             case Command_SetPlantToGrow plant: return Allowed(plant.settable as Thing, actor);
