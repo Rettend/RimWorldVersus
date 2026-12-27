@@ -26,6 +26,7 @@ namespace Multiplayer.Client
             var exit = exits.GetOrCreateValue(pawn);
             exit.mapId = pawn.Map.uniqueID;
             exit.hostId = host.loadID;
+            ReachabilityUtility.ClearCacheFor(pawn);
         }
 
         internal static void CheckExit(Pawn pawn)

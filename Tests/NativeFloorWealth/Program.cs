@@ -206,6 +206,31 @@ internal static class FloorChecks
         cache.AddCachedResult(a, b, rescued, true);
         AlliedDoors.CheckExit(pawn);
         Check(cache.Count == 2, "Ticks without recovery access leave reachability cached.");
+
+        var map = comp.map;
+        map.regionGrid = new RegionGrid(map);
+        map.regionAndRoomUpdater = New<RegionAndRoomUpdater>();
+        map.regionAndRoomUpdater.Enabled = true;
+        map.regionAndRoomUpdater.working = true;
+        var region = New<Region>();
+        region.type = RegionType.Normal;
+        region.valid = true;
+        region.districtInt = a;
+        a.roomInt = New<Room>();
+        a.roomInt.districts = [a];
+        map.regionGrid.regionGrid[0] = region;
+        pawn.positionInt = Cell(0);
+        Spawned(pawn, map);
+        pawn.guest.guestStatusInt = GuestStatus.Guest;
+        cache.ClearFor(pawn);
+        cache.AddCachedResult(a, b, rescued, false);
+        Check(cache.CachedResultFor(a, b, rescued) == BoolUnknown.False, "The rescue route starts blocked.");
+        AlliedDoors.Recovered(pawn);
+        Check(cache.CachedResultFor(a, b, rescued) == BoolUnknown.Unknown && cache.Count == 1,
+            "Granting recovery access discards a cached no-path result for just the rescued pawn.");
+        pawn.guest.guestStatusInt = GuestStatus.Prisoner;
+        AlliedDoors.CheckExit(pawn);
+        Spawned(pawn, null);
     }
 
     private static void LooseItems()
