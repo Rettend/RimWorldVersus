@@ -50,6 +50,8 @@ internal static class FloorChecks
         NativeFloorValuesReset.Postfix();
 
         NativeInstructions();
+        harmony.Patch(AccessTools.Method(typeof(Log), nameof(Log.Error), [typeof(string)]),
+            prefix: new HarmonyMethod(typeof(FloorChecks), nameof(FailNativeLog)));
         Captives();
         LooseItems();
         Lifecycle();
@@ -79,6 +81,7 @@ internal static class FloorChecks
         pawn.guest.pawn = pawn;
         pawn.guest.guestStatusInt = GuestStatus.Prisoner;
         pawn.guest.hostFactionInt = resident;
+        PrisonerEvents(pawn);
         var targets = CaptiveOrders.TargetMethods().Select(m => m.DeclaringType).ToHashSet();
         Check(targets.Contains(typeof(WorkGiver_Warden)) && targets.Contains(typeof(ITab_Pawn_Prisoner)) &&
             !targets.Contains(typeof(FoodUtility)) && !targets.Contains(typeof(SocialProperness)), "Ownership applies to work and tabs, not food.");
@@ -108,6 +111,101 @@ internal static class FloorChecks
         npc.kidnapped.KidnappedPawnsListForReading.Clear();
         pawn.wasLeftBehindStartingPawn = true;
         Check(!Captivity.Survivor(pawn, host, false) && !Captivity.Survivor(pawn, host, true), "Unused candidates never count.");
+    }
+
+    private static readonly List<Faction> reactions = new();
+
+    private static bool ObserveReaction()
+    {
+        reactions.Add(Faction.OfPlayer);
+        return false;
+    }
+
+    private static bool FailEscape()
+    {
+        reactions.Add(Faction.OfPlayer);
+        throw new InvalidOperationException("escape callback");
+    }
+
+    private static void PrisonerEvents(Pawn pawn)
+    {
+        var comp = Map();
+        comp.selectedFaction = host.loadID;
+        Spawned(pawn, comp.map);
+        var exit = AccessTools.Method(typeof(Pawn), nameof(Pawn.ExitMap));
+        var native = PatchProcessor.GetOriginalInstructions(exit, out var generator);
+        var player = AccessTools.PropertyGetter(typeof(Faction), nameof(Faction.OfPlayer));
+        int comparisons = native.Count(i => i.Calls(player));
+        var patched = PrisonerExit.Transpiler(native, generator).ToList();
+        Check(patched.Count(i => i.Calls(player)) == comparisons - 1 &&
+              patched.Count(i => i.Calls(AccessTools.Method(typeof(PrisonerExit), nameof(PrisonerExit.NotifyEscape)))) == 1,
+            "ExitMap changes only the host comparison and escape notification.");
+        var captor = PrisonerExit.Captor(pawn);
+        Check(PrisonerExit.OwnershipFaction(captor) == resident, "An escaped prisoner's bed is unclaimed for its captor.");
+        Mp.game.gameComp.multifaction = false;
+        Check(PrisonerExit.OwnershipFaction(PrisonerExit.Captor(pawn)) == host, "Ordinary play keeps native exit ownership.");
+        Mp.game.gameComp.multifaction = true;
+
+        harmony.Patch(AccessTools.Method(typeof(GuestUtility), nameof(GuestUtility.Notify_PrisonerEscaped)),
+            prefix: new HarmonyMethod(typeof(FloorChecks), nameof(FailEscape)));
+        pawn.guest.hostFactionInt = null;
+        try { PrisonerExit.NotifyEscape(pawn, captor); }
+        catch (InvalidOperationException ex) when (ex.Message == "escape callback") { }
+        Check(reactions.SequenceEqual([resident]) && Faction.OfPlayer == host && comp.selectedFaction == host.loadID &&
+              FactionExtensions.stack.Count == 0, "Escape uses the original captor and restores context after an exception.");
+        pawn.guest.hostFactionInt = resident;
+
+        harmony.CreateClassProcessor(typeof(PrisonerDeath)).Patch();
+        var observe = new HarmonyMethod(typeof(FloorChecks), nameof(ObserveReaction));
+        foreach (var method in new[] { "AppendThoughts_ForHumanlike", "AppendThoughts_Relations", "FindResponsibleColonist" })
+            harmony.Patch(AccessTools.Method(typeof(PawnDiedOrDownedThoughtsUtility), method), prefix: observe);
+        harmony.Patch(AccessTools.Method(typeof(HistoryEventsManager), nameof(HistoryEventsManager.RecordEvent)), prefix: observe);
+        Current.Game.history = New<History>();
+        Current.Game.history.historyEventsManager = New<HistoryEventsManager>();
+        pawn.guilt = new Pawn_GuiltTracker(pawn);
+        pawn.health.healthState = PawnHealthState.Dead;
+        pawn.relations = New<Pawn_RelationsTracker>();
+        pawn.relations.everSeenByPlayer = true;
+        var third = NewFaction(16, true);
+        foreach (var origin in new[] { third, npc })
+        {
+            reactions.Clear();
+            pawn.factionInt = origin;
+            PawnDiedOrDownedThoughtsUtility.TryGiveThoughts(pawn, null, PawnDiedOrDownedThoughtsKind.Died);
+            var personal = origin == third ? third : resident;
+            Check(reactions.SequenceEqual([personal, personal, resident, resident, resident]),
+                $"Expected personal and family thoughts then captor events, got {string.Join(",", reactions.Select(f => f.loadID))}.");
+            Check(Faction.OfPlayer == host && comp.selectedFaction == host.loadID && FactionExtensions.stack.Count == 0,
+                "Death restores the unrelated map owner.");
+        }
+        pawn.factionInt = host;
+        pawn.health.healthState = PawnHealthState.Mobile;
+        pawn.relations = null;
+        pawn.guilt = null;
+        Spawned(pawn, null);
+
+        var xml = new XmlDocument();
+        xml.LoadXml("<guest><mpRecoveryMap>1</mpRecoveryMap><mpRecoveryHost>12</mpRecoveryHost></guest>");
+        Scribe.mode = LoadSaveMode.LoadingVars;
+        Scribe.loader.curXmlParent = xml.DocumentElement;
+        AlliedDoors.Expose(pawn);
+        Scribe.loader.curXmlParent = null;
+        Scribe.mode = LoadSaveMode.Inactive;
+        comp.map.reachability = new Reachability(comp.map);
+        var cache = comp.map.reachability.cache;
+        var a = New<District>();
+        var b = New<District>();
+        b.ID = 1;
+        var rescued = new TraverseParms { pawn = pawn };
+        var otherPawn = new TraverseParms { pawn = New<Pawn>() };
+        cache.AddCachedResult(a, b, rescued, true);
+        cache.AddCachedResult(a, b, otherPawn, true);
+        AlliedDoors.CheckExit(pawn);
+        Check(cache.Count == 1 && cache.CachedResultFor(a, b, otherPawn) == BoolUnknown.True,
+            "Losing recovery access invalidates only the affected pawn's routes.");
+        cache.AddCachedResult(a, b, rescued, true);
+        AlliedDoors.CheckExit(pawn);
+        Check(cache.Count == 2, "Ticks without recovery access leave reachability cached.");
     }
 
     private static void LooseItems()
@@ -402,8 +500,6 @@ internal static class FloorChecks
 
     private static void Persistence()
     {
-        harmony.Patch(AccessTools.Method(typeof(Log), nameof(Log.Error), [typeof(string)]),
-            prefix: new HarmonyMethod(typeof(FloorChecks), nameof(FailNativeLog)));
         var testMod = New<ModContentPack>();
         testMod.assemblies = new ModAssemblyHandler(testMod);
         testMod.assemblies.loadedAssemblies.Add(Assembly.GetExecutingAssembly());
@@ -693,7 +789,7 @@ internal static class FloorChecks
         checks++;
     }
 
-    private static bool FailNativeLog(string text) => throw new Exception("Native Scribe error: " + text);
+    private static bool FailNativeLog(string text) => throw new Exception("Native error: " + text);
     private static bool SkipTerrainEffects()
     {
         var effect = terrainEffects;

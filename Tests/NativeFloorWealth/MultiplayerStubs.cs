@@ -11,7 +11,12 @@ namespace Multiplayer.Client
         internal static object Client = new();
         internal static GameState game = new();
         internal static bool ExecutingCmds = true;
+        internal static bool InInterface => false;
+        internal static Faction RealPlayerFaction => Faction.OfPlayer;
     }
+
+    internal static class MpPriority { internal const int MpFirst = 800, MpLast = 0; }
+    internal static class ThingContext { internal static Stack<(Thing, Map)> stack = new(); }
 
     internal sealed class GameState
     {
@@ -34,6 +39,10 @@ namespace Multiplayer.Client
         internal TerrainOwnership terrainOwnership;
         internal SortedDictionary<int, FactionMapData> factionData = new();
         internal int selectedFaction;
+        internal HashSet<Thing> unforbidden = new();
+        internal MultiplayerMapComp GetCustomFactionData(Faction faction) => this;
+        internal MultiplayerMapComp GetCurrentCustomFactionData() => this;
+        internal void Notify_ThingDespawned(Thing thing) { }
         internal Dictionary<WealthWatcher, Faction> watchers = new();
     }
 
@@ -69,6 +78,7 @@ namespace Multiplayer.Client.Factions
 
         internal static IDisposable EnterMapManagers(Map map, Faction faction)
         {
+            if (map == null) return null;
             var comp = map.MpComp();
             int before = comp.selectedFaction;
             comp.selectedFaction = faction.loadID;

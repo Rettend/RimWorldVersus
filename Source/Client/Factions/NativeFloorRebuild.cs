@@ -67,37 +67,11 @@ internal static class NativeFloorAutoRebuild
         var faction = Find.FactionManager.GetById(source.owner);
         if (faction?.IsPlayer != true || !comp.factionData.ContainsKey(faction.loadID))
             return false;
-        __state = new RebuildScope(map, faction);
+        __state = new FactionMapScope(map, faction);
         return true;
     }
 
     internal static void Finalizer(IDisposable __state) => __state?.Dispose();
-
-    private sealed class RebuildScope : IDisposable
-    {
-        private readonly IDisposable managers;
-        private bool disposed;
-
-        internal RebuildScope(Map map, Faction faction)
-        {
-            FactionExtensions.PushFaction(null, faction, force: true);
-            try { managers = NativeMapIncidentState.EnterMapManagers(map, faction); }
-            catch
-            {
-                FactionExtensions.PopFaction();
-                throw;
-            }
-        }
-
-        public void Dispose()
-        {
-            if (disposed)
-                return;
-            disposed = true;
-            try { managers?.Dispose(); }
-            finally { FactionExtensions.PopFaction(); }
-        }
-    }
 }
 
 [HarmonyPatch(typeof(TerrainGrid), nameof(TerrainGrid.RemoveGravshipTerrainUnsafe))]

@@ -32,7 +32,10 @@ namespace Multiplayer.Client
         {
             if (exits.TryGetValue(pawn, out var exit) && (!pawn.Spawned || pawn.Map.uniqueID != exit.mapId ||
                 pawn.IsPrisoner || pawn.IsSlave || pawn.GetRoom()?.TouchesMapEdge == true))
+            {
                 exits.Remove(pawn);
+                ReachabilityUtility.ClearCacheFor(pawn);
+            }
         }
 
         internal static void Expose(Pawn pawn)
