@@ -13,6 +13,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
     internal static void Init()
     {
         Install("dhultgren.smarterconstruction", "Smarter Construction", "SmarterConstruction", Construction.Resolve);
+        Install("mlie.smarterdeconstructionandmining", "Smarter Deconstruction and Mining", "SmartDeconstruct", Deconstruction.Resolve);
     }
 
     private static void Install(string package, string name, string dll, Func<Assembly, ModPatches> resolve)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Multiplayer.Client.Factions;
 using RimWorld;
 using Verse;
@@ -17,6 +18,18 @@ public class FactionMapData : IExposable
     public PlanManager planManager;
     public StoryState storyState;
     public DamageWatcher damageWatcher;
+
+    internal List<IntVec3> tempRoofCells = new();
+    internal List<IntVec3> tempBuildRoofCells = new();
+
+    internal void ExposeRoofOrders()
+    {
+        if (Scribe.mode == LoadSaveMode.Saving && tempRoofCells.Count == 0 && tempBuildRoofCells.Count == 0) return;
+        Scribe_Collections.Look(ref tempRoofCells, "mpTempRoofCells", LookMode.Value);
+        Scribe_Collections.Look(ref tempBuildRoofCells, "mpTempBuildRoofCells", LookMode.Value);
+        tempRoofCells ??= new();
+        tempBuildRoofCells ??= new();
+    }
 
     // Not saved
     public HaulDestinationManager haulDestinationManager;
@@ -66,6 +79,7 @@ public class FactionMapData : IExposable
         Scribe_Deep.Look(ref planManager, "planManager", map);
         Scribe_Deep.Look(ref storyState, "storyState", map);
         Scribe_Deep.Look(ref damageWatcher, "damageWatcher");
+        ExposeRoofOrders();
 
         if (Scribe.mode == LoadSaveMode.LoadingVars)
         {

@@ -157,6 +157,16 @@ namespace Verse
         public static LoadSaveMode mode;
         public static Dictionary<string, object> nodes = new();
     }
+    public record struct IntVec3(int x, int y, int z);
+    public enum LookMode { Value }
+    public static class Scribe_Collections
+    {
+        public static void Look<T>(ref List<T> value, string name, LookMode mode)
+        {
+            if (Scribe.mode == LoadSaveMode.Saving) Scribe.nodes[name] = value.ToList();
+            if (Scribe.mode == LoadSaveMode.LoadingVars) value = (Scribe.nodes.GetValueOrDefault(name) as List<T>)?.ToList();
+        }
+    }
     public static class Scribe_Deep
     {
         public static void Look<T>(ref T value, string name, params object[] args) where T : class

@@ -103,6 +103,10 @@ Check(residentData.storyState.lastFireTicks.Count == 0, "The owner's native cool
 
 Scribe.mode = LoadSaveMode.Saving;
 Scribe.nodes.Clear();
+var roofCell = new IntVec3(10, 0, 12);
+residentData.tempRoofCells.AddRange([roofCell, roofCell]);
+residentData.tempBuildRoofCells.Add(roofCell);
+Check(ownerData.tempRoofCells.Count == 0 && ownerData.tempBuildRoofCells.Count == 0, "Roof edits stay with the job's faction.");
 residentData.ExposeData();
 Check(Scribe.nodes["storyState"] == residentData.storyState, "Each deep faction node saves its native story state.");
 Check(Scribe.nodes["damageWatcher"] == residentData.damageWatcher, "Each deep faction node saves its native damage watcher.");
@@ -110,12 +114,26 @@ Check(!Scribe.nodes.ContainsKey("wealthWatcher"), "Native wealth caches remain u
 var loaded = new FactionMapData(map);
 Scribe.mode = LoadSaveMode.LoadingVars;
 loaded.ExposeData();
+residentData.tempRoofCells.Clear();
+Check(loaded.tempRoofCells.SequenceEqual([roofCell, roofCell]) && loaded.tempBuildRoofCells.SequenceEqual([roofCell]),
+    "Pending roof changes survive a deep save, including repeated cells.");
 Check(loaded.storyState == residentData.storyState && loaded.damageWatcher == residentData.damageWatcher, "Saved native managers are retained while loading the faction node.");
 Check(loaded.wealthWatcher != residentData.wealthWatcher, "Load creates a fresh wealth cache rather than reviving a stale value.");
 Scribe.nodes.Clear();
 Scribe.nodes["factionId"] = resident.loadID;
 var legacy = new FactionMapData(map);
 legacy.ExposeData();
+Check(legacy.tempRoofCells.Count == 0 && legacy.tempBuildRoofCells.Count == 0, "Old saves have no pending roof orders.");
+Scribe.nodes.Clear();
+Scribe.mode = LoadSaveMode.Saving;
+ownerData.ExposeRoofOrders();
+Check(Scribe.nodes.Count == 0, "Maps without pending roof edits need no extra save nodes.");
+ownerData.tempRoofCells.Add(roofCell);
+ownerData.ExposeRoofOrders();
+Scribe.mode = LoadSaveMode.LoadingVars;
+captured.ExposeRoofOrders();
+Check(captured.tempRoofCells.SequenceEqual([roofCell]) && captured.tempBuildRoofCells.Count == 0,
+    "The active faction restores roof edits separately from native map managers.");
 Check(legacy.storyState != null && legacy.storyState.Target == map && legacy.damageWatcher != null, "Legacy faction nodes missing native incident state receive clean native managers.");
 Scribe.mode = LoadSaveMode.Inactive;
 
