@@ -66,6 +66,15 @@ internal static class FloorChecks
         RebuildAndGravship();
         ZeroValues();
         MixedZeroValues();
+        var summon = AccessTools.Method(typeof(CallBossgroupUtility), nameof(CallBossgroupUtility.TryStartSummonBossgroupJob));
+        var summonIL = BossCallerOrder.Transpiler(PatchProcessor.GetOriginalInstructions(summon)).ToList();
+        var copyIndex = summonIL.FindIndex(i => i.Calls(AccessTools.Method(typeof(BossCallerOrder), nameof(BossCallerOrder.Candidates))));
+        Check(copyIndex > 0 && summonIL[copyIndex - 1].Calls(AccessTools.Method(typeof(ListerThings), nameof(ListerThings.ThingsOfDef))),
+            "Boss caller selection copies the live lister before sorting.");
+        var callers = new List<Thing> { New<Thing>(), New<Thing>() };
+        var firstCaller = callers[0];
+        BossCallerOrder.Candidates(callers).Reverse();
+        Check(callers[0] == firstCaller, "Cancelling a boss call cannot reorder other callers.");
         LifeStages();
         Console.WriteLine($"Passed {checks} floor ownership checks (real native value loop/IL/Scribe; game simulation still requires live verification).");
     }
