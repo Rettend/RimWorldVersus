@@ -3,6 +3,7 @@ using System.Linq;
 using HarmonyLib;
 using RimWorld;
 using Verse;
+using Verse.AI.Group;
 
 namespace Multiplayer.Client.Factions;
 
@@ -44,5 +45,18 @@ static class BestowalCancel
     {
         if (p == __instance.bestower && PlayerRelations.Pair(__instance.target?.Faction, Faction.OfPlayer))
             __result = [];
+    }
+}
+
+[HarmonyPatch(typeof(LordJob_BestowingCeremony), nameof(LordJob_BestowingCeremony.CreateGraph))]
+static class BestowingHarm
+{
+    static void Postfix(LordJob_BestowingCeremony __instance, StateGraph __result)
+    {
+        if (!PlayerRelations.Active || __instance.target?.Faction is not { } recipient) return;
+        foreach (var transition in __result.transitions)
+            foreach (var trigger in transition.triggers)
+                if (trigger is Trigger_PawnHarmed { requireInstigatorWithFaction: true } harm)
+                    harm.requireInstigatorWithSpecificFaction = recipient;
     }
 }
