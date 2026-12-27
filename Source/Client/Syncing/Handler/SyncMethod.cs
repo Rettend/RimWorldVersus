@@ -6,6 +6,7 @@ using MethodInvoker = HarmonyLib.MethodInvoker;
 using Multiplayer.API;
 using Multiplayer.Client.Util;
 using Multiplayer.Common;
+using RimWorld;
 using Verse;
 
 namespace Multiplayer.Client
@@ -184,9 +185,14 @@ namespace Multiplayer.Client
             beforeCall?.Invoke(target, args);
 
             MpLog.Debug($"Invoked {method} on {target} with {args.Length} params {args.ToStringSafeEnumerable()}");
-            methodDelegate.Invoke(target, args);
-
-            afterCall?.Invoke(target, args);
+            try
+            {
+                if (context.HasFlag(SyncContext.MapSelected) &&
+                    (target is Building_Crate crate && (!crate.CanOpen || Building_Crate.tmpAllowedPawns.Count == 0) ||
+                     target is Building_ArchonexusCore core && (!core.CanActivateNow || core.tmpPawnsCanReach.Count == 0))) return;
+                methodDelegate.Invoke(target, args);
+            }
+            finally { afterCall?.Invoke(target, args); }
         }
 
         protected virtual object ReadTarget(ByteReader data)

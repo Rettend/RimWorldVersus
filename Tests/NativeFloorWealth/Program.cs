@@ -205,6 +205,14 @@ internal static class FloorChecks
         jobs.pawn = pawn;
         var patient = New<Pawn>();
         patient.factionInt = resident;
+        var selected = new List<object> { patient, pawn, patient };
+        CommandTarget.FilterSelection(selected, host);
+        Check(selected.Count == 1 && selected[0] == pawn, "A mixed selection keeps only the issuer's pawn.");
+        var forbid = New<CompForbiddable>();
+        forbid.parent = patient;
+        TickPatch.currentExecutingCmdFaction = host;
+        Check(CommandOwnership.Method(AccessTools.PropertySetter(typeof(CompForbiddable), nameof(CompForbiddable.Forbidden)), forbid, [true], false),
+            "Forbidding a foreign item changes only the issuer's forbidden set.");
         var orders = new TestOrders { parent = pawn };
         var closure = orders.WithTarget(patient).Target;
         var tracker = New<Pawn_MechanitorTracker>();

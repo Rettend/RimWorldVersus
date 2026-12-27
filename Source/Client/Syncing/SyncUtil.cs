@@ -65,7 +65,10 @@ namespace Multiplayer.Client
                 if (handler.context.HasFlag(SyncContext.MapSelected))
                 {
                     List<ISelectable> selected = SyncSerialization.ReadSync<List<ISelectable>>(data);
-                    Find.Selector.selected = selected.Cast<object>().AllNotNull().ToList();
+                    var restored = selected.Cast<object>().AllNotNull().ToList();
+                    if (Factions.PlayerRelations.Active && !handler.debugOnly && !handler.hostOnly)
+                        Factions.CommandTarget.FilterSelection(restored, TickPatch.currentExecutingCmdFaction);
+                    Find.Selector.selected = restored;
                 }
 
                 if (handler.context.HasFlag(SyncContext.WorldSelected))

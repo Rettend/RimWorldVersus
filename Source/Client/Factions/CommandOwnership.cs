@@ -90,6 +90,9 @@ static class CommandOwnership
         if (method.DeclaringType == typeof(CaravanMergeUtility) || method.DeclaringType == typeof(WITab_Caravan_Gear))
             return Find.WorldSelector.selected.All(s => CommandTarget.Allowed(s, actor)) &&
                    args.All(arg => arg is not Pawn || CommandTarget.Allowed(arg, actor));
+        if (target is CompForbiddable && method.Name == "set_Forbidden") return PlayerRelations.Player(actor);
+        if (syncedSelection && target is Blueprint_Build && method.Name == nameof(Blueprint_Build.ChangeStyleOfAllSelected))
+            return Find.Selector.selected.Count > 0;
         if (!CommandTarget.Allowed(target, actor)) return false;
         if (method.DeclaringType?.DeclaringType == typeof(StorageGroupUtility) &&
             method.Name == "<StorageGroupMemberGizmos>b__0")
@@ -117,10 +120,6 @@ static class CommandOwnership
         // SyncUtil installed the selection serialized with this command.
         for (var type = method.DeclaringType; type != null; type = type.DeclaringType)
         {
-            if (type == typeof(Designator_MechControlGroup) || type == typeof(CompGlower) ||
-                type == typeof(Blueprint_Build) || type == typeof(ITab_Pawn_Gear) ||
-                type == typeof(ITab_ContentsTransporter) || type == typeof(ITab_ContentsBase))
-                return Find.Selector.selected.All(t => CommandTarget.Allowed(t, actor));
             if (type == typeof(ITab_Bills))
                 return Find.Selector.SingleSelectedThing is Building_WorkTable table && OwnsStack(table.billStack, actor);
             if (type == typeof(ITab_Pawn_Visitor))

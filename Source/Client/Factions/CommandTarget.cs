@@ -20,6 +20,12 @@ internal static class CommandTarget
     internal static Faction Owner(Thing thing) =>
         thing is Pawn pawn ? Captivity.Captor(pawn) ?? pawn.Faction : ShipOwnership.Owner(thing) ?? thing?.Faction;
 
+    internal static void FilterSelection(List<object> selected, Faction actor)
+    {
+        selected.RemoveAll(item => item is Thing thing && Owner(thing) is { } owner &&
+            owner != actor && PlayerRelations.Player(owner) || !Allowed(item, actor));
+    }
+
     internal static bool Allowed(object target, Faction actor)
     {
         if (target == null) return true;
