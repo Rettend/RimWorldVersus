@@ -1,7 +1,7 @@
 {
   "version": 1,
   "dependencies": {
-    ".NETFramework,Version=v4.8": {
+    "net10.0": {
       "Krafs.Publicizer": {
         "type": "Direct",
         "requested": "[2.3.0, )",
@@ -10,24 +10,15 @@
       },
       "Krafs.Rimworld.Ref": {
         "type": "Direct",
-        "requested": "[1.6.4566, )",
-        "resolved": "1.6.4566",
-        "contentHash": "lL2q5+XwA6xR4qcOHEVxoPrVxQqJLL1fTbmi2QI17qSlwobNBnhawxJqFMisbOYGA9EeAuIGhSkBrYLsPsFAuw=="
+        "requested": "[1.7.5028, )",
+        "resolved": "1.7.5028",
+        "contentHash": "YklSfWRY1U3Un/NameHAounyvdBp3Pvgo9d50iwgHxfd8Tiuxt1pu8bOsEiDD6omOmewYkYxbgCyUbCRFo1TCQ=="
       },
       "Lib.Harmony": {
         "type": "Direct",
-        "requested": "[2.4.1, )",
-        "resolved": "2.4.1",
-        "contentHash": "iLTZi/kKKB18jYEIwReZSx2xXyVUh4J1swReMgvYBBBn4tzA1Nd0PJlVyntY5BDdSiXSxzmvjc/3OYfFs0YwFg=="
-      },
-      "Microsoft.NETFramework.ReferenceAssemblies": {
-        "type": "Direct",
-        "requested": "[1.0.3, )",
-        "resolved": "1.0.3",
-        "contentHash": "vUc9Npcs14QsyOD01tnv/m8sQUnGTGOw1BCmKcv77LBJY7OxhJ+zJF7UD/sCL3lYNFuqmQEVlkfS4Quif6FyYg==",
-        "dependencies": {
-          "Microsoft.NETFramework.ReferenceAssemblies.net48": "1.0.3"
-        }
+        "requested": "[3.0.0-rc.3, )",
+        "resolved": "3.0.0-rc.3",
+        "contentHash": "bW1UU49jqW9w5NxdTs7G+h7Nyi9FGs4cX4lHN3rP7+q62zwLk+cO4ypD/cRboAeq5jtgACt7u37o2KAE+O0RNg=="
       },
       "RestSharp": {
         "type": "Direct",
@@ -49,50 +40,37 @@
         "resolved": "1.3.1",
         "contentHash": "+O+3P2kvhr1jUOWm1mM1mRVYsnoJ3BDGxGTGhNnWezUzAEXnoomxgC4tMHqGsqQmpd+Fg8VyfxdubFG5BJysAw=="
       },
-      "Microsoft.NETFramework.ReferenceAssemblies.net48": {
-        "type": "Transitive",
-        "resolved": "1.0.3",
-        "contentHash": "zMk4D+9zyiEWByyQ7oPImPN/Jhpj166Ky0Nlla4eXlNL8hI/BtSJsgR8Inldd4NNpIAH3oh8yym0W2DrhXdSLQ=="
-      },
       "MSBuildGitHash": {
         "type": "Transitive",
         "resolved": "2.0.2",
         "contentHash": "1gA7vw5Wc4w6/H2IDVFx69LGQndIyTSsBOTL1BO1lAjzyWl6LUi24gtST8Bh5yd/793patMZyO7Ym4Kg19p+VA=="
-      },
-      "System.IO.Compression": {
-        "type": "Transitive",
-        "resolved": "4.3.0",
-        "contentHash": "YHndyoiV90iu4iKG115ibkhrG+S3jBm8Ap9OwoUAzO5oPDAWcr0SFwQFm0HjM8WkEZWo0zvLTyLmbvTkW1bXgg=="
       },
       "Tomlyn": {
         "type": "Transitive",
         "resolved": "0.16.2",
         "contentHash": "NVvOlecYWwhqQdE461UGHUeJ1t2DtGXU+L00LgtBTgWA16bUmMhUIRaCpSkRX5HqAeid/KlXmdH7Sul0mr6HJA=="
       },
-      "Zetrith.Prepatcher": {
-        "type": "Transitive",
-        "resolved": "1.2.0",
-        "contentHash": "pH7b3RD4mH5chxweElEXy8/9D2URxky5Gfo8qOhtmgBxDWcH77OinmyFwdMG75BixP/aJNM0kPdd3jfDJmZrFg=="
+      "MultiplayerChatCommandContracts": {
+        "type": "Project"
       },
       "MultiplayerCommon": {
         "type": "Project",
         "dependencies": {
-          "Krafs.Rimworld.Ref": "[1.6.4566, )",
-          "Lib.Harmony": "[2.4.1, )",
+          "Krafs.Rimworld.Ref": "[1.7.5028, )",
+          "Lib.Harmony": "[3.0.0-rc.3, )",
           "LiteNetLib": "[1.3.1, )",
           "MSBuildGitHash": "[2.0.2, )",
+          "MultiplayerChatCommandContracts": "[1.0.0, )",
           "RimWorld.MultiplayerAPI": "[0.6.0, )",
-          "System.IO.Compression": "[4.3.0, )",
           "Tomlyn": "[0.16.2, )"
         }
       },
       "multiplayerloader": {
         "type": "Project",
         "dependencies": {
-          "Krafs.Rimworld.Ref": "[1.6.4566, )",
-          "Lib.Harmony": "[2.4.1, )",
-          "MultiplayerCommon": "[1.0.0, )",
-          "Zetrith.Prepatcher": "[1.2.0, )"
+          "Krafs.Rimworld.Ref": "[1.7.5028, )",
+          "Lib.Harmony": "[3.0.0-rc.3, )",
+          "MultiplayerCommon": "[1.0.0, )"
         }
       }
     }

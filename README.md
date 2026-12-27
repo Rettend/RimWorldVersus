@@ -38,8 +38,8 @@ For the pinned, install-free Versus test build, see [Local build](docs/local-bui
 
 ## Building for RimWorld 1.7
 
-This source branch targets RimWorld 1.7, .NET 10, and Harmony 3. SDK selection
-comes from `global.json`; later installed .NET 10 SDKs are allowed by `latestMinor`.
+This source branch targets RimWorld 1.7, .NET 10, and Harmony 3. This fork
+pins SDK 10.0.402 in `global.json`.
 Prepatcher is not required. Normal builds have no game-version selector.
 
 ```sh
@@ -65,7 +65,7 @@ Diagnostic history also requires the session's desync trace logging to be enable
 The selector is available in the normal mod settings in Release builds, and the
 chosen mode is saved. Managed tracing works on ARM64 as well as x64.
 
-## Workshop releases
+## Upstream workshop releases
 
 `./workshop_bundler.sh` builds the current RimWorld 1.7 mod and retains 1.5 and
 1.6 in the release package. The older versions come from their frozen upstream

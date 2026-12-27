@@ -3,21 +3,17 @@ param(
     [string]$Configuration = 'Release',
     [string]$RimWorldDir,
     [string]$HarmonyAssemblyPath,
-    [string]$PrepatcherApiPath,
     [string]$DotnetPath,
     [switch]$UpdateLockFile,
-    [switch]$Rebuild,
-    [switch]$Baseline
+    [switch]$Rebuild
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$baseCommit = '4a3be276bbf90cc597abfa5b299935ca8eeeb285'
 $sourceRoot = $root
-$kind = if ($Baseline) { 'baseline' } else { 'local' }
-$stage = Join-Path $root "artifacts/$kind-mod/Multiplayer"
-$payload = Join-Path $stage '1.6'
-$log = Join-Path $root "artifacts/logs/build-$kind.log"
+$stage = Join-Path $root 'artifacts/local-mod/Multiplayer'
+$payload = Join-Path $stage '1.7'
+$log = Join-Path $root 'artifacts/logs/build-local.log'
 New-Item -ItemType Directory -Path (Split-Path $log -Parent) -Force | Out-Null
 Set-Content $log ''
 
@@ -51,9 +47,9 @@ if (!(Test-Path -LiteralPath $DotnetPath)) {
 $properties = @(
     '-p:UseLocalGameReferences=true',
     '-p:Deterministic=true',
-    "-p:ModOutputPath=$payload"
+    "-p:ModOutputPath=$stage"
 )
-foreach ($name in @('RimWorldDir', 'HarmonyAssemblyPath', 'PrepatcherApiPath')) {
+foreach ($name in @('RimWorldDir', 'HarmonyAssemblyPath')) {
     $value = Get-Variable -Name $name -ValueOnly
     if ($value) { $properties += "-p:$name=$value" }
 }
@@ -65,47 +61,13 @@ try {
         throw 'This checkout requires .NET SDK 10.0.402 (see global.json).'
     }
 
-    $languageHead = & git -C Languages rev-parse HEAD
-    if ($LASTEXITCODE -ne 0 -or $languageHead.Trim() -ne '8bfffb77a14dbe77c4240fad7291ed2d32dc3572' -or
-        !(Test-Path 'Languages/English')) {
-        throw 'Initialize the pinned Languages submodule with git submodule update --init --recursive.'
-    }
-
-    if ($Baseline) {
-        $sourceRoot = Join-Path $root 'artifacts/baseline-source'
-        $marker = Join-Path $sourceRoot 'baseline-commit.txt'
-        if (!(Test-Path $sourceRoot)) {
-            $archive = Join-Path $root 'artifacts/baseline-source.zip'
-            Invoke-Checked 'git' @('archive', '--format=zip', '-o', $archive, $baseCommit, 'Source')
-            Expand-Archive -LiteralPath $archive -DestinationPath $sourceRoot
-            Set-Content $marker $baseCommit
-        } elseif (!(Test-Path $marker) -or (Get-Content $marker -Raw).Trim() -ne $baseCommit) {
-            throw "Unrecognized baseline directory: $sourceRoot"
-        }
-        $entries = & git ls-tree -r $baseCommit Source
-        if ($LASTEXITCODE -ne 0) { throw 'Could not read the baseline source tree.' }
-        $sha = [System.Security.Cryptography.IncrementalHash]::CreateHash([System.Security.Cryptography.HashAlgorithmName]::SHA1)
-        try {
-            foreach ($entry in $entries) {
-                if ($entry -notmatch '^\d+ blob ([0-9a-f]{40})\t(.+)$') { continue }
-                $expected = $Matches[1]
-                $relative = $Matches[2]
-                $bytes = [System.IO.File]::ReadAllBytes((Join-Path $sourceRoot $relative))
-                $sha.AppendData([System.Text.Encoding]::UTF8.GetBytes("blob $($bytes.Length)`0"))
-                $sha.AppendData($bytes)
-                $actual = [System.BitConverter]::ToString($sha.GetHashAndReset()).Replace('-', '').ToLowerInvariant()
-                if ($actual -ne $expected) { throw "Baseline snapshot differs from the base commit: $relative" }
-            }
-        } finally { $sha.Dispose() }
-        foreach ($relative in @('Source/Client/packages.lock.json', 'Source/Common/packages.lock.json', 'Source/MultiplayerLoader/packages.lock.json')) {
-            $lock = Join-Path $root $relative
-            if (Test-Path $lock) { Copy-Item $lock (Join-Path $sourceRoot $relative) -Force }
-        }
-    }
+    $languageHead = 'c5dfc61dad37a94e8a6b0f2d2b63f523ecaa8a0a'
+    Invoke-Checked 'git' @('-C', 'Languages', 'cat-file', '-e', "$languageHead^{commit}")
     $project = Join-Path $sourceRoot 'Source/Client/Multiplayer.csproj'
 
     $restore = @('restore', $project, '--nologo') + $properties
-    $lockFiles = @('Source/Client/packages.lock.json', 'Source/Common/packages.lock.json', 'Source/MultiplayerLoader/packages.lock.json') |
+    $lockFiles = @('Source/Client/packages.lock.json', 'Source/Common/packages.lock.json', 'Source/MultiplayerLoader/packages.lock.json',
+        'Source/ChatCommandContracts/packages.lock.json', 'Source/SourceGen/packages.lock.json') |
         ForEach-Object { Join-Path $sourceRoot $_ }
     $missingLock = @($lockFiles | Where-Object { !(Test-Path $_) }).Count -ne 0
     if ($UpdateLockFile -or $missingLock) {
@@ -124,44 +86,46 @@ try {
         New-Item -ItemType Directory -Path (Join-Path $stage $folder) -Force | Out-Null
         Copy-Item (Join-Path $root "$folder/*") (Join-Path $stage $folder) -Recurse -Force
     }
-    foreach ($folder in @('Defs', 'Languages')) {
-        New-Item -ItemType Directory -Path (Join-Path $payload $folder) -Force | Out-Null
-        Get-ChildItem (Join-Path $root $folder) -Force | Where-Object { $_.Name -ne '.git' } |
-            Copy-Item -Destination (Join-Path $payload $folder) -Recurse -Force
-    }
-    Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE') -Force
-    '<loadFolders><v1.6><li>/</li><li>1.6</li></v1.6></loadFolders>' |
-        Set-Content (Join-Path $stage 'LoadFolders.xml') -Encoding utf8
+    Copy-Item (Join-Path $root 'Defs') $payload -Recurse -Force
+    $languages = Join-Path $payload 'Languages'
+    New-Item -ItemType Directory -Path $languages -Force | Out-Null
+    $archive = Join-Path $root 'artifacts/local-languages.zip'
+    Invoke-Checked 'git' @('-C', 'Languages', 'archive', '--format=zip', '-o', $archive, $languageHead, '*.xml', 'LICENSE')
+    Expand-Archive -LiteralPath $archive -DestinationPath $languages -Force
+    Copy-Item (Join-Path $root '1.7/Languages/*') $languages -Recurse -Force
+    Copy-Item (Join-Path $root 'LICENSE') $stage -Force
+    Copy-Item (Join-Path $root 'LoadFolders.xml') $stage -Force
 
-    $commit = if ($Baseline) { $baseCommit } else { (& git rev-parse HEAD).Trim() }
+    $commit = (& git rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0) { throw 'Could not read the build source commit.' }
     [xml]$about = Get-Content (Join-Path $stage 'About/About.xml') -Raw
     $about.ModMetaData.modVersion = "0.11.5-local ($($commit.Substring(0, 7)))"
     $about.Save((Join-Path $stage 'About/About.xml'))
 
     $dlls = @(Get-ChildItem $payload -Filter '*.dll' -Recurse)
-    $unexpected = @($dlls | Where-Object { $_.Name -match '^(Assembly-CSharp.*|Unity.*|mscorlib|netstandard|0Harmony)\.dll$' })
+    $unexpected = @($dlls | Where-Object { $_.Name -match '^(Assembly-CSharp.*|Unity.*|Waylith.*|RimWorldWaylith.*|com\.rlabrecque.*|mscorlib|netstandard|0Harmony)\.dll$' })
     if ($unexpected.Count -ne 0) {
         throw "Game or Harmony assemblies entered the staged mod: $($unexpected.Name -join ', ')."
     }
-    $referencePaths = & $DotnetPath msbuild $project '-getProperty:RimWorldDir,RimWorldManagedDir,HarmonyAssemblyPath,PrepatcherApiPath' @properties -nologo | ConvertFrom-Json
+    $referencePaths = & $DotnetPath msbuild $project '-getProperty:RimWorldDir,RimWorldManagedDir,HarmonyAssemblyPath' @properties -nologo | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0) { throw 'Could not inspect the local reference paths.' }
     $referencePaths = $referencePaths.Properties
     $referenceFiles = @(
         (Join-Path $referencePaths.RimWorldManagedDir 'Assembly-CSharp.dll'),
         $referencePaths.HarmonyAssemblyPath,
-        $referencePaths.PrepatcherApiPath
+        (Join-Path $referencePaths.RimWorldDir 'UnityStubs.dll'),
+        (Join-Path $referencePaths.RimWorldDir 'Waylith.dll'),
+        (Join-Path $referencePaths.RimWorldDir 'com.rlabrecque.steamworks.net.dll')
     )
-    $sourceFiles = @(foreach ($directory in @('Source/Client', 'Source/Common', 'Source/MultiplayerLoader')) {
+    $sourceFiles = @(foreach ($directory in @('Source/Client', 'Source/Common', 'Source/MultiplayerLoader', 'Source/ChatCommandContracts', 'Source/SourceGen')) {
         Get-ChildItem (Join-Path $sourceRoot $directory) -Recurse -File |
             Where-Object { $_.Extension -in @('.cs', '.csproj') -and $_.FullName -notmatch '[\\/](bin|obj)[\\/]' }
     })
     $manifest = [ordered]@{
         sourceCommit = $commit
-        baseline = [bool]$Baseline
-        includesVersus = !$Baseline -and (Test-Path (Join-Path $sourceRoot 'Source/Client/Versus/VersusStartingSupplies.cs')) -and
+        includesVersus = (Test-Path (Join-Path $sourceRoot 'Source/Client/Versus/VersusStartingSupplies.cs')) -and
             (Test-Path (Join-Path $payload 'Defs/ScenarioDefs/Versus.xml'))
-        sourceChanges = @(if (!$Baseline) { & git diff --name-only HEAD })
+        sourceChanges = @(& git diff --name-only HEAD)
         sourceFileCount = $sourceFiles.Count
         sourceFilesSha256 = Get-FileSetHash $sourceFiles $sourceRoot
         configuration = $Configuration
