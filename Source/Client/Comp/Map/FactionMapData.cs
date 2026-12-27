@@ -22,8 +22,12 @@ public class FactionMapData : IExposable
     internal List<IntVec3> tempRoofCells = new();
     internal List<IntVec3> tempBuildRoofCells = new();
 
-    internal void ExposeRoofOrders()
+    internal int cleaningAreaId = -1;
+
+    internal void ExposeModData()
     {
+        if (Scribe.mode != LoadSaveMode.Saving || cleaningAreaId != -1)
+            Scribe_Values.Look(ref cleaningAreaId, "mpCleaningArea", -1);
         if (Scribe.mode == LoadSaveMode.Saving && tempRoofCells.Count == 0 && tempBuildRoofCells.Count == 0) return;
         Scribe_Collections.Look(ref tempRoofCells, "mpTempRoofCells", LookMode.Value);
         Scribe_Collections.Look(ref tempBuildRoofCells, "mpTempBuildRoofCells", LookMode.Value);
@@ -79,7 +83,7 @@ public class FactionMapData : IExposable
         Scribe_Deep.Look(ref planManager, "planManager", map);
         Scribe_Deep.Look(ref storyState, "storyState", map);
         Scribe_Deep.Look(ref damageWatcher, "damageWatcher");
-        ExposeRoofOrders();
+        ExposeModData();
 
         if (Scribe.mode == LoadSaveMode.LoadingVars)
         {

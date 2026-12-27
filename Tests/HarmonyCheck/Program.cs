@@ -72,6 +72,7 @@ foreach (var type in mp.GetTypes().Concat(Assembly.LoadFrom(dirs[1] + "/Multipla
 
 if (args.Length == 3) ModMetadata.Check(mp, args[1], args[2]);
 GrowthSessions.Check(game, mp);
+CleaningLists.Check(game, mp);
 
 MethodBase Original(MemberInfo member)
 {

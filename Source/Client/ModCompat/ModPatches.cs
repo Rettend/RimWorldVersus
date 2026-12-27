@@ -14,6 +14,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
     {
         Install("dhultgren.smarterconstruction", "Smarter Construction", "SmarterConstruction", Construction.Resolve);
         Install("mlie.smarterdeconstructionandmining", "Smarter Deconstruction and Mining", "SmartDeconstruct", Deconstruction.Resolve);
+        Install("cerule.cleaningarearelaunched", "Cleaning Area Relaunched", "CleaningAreaRelaunched", Cleaning.Resolve);
         Install("colossalfossil.animalsarefuncontinued", "Animals are fun!", "AnimalsAreFunContinued", Animals.Resolve);
         Install("duz.almosttherefork", "Almost There!", "AT1.6", AlmostThere.Resolve);
         Install("mehni.pickupandhaul", "Pick Up And Haul", "PickUpAndHaul", Hauling.Resolve);
@@ -28,6 +29,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
         var harmony = new Harmony("rwmt.multiplayer." + package);
         ModPatches plan = null;
+        SyncMethod handler = null;
         try
         {
             var assembly = mod.assemblies.loadedAssemblies.SingleOrDefault(a => a.GetName().Name == dll)
@@ -40,7 +42,8 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
             {
                 if (Sync.methodBaseToInternalId.ContainsKey(plan.sync))
                     throw new InvalidOperationException($"{plan.sync.Name} is already synchronized");
-                new SyncMethod(plan.sync.DeclaringType, null, plan.sync, null).Validate();
+                handler = new SyncMethod(plan.sync.IsStatic ? null : plan.sync.DeclaringType, null, plan.sync, null);
+                handler.Validate();
             }
 
             foreach (var target in plan.targets)
@@ -51,11 +54,23 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
                     Patch(target.finalizer));
             }
             plan.RefreshCallers(harmony);
-            if (plan.sync != null) Sync.RegisterSyncMethod(plan.sync);
+            if (handler != null)
+            {
+                // Use this mod's Harmony owner so the sync transpiler rolls back with the other patches.
+                Sync.methodBaseToInternalId.Add(plan.sync, Sync.internalIdToSyncMethod.Count);
+                Sync.internalIdToSyncMethod.Add(handler);
+                Sync.handlers.Add(handler);
+                harmony.Patch(plan.sync, transpiler: SyncTemplates.CreateTranspiler());
+            }
         }
         catch (Exception e)
         {
             harmony.UnpatchAll(harmony.Id);
+            if (handler != null && Sync.handlers.Remove(handler))
+            {
+                Sync.internalIdToSyncMethod.Remove(handler);
+                Sync.methodBaseToInternalId.Remove(plan.sync);
+            }
             if (plan != null)
                 foreach (var target in plan.targets) replacements.Remove(target.method);
             Multiplayer.loadingErrors = true;

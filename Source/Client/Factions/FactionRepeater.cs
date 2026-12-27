@@ -61,6 +61,7 @@ namespace Multiplayer.Client
     {
         static bool ignore;
 
+        [HarmonyBefore("com.Cerule.CleaningAreaRelaunched")]
         static bool Prefix(ListerFilthInHomeArea __instance) =>
             FactionRepeater.Template(
                 __instance.map.MpComp()?.factionData, // The template doesn't run if not in MP
@@ -75,6 +76,7 @@ namespace Multiplayer.Client
     {
         static bool ignore;
 
+        [HarmonyBefore("com.Cerule.CleaningAreaRelaunched")]
         static bool Prefix(ListerFilthInHomeArea __instance, Filth f) =>
             FactionRepeater.Template(
                 __instance.map.MpComp()?.factionData,

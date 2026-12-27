@@ -213,7 +213,7 @@ namespace Multiplayer.Client
 
                 var savedFactionData = new SortedDictionary<int, FactionMapData>(factionData);
                 savedFactionData.Remove(currentFactionId);
-                factionData[currentFactionId].ExposeRoofOrders();
+                factionData[currentFactionId].ExposeModData();
                 Scribe_Custom.LookValueDeep(ref savedFactionData, "factionMapData", map);
             }
             else
@@ -228,7 +228,7 @@ namespace Multiplayer.Client
             if (Scribe.mode == LoadSaveMode.LoadingVars)
             {
                 factionData[currentFactionId] = FactionMapData.NewFromMap(map, currentFactionId);
-                factionData[currentFactionId].ExposeRoofOrders();
+                factionData[currentFactionId].ExposeModData();
                 // During deep load this comp is not in game.mapComps yet, so
                 // faction nodes cannot resolve it through map.MpComp().
                 NativeMapIncidentState.RegisterMapManagers(this);
