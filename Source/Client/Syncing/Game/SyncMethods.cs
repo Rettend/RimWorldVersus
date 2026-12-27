@@ -894,7 +894,7 @@ namespace Multiplayer.Client
 
             static Faction GetFactionFromContents(FlyShipLeaving flyShip)
             {
-                if (Factions.ShipOwnership.Owner(flyShip.Contents.GetShuttle()) is { } owner) return owner;
+                if (Factions.ShipOwnership.Sender(flyShip.Contents) is { } owner) return owner;
                 foreach (Thing t in flyShip.Contents.innerContainer)
                 {
                     Pawn pawn = t as Pawn;

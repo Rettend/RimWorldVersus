@@ -8,13 +8,19 @@ using Verse;
 
 namespace Multiplayer.Client.Factions;
 
-[HarmonyPatch(typeof(TransportShip), nameof(TransportShip.ExposeData))]
+[HarmonyPatch]
 static class ShipOwnership
 {
     sealed class Receiver { internal Faction faction; }
-    static readonly ConditionalWeakTable<TransportShip, Receiver> owners = new();
+    static readonly ConditionalWeakTable<object, Receiver> owners = new();
 
-    internal static void Record(TransportShip ship, Faction owner)
+    static IEnumerable<MethodBase> TargetMethods()
+    {
+        yield return AccessTools.Method(typeof(TransportShip), nameof(TransportShip.ExposeData));
+        yield return AccessTools.Method(typeof(ActiveTransporterInfo), nameof(ActiveTransporterInfo.ExposeData));
+    }
+
+    internal static void Record(object ship, Faction owner)
     {
         if (ship != null && PlayerRelations.Active && PlayerRelations.Player(owner))
             owners.GetOrCreateValue(ship).faction = owner;
@@ -26,10 +32,42 @@ static class ShipOwnership
     internal static Faction Owner(Thing thing) =>
         thing is ThingWithComps parent ? Owner(parent.GetComp<CompShuttle>()?.shipParent) : null;
 
-    static void Postfix(TransportShip __instance)
+    internal static Faction Sender(ActiveTransporterInfo info)
+    {
+        var shuttle = info.GetShuttle();
+        if (Owner(shuttle) is { } owner) return owner;
+        if (owners.TryGetValue(info, out var saved) && saved.faction != null) return saved.faction;
+        return PlayerRelations.Active && PlayerRelations.Player(shuttle?.Faction) ? shuttle.Faction : null;
+    }
+
+    static void Postfix(object __instance)
     {
         if (Scribe.mode == LoadSaveMode.Saving && !owners.TryGetValue(__instance, out _)) return;
         Scribe_References.Look(ref owners.GetOrCreateValue(__instance).faction, "mpShipFaction");
+    }
+}
+
+[HarmonyPatch(typeof(CompLaunchable), nameof(CompLaunchable.TryLaunch))]
+static class LaunchOwner
+{
+    // An empty pod or one carrying only cargo has no passenger to identify its sender.
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    {
+        foreach (var instruction in instructions)
+        {
+            yield return instruction;
+            if (instruction.opcode != OpCodes.Newobj || instruction.operand is not ConstructorInfo ctor ||
+                ctor.DeclaringType != typeof(ActiveTransporterInfo)) continue;
+            yield return new CodeInstruction(OpCodes.Dup);
+            yield return new CodeInstruction(OpCodes.Ldarg_0);
+            yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(LaunchOwner), nameof(Record)));
+        }
+    }
+
+    static void Record(ActiveTransporterInfo info, CompLaunchable launcher)
+    {
+        var owner = ShipOwnership.Owner(launcher.parent) ?? launcher.parent.Faction;
+        ShipOwnership.Record(info, PlayerRelations.Player(owner) ? owner : TickPatch.currentExecutingCmdFaction);
     }
 }
 
