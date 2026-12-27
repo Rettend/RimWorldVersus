@@ -186,6 +186,14 @@ namespace Multiplayer.Client.Persistent
             => ability.QueueCastingJob(target, destination);
     }
 
+    // Assigning the role already chooses the default in RitualRoleAssignments.TryAssign.
+    [HarmonyPatch(typeof(Dialog_BeginRitual), nameof(Dialog_BeginRitual.UpdateRoleChangeTargetRole))]
+    static class RitualRolePreview
+    {
+        static bool Prefix(Dialog_BeginRitual __instance) =>
+            Multiplayer.Client == null || __instance is not RitualBeginProxy || !Multiplayer.InInterface;
+    }
+
     // Fixes the issue where the pawn list gets reset to default every time you re-open the dialog.
     // Additionally, due to the pawns being assigned to spectating first in PostOpen through RitualRoleAssignments.TryAssignSpectate,
     // a method which we sync, it called that method after the pawns had their forced assignments. This could cause situations like
