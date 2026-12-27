@@ -16,7 +16,6 @@ public static class FactionExtensions
         var faction = FactionContext.Push(f, force);
         if (faction == null) return;
 
-        Multiplayer.WorldComp?.SetFaction(faction);
         map?.MpComp().SetFaction(faction);
     }
 
@@ -33,7 +32,6 @@ public static class FactionExtensions
         Faction faction = FactionContext.Pop();
         if (faction == null) return null;
 
-        Multiplayer.WorldComp?.SetFaction(faction);
         map?.MpComp().SetFaction(faction);
 
         return faction;

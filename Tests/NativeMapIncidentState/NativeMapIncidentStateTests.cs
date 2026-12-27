@@ -24,6 +24,37 @@ foreach (var faction in new[] { owner, resident, visitor })
 Find.FactionManager.ofPlayer = owner;
 Mp.WorldComp.SetFaction(owner);
 
+void CheckWorld(Faction expected)
+{
+    var data = Mp.WorldComp.factionData[expected.loadID];
+    var game = Current.Game;
+    Check(Faction.OfPlayer == expected && game.history == data.history && game.storyteller == data.storyteller &&
+        game.researchManager == data.researchManager && game.storyWatcher == data.storyWatcher &&
+        game.drugPolicyDatabase == data.drugPolicyDatabase && game.outfitDatabase == data.outfitDatabase &&
+        game.foodRestrictionDatabase == data.foodRestrictionDatabase && game.playSettings == data.playSettings,
+        "World callbacks must select the same faction and managers.");
+}
+foreach (var viewer in new[] { owner, resident, visitor })
+{
+    FactionContext.Set(viewer);
+    Mp.WorldComp.SetFaction(viewer);
+    FactionExtensions.PushFaction(null, visitor, force: true);
+    CheckWorld(visitor);
+    FactionContext.Push(resident);
+    CheckWorld(resident);
+    FactionExtensions.PushFaction(null, resident);
+    FactionExtensions.PushFaction(null, (Faction)null);
+    CheckWorld(resident);
+    FactionExtensions.PopFaction();
+    FactionExtensions.PopFaction();
+    FactionContext.Pop();
+    CheckWorld(visitor);
+    FactionExtensions.PopFaction();
+    CheckWorld(viewer);
+}
+FactionContext.Set(owner);
+Mp.WorldComp.SetFaction(owner);
+
 var quest = new Quest();
 var settlement = new QuestTarget { HasWorldObject = true, WorldObject = new RimWorld.Planet.Settlement { Faction = owner } };
 quest.QuestLookTargets.Add(settlement);

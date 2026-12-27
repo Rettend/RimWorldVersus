@@ -162,16 +162,18 @@ namespace Multiplayer.Client
         [HarmonyPriority(MpPriority.MpFirst)]
         static void Prefix(CompForbiddable __instance, ref bool __state)
         {
-            FactionContext.Push(Multiplayer.RealPlayerFaction);
             __state = __instance.forbiddenInt;
-            __instance.forbiddenInt = __instance.Forbidden;
+            if (Multiplayer.Client != null && Multiplayer.RealPlayerFaction is { } viewer)
+            {
+                var thing = __instance.parent;
+                __instance.forbiddenInt = thing.Spawned && !thing.Map.MpComp().GetCustomFactionData(viewer).unforbidden.Contains(thing);
+            }
         }
 
         [HarmonyPriority(MpPriority.MpLast)]
         static void Finalizer(CompForbiddable __instance, bool __state)
         {
             __instance.forbiddenInt = __state;
-            FactionContext.Pop();
         }
     }
 

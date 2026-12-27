@@ -55,13 +55,12 @@ namespace Multiplayer.Client.AsyncTime
     {
         static void Prefix(DateNotifier __instance, ref int? __state)
         {
-            if (Multiplayer.Client == null && Multiplayer.RealPlayerFaction != null) return;
+            if (Multiplayer.Client == null) return;
 
             Map map = __instance.FindPlayerHomeWithMinTimezone();
             if (map == null) return;
 
             __state = Find.TickManager.TicksGame;
-            FactionContext.Push(Multiplayer.RealPlayerFaction);
             Find.TickManager.DebugSetTicksGame(map.AsyncTime().mapTicks);
         }
 
@@ -69,7 +68,34 @@ namespace Multiplayer.Client.AsyncTime
         {
             if (!__state.HasValue) return;
             Find.TickManager.DebugSetTicksGame(__state.Value);
-            FactionContext.Pop();
+        }
+
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var receive = AccessTools.Method(typeof(LetterStack), nameof(LetterStack.ReceiveLetter),
+                [typeof(TaggedString), typeof(TaggedString), typeof(LetterDef), typeof(string), typeof(int), typeof(bool)]);
+            int matches = 0;
+            foreach (var instruction in instructions)
+            {
+                if (instruction.Calls(receive))
+                {
+                    instruction.opcode = System.Reflection.Emit.OpCodes.Call;
+                    instruction.operand = AccessTools.Method(typeof(DateNotifierPatch), nameof(NotifyPlayers));
+                    matches++;
+                }
+                yield return instruction;
+            }
+            if (matches != 1) throw new System.InvalidOperationException("Expected one DateNotifier letter.");
+        }
+
+        static void NotifyPlayers(LetterStack stack, TaggedString label, TaggedString text, LetterDef def,
+            string debugInfo, int delayTicks, bool playSound)
+        {
+            void Send() => stack.ReceiveLetter(label, text, def, debugInfo, delayTicks, playSound);
+            if (FactionLetterStack.Active)
+                FactionLetterStack.Deliver(Find.FactionManager.AllFactions.Where(PlayerRelations.Participating), null, Send);
+            else
+                Send();
         }
     }
 

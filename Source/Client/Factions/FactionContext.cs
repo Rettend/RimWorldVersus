@@ -17,7 +17,7 @@ namespace Multiplayer.Client
             }
 
             stack.Push(Find.FactionManager.OfPlayer);
-            Set(newFaction);
+            Select(newFaction);
 
             return newFaction;
         }
@@ -26,8 +26,15 @@ namespace Multiplayer.Client
         {
             Faction f = stack.Pop();
             if (f != null)
-                Set(f);
+                Select(f);
             return f;
+        }
+
+        private static void Select(Faction faction)
+        {
+            Set(faction);
+            if (Multiplayer.Client != null && Multiplayer.game != null)
+                Multiplayer.WorldComp?.SetFaction(faction);
         }
 
         public static void Set(Faction newFaction)

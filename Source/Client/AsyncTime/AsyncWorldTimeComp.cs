@@ -188,7 +188,9 @@ public class AsyncWorldTimeComp : IExposable, ITickable
             int depth = FactionContext.stack.Count;
             try
             {
-                FactionExtensions.PushFaction(null, TickPatch.currentExecutingCmdFaction);
+                var actor = TickPatch.currentExecutingCmdFaction;
+                using var maps = Multiplayer.GameComp.multifaction ? NativeMapIncidentState.EnterAllMapManagers(actor) : null;
+                FactionExtensions.PushFaction(null, actor, force: true);
                 ExecuteInContext(cmd, cmdType, data);
             }
             finally

@@ -249,14 +249,12 @@ namespace Multiplayer.Client.Factions
         {
             var changed = FactionContext.Push(faction, force);
             if (changed == null) return;
-            Multiplayer.WorldComp?.SetFaction(changed);
             map?.MpComp()?.SetFaction(changed);
         }
         public static void PopFaction(this Map map)
         {
             var changed = FactionContext.Pop();
             if (changed == null) return;
-            Multiplayer.WorldComp?.SetFaction(changed);
             map?.MpComp()?.SetFaction(changed);
         }
     }
