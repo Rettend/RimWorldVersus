@@ -58,6 +58,7 @@ internal static class FloorChecks
         NativeWealthLoop();
         Persistence();
         FallingPod();
+        LoadedRelations();
         RebuildAndGravship();
         ZeroValues();
         MixedZeroValues();
@@ -417,6 +418,21 @@ internal static class FloorChecks
         var disabledLoaded = ReadLedger(xml);
         Check(Scribe.saver.DebugOutputFor(disabledLoaded) == xml, "Zero-value mods preserve already saved metadata losslessly.");
         NativeFloorWealth.UpdateValues([0, 3, 4, 8, 11]);
+    }
+
+    private static void LoadedRelations()
+    {
+        var spectator = NewFaction(11, true);
+        var players = new[] { host, spectator, resident, npc };
+        Check(!RelationOffers.PlayerPairs(players, null).Any(), "Wait for the spectator cross-reference.");
+        host.SetRelation(new FactionRelation(resident, FactionRelationKind.Ally));
+        RelationOffers.Normalize(players, spectator);
+        Check(host.BaseGoodwillWith(resident) == 100 && resident.BaseGoodwillWith(host) == 100,
+            "Load normalizes both directions without native errors.");
+        resident.relations.Clear();
+        RelationOffers.Normalize(players, spectator);
+        Check(resident.RelationKindWith(host) == FactionRelationKind.Ally && spectator.relations.Count == 0 &&
+              npc.relations.Count == 0, "Repair one-sided saves without querying spectator or NPC pairs.");
     }
 
     private static void FallingPod()

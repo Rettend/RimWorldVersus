@@ -22,18 +22,12 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
     public override void ExposeData()
     {
         offers.ExposeData();
-        if (Scribe.mode != LoadSaveMode.PostLoadInit || !Active) return;
-        foreach (var (a, b) in Pairs())
-            RelationOffers.Set(a, b, a.RelationKindWith(b));
+        if (Active && Scribe.mode == LoadSaveMode.PostLoadInit)
+            RelationOffers.Normalize(Find.FactionManager.AllFactions, Multiplayer.WorldComp.spectatorFaction);
     }
 
-    internal static IEnumerable<(Faction, Faction)> Pairs()
-    {
-        foreach (var a in Find.FactionManager.AllFactions.Where(Player))
-            foreach (var b in Find.FactionManager.AllFactions.Where(Player))
-                if (a.loadID < b.loadID)
-                    yield return (a, b);
-    }
+    internal static IEnumerable<(Faction, Faction)> Pairs() =>
+        RelationOffers.PlayerPairs(Find.FactionManager.AllFactions, Multiplayer.WorldComp.spectatorFaction);
 
     public static void Initialize(Faction a, Faction b)
     {

@@ -17,6 +17,7 @@
     <Reference Include="Assembly-CSharp" HintPath="$(ManagedDir)\Assembly-CSharp.dll" Private="false" />
     <Reference Include="UnityStubs" HintPath="$(ManagedDir)\UnityStubs.dll" Private="false" />
     <Publicize Include="Assembly-CSharp" />
+    <Compile Include="..\..\Source\Client\Factions\RelationOffers.cs" Link="RelationOffers.cs" />
     <Compile Include="..\..\Source\Client\Versus\VersusStartingSuppliesPodInfo.cs" Link="VersusStartingSuppliesPodInfo.cs" />
     <Compile Include="..\..\Source\Client\Factions\TerrainOwnership.cs" Link="TerrainOwnership.cs" />
     <Compile Include="..\..\Source\Client\Factions\NativeFloorWealth.cs" Link="NativeFloorWealth.cs" />

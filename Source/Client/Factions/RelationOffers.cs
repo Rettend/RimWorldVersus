@@ -27,6 +27,31 @@ public sealed class RelationOffers : IExposable
         offers ??= new();
     }
 
+    internal static IEnumerable<(Faction, Faction)> PlayerPairs(IEnumerable<Faction> factions, Faction spectator)
+    {
+        if (spectator == null) yield break;
+        foreach (var a in factions)
+        {
+            if (!a.IsPlayer || a.temporary || a == spectator) continue;
+            foreach (var b in factions)
+                if (b.IsPlayer && !b.temporary && b != spectator && a.loadID < b.loadID)
+                    yield return (a, b);
+        }
+    }
+
+    internal static void Normalize(IEnumerable<Faction> factions, Faction spectator)
+    {
+        foreach (var (a, b) in PlayerPairs(factions, spectator))
+        {
+            var ab = a.RelationWith(b, allowNull: true);
+            var ba = b.RelationWith(a, allowNull: true);
+            var kind = ab?.kind ?? ba?.kind ?? FactionRelationKind.Neutral;
+            if (ab == null || ba == null)
+                a.SetRelation(new FactionRelation(b, kind));
+            Set(a, b, kind);
+        }
+    }
+
     internal static void Set(Faction a, Faction b, FactionRelationKind kind)
     {
         var ab = a.RelationWith(b);
