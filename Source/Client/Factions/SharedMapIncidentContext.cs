@@ -109,6 +109,10 @@ internal static class SharedMapIncidentContext
 
     internal static Scope EnterLord(Lord lord)
     {
+        if (lord?.lordManager != null && lord.LordJob is LordJob_BestowingCeremony ceremony &&
+            ceremony.target?.Faction is { } recipient && IsSharedResident(lord.Map, recipient))
+            return Enter(lord.Map, recipient, lord: lord);
+
         if (lord?.lordManager != null && receivers.TryGetValue(lord, out var receiver) &&
             lord.faction?.IsPlayer == false &&
             // Tick -> job tracker and Lord -> signal callbacks are one native

@@ -176,6 +176,15 @@ try { visitingLord.ReceiveMemo("Leaving"); throw new Exception("Expected native 
 catch (InvalidOperationException) { checks++; }
 Restored();
 
+var ceremonyLord = new Lord
+{
+    lordManager = map.lordManager, faction = npc,
+    LordJob = new LordJob_BestowingCeremony { target = new Pawn { Faction = resident, Map = map } }
+};
+Fixture.LordAction = (_, _) => Context(resident);
+ceremonyLord.ReceiveMemo("danger");
+Restored();
+
 // Even mismatched incoming world/map/global contexts must be restored exactly.
 ResetContext(owner, spectator, visitor);
 Fixture.LordAction = (_, _) => Context(resident);

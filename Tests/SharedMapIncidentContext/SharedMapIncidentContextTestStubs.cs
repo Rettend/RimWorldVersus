@@ -43,6 +43,7 @@ namespace RimWorld
             return null;
         }
     }
+    public sealed class LordJob_BestowingCeremony { public Verse.Pawn target; }
     public sealed class IncidentDef { }
     public static class IncidentDefOf
     {
@@ -100,6 +101,7 @@ namespace Verse
         public object damageWatcher;
         public object storyState;
         public Multiplayer.Client.MultiplayerMapComp multiplayer;
+        public object LordJob;
         public LordManager lordManager;
     }
     public sealed class World
