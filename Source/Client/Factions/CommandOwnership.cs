@@ -25,6 +25,8 @@ static class CommandOwnership
         Bill bill => OwnsStack(bill.billStack, actor),
         BillConfigWrapper config => config.Bill != null && OwnsStack(config.Bill.billStack, actor),
         Pawn_GuestTracker guest => OwnsCaptive(guest.pawn, actor),
+        ChoiceLetter_GrowthMoment letter => GrowthMomentSession.Recipient(letter) == actor,
+        GrowthMomentSession growth => growth.Owner == actor,
         RitualSession ritual => ritual.owner == actor,
         MpRitualAssignments assignments => assignments.session?.owner == actor,
         TransporterLoading loading => loading.faction == actor &&

@@ -1,16 +1,26 @@
 using System.Collections.Generic;
 using System.Linq;
 using Multiplayer.API;
+using Multiplayer.Client.Factions;
 using RimWorld;
 using UnityEngine;
 using Verse;
 
 namespace Multiplayer.Client.Persistent;
 
-public class GrowthMomentSession(Map _) : ExposableSession(null), ITickingSession
+public class GrowthMomentSession(Map location) : ExposableSession(location), ITickingSession
 {
-    public static GrowthMomentSession GetSessionFor(Pawn pawn) =>
-        pawn.Map.MpComp().sessionManager.GetFirstOfType<GrowthMomentSession>(sess => sess.Pawn == pawn);
+    static SessionManager Manager(Map map) => map == null ? Multiplayer.WorldComp.sessionManager : map.MpComp().sessionManager;
+
+    public static GrowthMomentSession GetSessionFor(Pawn pawn)
+    {
+        var world = Manager(null).GetFirstOfType<GrowthMomentSession>(s => s.Pawn == pawn);
+        if (world != null) return world;
+        foreach (var map in Find.Maps)
+            if (map.MpComp()?.sessionManager.GetFirstOfType<GrowthMomentSession>(s => s.Pawn == pawn) is { } session)
+                return session;
+        return null;
+    }
 
     // There isn't a trait selected.
     public const int NullTraitIdx = -1; // intentionally the same as the "not found" return value for IndexOf
@@ -19,30 +29,27 @@ public class GrowthMomentSession(Map _) : ExposableSession(null), ITickingSessio
     public const int NoTraitTraitIdx = -2;
 
     private ChoiceLetter_GrowthMoment letter;
-    public Pawn Pawn => letter.pawn;
+    public Pawn Pawn => letter?.pawn;
+    internal static Faction Recipient(ChoiceLetter_GrowthMoment choice) =>
+        FactionLetterStack.Recipient(choice) ?? choice.pawn?.Faction;
+    internal Faction Owner => Recipient(letter);
+    bool Visible => !PlayerRelations.Active || Owner == Multiplayer.RealPlayerFaction;
     public int traitIdx = NullTraitIdx;
     public List<int> passionIndexes = [];
     public bool uiDirty; // if true, received or sent an update
 
-    public static GrowthMomentSession Create(ChoiceLetter_GrowthMoment letter) => new(null)
-    {
-        letter = letter
-    };
+    public override bool IsCurrentlyPausing(Map map) => Map == map && IsSessionValid && letter.TimeoutActive &&
+        letter.disappearAtTick <= LetterClock.Now(Map) + 1;
 
-    // LetterWithTimeout.LastTickBeforeTimeout adjusted to use the map's time instead of Find.TickManager.TicksGame
-    public override bool IsCurrentlyPausing(Map map) => Map == map && letter.TimeoutActive &&
-                                                        letter.disappearAtTick <= map.AsyncTime().mapTicks + 1 &&
-                                                        !letter.ArchiveView;
-
-    public override bool IsSessionValid => !letter.ArchiveView;
+    public override bool IsSessionValid => letter != null && !letter.ArchiveView;
 
     public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
     {
-        if (Map != entry.map) return null;
+        if (!Visible || Map != entry.map) return null;
         return new FloatMenuOption("MpGrowthMomentSession".Translate(Pawn.Name.ToStringShort), OpenWindow);
     }
 
-    public override Map Map => letter.pawn.Map;
+    public override Map Map { get; } = location;
 
     [SyncMethod]
     public void UpdateChoices(int traitIdx, List<int> passionIndexes)
@@ -54,7 +61,7 @@ public class GrowthMomentSession(Map _) : ExposableSession(null), ITickingSessio
 
     public void OpenWindow()
     {
-        if (!IsSessionValid) return;
+        if (!Visible || !IsSessionValid) return;
         letter.TrySetChoices();
         var window = new GrowthMomentWindow(letter.text, letter);
         Find.WindowStack.Add(window);
@@ -62,8 +69,8 @@ public class GrowthMomentSession(Map _) : ExposableSession(null), ITickingSessio
 
     public void Tick()
     {
-        if (!IsSessionValid) Map.MpComp().sessionManager.RemoveSession(this);
-        else if (letter.TimeoutActive && letter.disappearAtTick <= Map.AsyncTime().mapTicks + 1) OpenWindow();
+        if (!IsSessionValid) Manager(Map).RemoveSession(this);
+        else if (IsCurrentlyPausing(Map)) OpenWindow();
     }
 
     public override void ExposeData()
@@ -80,11 +87,13 @@ public class GrowthMomentSession(Map _) : ExposableSession(null), ITickingSessio
     {
         if (letter.ArchiveView) return null;
         var pawn = letter.pawn;
-        var sessionManager = pawn.Map.MpComp().sessionManager;
-        var sess = sessionManager.GetFirstOfType<GrowthMomentSession>(sess => sess.Pawn == pawn);
+        var sess = GetSessionFor(pawn);
         if (sess == null)
         {
-            sess = Create(letter);
+            var map = pawn.MapHeld;
+            var sessionManager = Manager(map);
+            LetterClock.Bind(letter, map);
+            sess = new GrowthMomentSession(map) { letter = letter };
             if (!sessionManager.AddSession(sess))
             {
                 // Shouldn't happen if the session doesn't exist already, show an error just in case
@@ -112,7 +121,8 @@ public class GrowthMomentWindow : Dialog_GrowthMomentChoices
     public override void DoWindowContents(Rect inRect)
     {
         var session = Session;
-        if (session == null || letter.pawn.DestroyedOrNull())
+        if (session == null || letter.pawn.DestroyedOrNull() ||
+            PlayerRelations.Active && session.Owner != Multiplayer.RealPlayerFaction)
         {
             Close();
             return;

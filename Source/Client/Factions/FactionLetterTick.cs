@@ -58,6 +58,17 @@ static class LetterClock
     internal static Map Source(LetterWithTimeout letter) =>
         clocks.TryGetValue(letter, out var clock) && clock.mapId >= 0 ? Find.Maps.GetById(clock.mapId) : null;
 
+    internal static int Now(Map map) => map?.AsyncTime().mapTicks ?? Multiplayer.AsyncWorldTime.worldTicks;
+
+    internal static void Bind(LetterWithTimeout letter, Map map)
+    {
+        if (!FactionLetterStack.Active || !Multiplayer.GameComp.asyncTime || !letter.TimeoutActive) return;
+        var source = Source(letter);
+        if (source == map) return;
+        letter.disappearAtTick += Now(map) - Now(source);
+        clocks.GetOrCreateValue(letter).mapId = map?.uniqueID ?? -1;
+    }
+
     internal static void Expose(LetterWithTimeout letter)
     {
         if (Multiplayer.game == null) return;
@@ -90,7 +101,7 @@ static class ReadLetterClock
         var source = LetterClock.Source(__instance);
         if (source == Multiplayer.MapContext && !Multiplayer.InInterface) return;
         __state = Find.TickManager.ticksGameInt;
-        Find.TickManager.ticksGameInt = source?.AsyncTime().mapTicks ?? Multiplayer.AsyncWorldTime.worldTicks;
+        Find.TickManager.ticksGameInt = LetterClock.Now(source);
     }
 
     static void Finalizer(int? __state)

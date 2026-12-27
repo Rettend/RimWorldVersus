@@ -29,6 +29,10 @@ static class FactionLetterStack
 
     internal static bool Active => Multiplayer.Client != null && Multiplayer.game != null && Multiplayer.GameComp?.multifaction == true;
 
+    internal static Faction Recipient(Letter letter) =>
+        receivers.TryGetValue(letter, out var saved) && saved.factionId >= 0
+            ? Find.FactionManager.GetById(saved.factionId) : null;
+
     static Pending ForHistory(History history)
     {
         var pending = histories.GetValue(history, _ => new Pending());

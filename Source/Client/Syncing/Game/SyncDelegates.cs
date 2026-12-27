@@ -645,7 +645,20 @@ namespace Multiplayer.Client
 
         [SyncMethod]
         static void SyncedSetPregnancyApproach(Pawn target, int index, PregnancyApproach mode)
-            => target.relations.SetPregnancyApproach(target.relations.DirectRelations[index].otherPawn, mode);
+        {
+            if ((uint)index >= (uint)target.relations.DirectRelations.Count) return;
+            var partner = target.relations.DirectRelations[index].otherPawn;
+            if (CanChangeApproach(target, partner, TickPatch.currentExecutingCmdFaction))
+                target.relations.SetPregnancyApproach(partner, mode);
+        }
+
+        static bool CanChangeApproach(Pawn pawn, Pawn partner, Faction actor) =>
+            !Factions.PlayerRelations.Active || Factions.PlayerRelations.Player(actor) &&
+            Factions.CommandTarget.Owner(pawn) == actor && Factions.CommandTarget.Owner(partner) == actor;
+
+        [MpPrefix(typeof(SocialCardUtility), nameof(SocialCardUtility.DrawPregnancyApproach))]
+        static bool ShowPregnancyApproach(SocialCardUtility.CachedSocialTabEntry entry, Pawn selPawnForSocialInfo) =>
+            CanChangeApproach(selPawnForSocialInfo, entry.otherPawn, Faction.OfPlayer);
     }
 
 }
