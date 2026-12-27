@@ -21,11 +21,17 @@ internal static class Deconstruction
 
         var driver = assembly.GetType(Job, true).GetField("__instance", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         if (driver?.FieldType.FullName != typeof(JobDriver).FullName) throw new MissingFieldException(Job, "__instance");
+        plan.Add(Mod, "shouldApply", "static Boolean(Pawn,Boolean,Boolean)", postfix: nameof(RoofCheck));
         plan.Add(Job, Callback + "0", "Void()", prefix: nameof(Enter), finalizer: nameof(Leave), reads: [Roof(3), build]);
         plan.Add(Job, Callback + "11", "Void()", prefix: nameof(Enter), finalizer: nameof(Leave), reads: [Roof(2), build]);
         plan.Add(Flood, Callback + "12", "Boolean(IntVec3)", reads: [Roof(1)]);
         plan.Add(Flood, Callback + "13", "Void(IntVec3)", reads: [Roof(1), build]);
         return plan;
+    }
+
+    private static void RoofCheck(Pawn __0, ref bool __result)
+    {
+        if (JobSetup.Matches(__0)) JobSetup.Remember(ref JobSetup.For(JobSetup.current).roofs, ref __result);
     }
 
     [ThreadStatic] private static FactionMapData current;
