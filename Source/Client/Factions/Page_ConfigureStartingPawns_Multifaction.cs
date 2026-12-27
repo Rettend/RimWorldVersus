@@ -43,7 +43,10 @@ namespace Multiplayer.Client.Factions
                 // FactionManager.Remove notifies quests, tales and live pawns;
                 // none of those simulation callbacks belong to a local preview.
                 foreach (var map in Find.Maps)
+                {
                     map.attackTargetsCache.Notify_FactionRemoved(_temporaryFactionForPawnCreation);
+                    map.pawnDestinationReservationManager.Notify_FactionRemoved(_temporaryFactionForPawnCreation);
+                }
                 _temporaryFactionForPawnCreation.RemoveAllRelations();
                 Find.FactionManager.allFactions.Remove(_temporaryFactionForPawnCreation);
                 ScribeUtil.sharedCrossRefs.Unregister(_temporaryFactionForPawnCreation);
