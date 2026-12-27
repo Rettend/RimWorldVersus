@@ -785,9 +785,11 @@ namespace Multiplayer.Client
         [SyncMethod]
         static void SyncDesiredGenepackState(Genepack genepack, CompGenepackContainer container, bool shouldLoad)
         {
+            if (container.autoLoad || genepack == null) return;
             if (shouldLoad)
             {
-                if (container.CanLoadMore)
+                if (genepack.targetContainer == null && genepack.AutoLoad && genepack.MapHeld == container.parent.Map &&
+                    container.CanLoadMore && !container.leftToLoad.Contains(genepack))
                 {
                     genepack.targetContainer = container.parent;
                     container.leftToLoad.Add(genepack);
@@ -795,7 +797,7 @@ namespace Multiplayer.Client
             }
             else
             {
-                genepack.targetContainer = null;
+                if (genepack.targetContainer == container.parent) genepack.targetContainer = null;
                 container.leftToLoad.Remove(genepack);
             }
         }
