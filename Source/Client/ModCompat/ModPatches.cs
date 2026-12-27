@@ -141,17 +141,46 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         return new Read(field, count, filter);
     }
 
+    private void AddTarget(Target target)
+    {
+        var method = target.method;
+        foreach (var hook in new[] { target.prefix, target.postfix, target.finalizer })
+        {
+            if (hook == null) continue;
+            foreach (var arg in hook.GetParameters())
+            {
+                if (arg.Name == "__state") continue;
+                Type source = arg.Name switch
+                {
+                    "__instance" => method.IsStatic ? null : method.DeclaringType,
+                    "__result" => method.ReturnType,
+                    var name when name.StartsWith("___") => method.DeclaringType.GetField(name[3..], Declared)?.FieldType,
+                    var name when name.StartsWith("__") && int.TryParse(name[2..], out int i) =>
+                        method.GetParameters().ElementAtOrDefault(i)?.ParameterType,
+                    _ => null
+                };
+                var expected = arg.ParameterType.IsByRef ? arg.ParameterType.GetElementType() : arg.ParameterType;
+                if (source?.IsByRef == true) source = source.GetElementType();
+                while (source != null && expected != typeof(object) && source.ToString() != expected.ToString())
+                    source = source.BaseType;
+                if (source == null)
+                    throw new InvalidOperationException($"{method.DeclaringType}.{method.Name} does not match {hook.Name} parameter {arg.Name}");
+            }
+        }
+        targets.Add(target);
+    }
+
     internal void Native(Type type, string name, string prefix = null, string postfix = null, string finalizer = null)
     {
         var method = type.GetMethods(Declared).Single(m => m.Name == name);
-        targets.Add(new Target(method, Hook(prefix), Hook(postfix), Hook(finalizer), [], null));
+        AddTarget(new Target(method, Hook(prefix), Hook(postfix), Hook(finalizer), [], null));
     }
 
     internal void Add(string type, string name, string signature, string prefix = null, string postfix = null,
         string finalizer = null, Action<List<CodeInstruction>> change = null, params Read[] reads)
     {
         var method = Method(type, name, signature);
-        targets.Add(new Target(method, Hook(prefix), Hook(postfix), Hook(finalizer), reads, change));
+        AddTarget(new Target(method, Hook(prefix), Hook(postfix), Hook(finalizer), reads, change));
     }
 
     internal MethodInfo Method(string type, string name, string signature)
