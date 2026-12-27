@@ -101,7 +101,6 @@ namespace Verse
         public object damageWatcher;
         public object storyState;
         public Multiplayer.Client.MultiplayerMapComp multiplayer;
-        public object LordJob;
         public LordManager lordManager;
     }
     public sealed class World
@@ -151,6 +150,7 @@ namespace Verse.AI.Group
     public sealed class Lord
     {
         public Faction faction;
+        public object LordJob;
         public LordManager lordManager;
         public Map Map => lordManager.map;
         public List<Pawn> ownedPawns = [];

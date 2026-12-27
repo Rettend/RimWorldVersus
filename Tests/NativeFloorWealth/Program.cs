@@ -67,11 +67,13 @@ internal static class FloorChecks
         RebuildAndGravship();
         ZeroValues();
         MixedZeroValues();
-        var summon = AccessTools.Method(typeof(CallBossgroupUtility), nameof(CallBossgroupUtility.TryStartSummonBossgroupJob));
-        var summonIL = BossCallerOrder.Transpiler(PatchProcessor.GetOriginalInstructions(summon)).ToList();
-        var copyIndex = summonIL.FindIndex(i => i.Calls(AccessTools.Method(typeof(BossCallerOrder), nameof(BossCallerOrder.Candidates))));
-        Check(copyIndex > 0 && summonIL[copyIndex - 1].Calls(AccessTools.Method(typeof(ListerThings), nameof(ListerThings.ThingsOfDef))),
-            "Boss caller selection copies the live lister before sorting.");
+        foreach (var method in BossCallerOrder.TargetMethods())
+        {
+            var instructions = BossCallerOrder.Transpiler(PatchProcessor.GetOriginalInstructions(method)).ToList();
+            var copy = instructions.FindIndex(i => i.Calls(AccessTools.Method(typeof(BossCallerOrder), nameof(BossCallerOrder.Candidates))));
+            Check(copy > 0 && instructions[copy - 1].Calls(AccessTools.Method(typeof(ListerThings), nameof(ListerThings.ThingsOfDef))),
+                method.Name + " copies the live lister before sorting.");
+        }
         var callers = new List<Thing> { New<Thing>(), New<Thing>() };
         var firstCaller = callers[0];
         BossCallerOrder.Candidates(callers).Reverse();
@@ -88,6 +90,27 @@ internal static class FloorChecks
             "Hostility affects the actor's quests and leaves other players' tags registered.");
         Check(FactionQuestSignals.ForPlayer(tags, resident, [firstQuest, secondQuest])[0] == tags[1],
             "A different player can later receive the signal for their own quest.");
+        var a = new FactionRelation(host, FactionRelationKind.Hostile) { baseGoodwill = -54 };
+        var b = new FactionRelation(resident, FactionRelationKind.Ally) { baseGoodwill = 90 };
+        NaturalGoodwill.For(a).ticks = 2999999;
+        NaturalGoodwill.For(b).ticks = 2999998;
+        Check(NaturalGoodwill.Advance(a, 0) == 4 && NaturalGoodwill.Advance(b, 0) == 0,
+            "The first colony reaches the natural range while the second keeps its own timer.");
+        a.baseGoodwill = -50;
+        Check(NaturalGoodwill.Advance(a, 0) == 0 && NaturalGoodwill.Advance(b, 0) == -10,
+            "An in-range reset leaves the other colony's cooldown intact.");
+        var queue = new WasteGoodwill(Find.World);
+        Find.World.components = [queue];
+        foreach (var sender in new[] { host, resident })
+        {
+            WasteTransport.sender = sender;
+            CompDissolutionEffect_Goodwill.pendingGoodwillEvents.Add(new() { amount = 2, tile = new PlanetTile(7) });
+            WasteGoodwill.Capture(0, null);
+        }
+        WasteTransport.sender = null;
+        Check(queue.pending.Select(e => e.owner).SequenceEqual(new[] { host.loadID, resident.loadID }) &&
+              CompDissolutionEffect_Goodwill.pendingGoodwillEvents.Count == 0,
+            "Waste dumped on one tile retains distinct senders until world update.");
         LifeStages();
         Console.WriteLine($"Passed {checks} floor ownership checks (real native value loop/IL/Scribe; game simulation still requires live verification).");
     }
@@ -194,8 +217,40 @@ internal static class FloorChecks
             Check(CommandTarget.Allowed(target, host), "Own receiver works with a foreign patient.");
             Check(!CommandTarget.Allowed(target, resident), "Another colony cannot operate " + target.GetType().Name);
         }
+        var order = AccessTools.Method(typeof(Verse.AI.Pawn_JobTracker), nameof(Verse.AI.Pawn_JobTracker.TryTakeOrderedJob));
+        var job = New<Verse.AI.Job>();
+        job.targetA = patient;
+        TickPatch.currentExecutingCmdFaction = host;
+        Check(CommandOwnership.Method(order, jobs, [job], false) &&
+              CommandOwnership.Field(group, "mechRechargeThresholds"),
+            "The player can order a job involving a foreign pawn and adjust their own recharge range.");
+        TickPatch.currentExecutingCmdFaction = resident;
+        Check(!CommandOwnership.Method(order, jobs, [job], false) &&
+              !CommandOwnership.Field(group, "mechRechargeThresholds"),
+            "The target of an order cannot issue it or change the issuer's mechanitor settings.");
+        var ship = New<TransportShip>();
+        var depart = New<ShipJob_FlyAway>();
+        depart.transportShip = ship;
+        ShipOwnership.Record(ship, host);
+        Check(CommandTarget.Allowed(depart, host) && !CommandTarget.Allowed(depart, resident),
+            "An unspawned quest shuttle still belongs to the recipient.");
+        var cargo = New<ActiveTransporterInfo>();
+        ShipOwnership.Record(cargo, resident);
+        Check(ShipOwnership.Sender(cargo) == resident, "An unmanned launch remembers the sender.");
+        var assembler = New<Building_GeneAssembler>();
+        assembler.factionInt = host;
+        var link = New<CompAffectedByFacilities>();
+        link.parent = assembler;
+        var bank = New<Building>();
+        bank.factionInt = resident;
+        Check(!GeneFacilities.Prefix(link, bank), "A gene bank cannot link across colonies.");
+        bank.factionInt = host;
+        Check(GeneFacilities.Prefix(link, bank), "A transferred bank can link to its new owner.");
+        TickPatch.currentExecutingCmdFaction = null;
         pawn.guest.guestStatusInt = GuestStatus.Prisoner;
         pawn.guest.hostFactionInt = resident;
+        Check(!CaptiveGenes.Allowed(pawn, host) && CaptiveGenes.Allowed(pawn, resident),
+            "The captor decides whether to absorb genes.");
         Check(!CommandTarget.Allowed(gene, host) && CommandTarget.Allowed(gene, resident), "Captors control prisoner genes.");
         var building = New<Building>();
         foreach (var owner in new[] { null, npc, host, resident })
@@ -246,6 +301,17 @@ internal static class FloorChecks
         pawn.guest.hostFactionInt = null;
         pawn.guest.guestStatusInt = GuestStatus.Guest;
         Check(Captivity.Survivor(pawn, host, true), "A free colonist prevents a restart.");
+        var stage = New<LifeStageDef>();
+        pawn.def.race.lifeStageAges = [new LifeStageAge { def = stage }];
+        pawn.ageTracker = New<Pawn_AgeTracker>();
+        pawn.ageTracker.pawn = pawn;
+        pawn.ageTracker.cachedLifeStageIndex = 0;
+        foreach (var age in new[] { DevelopmentalStage.Newborn, DevelopmentalStage.Baby, DevelopmentalStage.Child })
+        {
+            stage.developmentalStage = age;
+            Check(Captivity.Survivor(pawn, host, false) && Captivity.Survivor(pawn, host, true) == (age == DevelopmentalStage.Child),
+                "Babies preserve property but only a controllable child blocks restart.");
+        }
         npc.kidnapped.KidnappedPawnsListForReading.Add(pawn);
         Check(Captivity.Survivor(pawn, host, false) && !Captivity.Survivor(pawn, host, true), "Kidnapping permits restart only.");
         npc.kidnapped.KidnappedPawnsListForReading.Clear();

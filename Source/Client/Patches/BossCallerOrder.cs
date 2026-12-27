@@ -10,7 +10,7 @@ namespace Multiplayer.Client.Patches;
 [HarmonyPatch]
 static class BossCallerOrder
 {
-    static IEnumerable<MethodBase> TargetMethods()
+    internal static IEnumerable<MethodBase> TargetMethods()
     {
         yield return AccessTools.Method(typeof(CallBossgroupUtility), nameof(CallBossgroupUtility.TryStartSummonBossgroupJob));
         yield return AccessTools.Method(typeof(ThoughtWorker_HateAura), nameof(ThoughtWorker_HateAura.CurrentStateInternal));

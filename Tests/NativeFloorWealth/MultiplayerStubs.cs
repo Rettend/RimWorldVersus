@@ -6,6 +6,16 @@ using Verse;
 // their IL, cached values, fog bits, defs and Scribe are the real installed API.
 namespace Multiplayer.Client
 {
+    internal static class TickPatch { internal static Faction currentExecutingCmdFaction; }
+
+    internal static class SyncMethods { }
+    internal static class SyncDelegates { }
+    internal record TabStorageWrapper(object Storage);
+    internal record PenAnimalsWrapper(object PenMarker);
+    internal record PenAutocutWrapper(object PenMarker);
+    internal record DefaultAutocutWrapper(object AutoCut);
+    internal record BillConfigWrapper(Bill Bill);
+
     internal static class Multiplayer
     {
         internal static object Client = new();
@@ -53,6 +63,19 @@ namespace Multiplayer.Client
     }
 }
 
+namespace Multiplayer.Client.Persistent
+{
+    internal sealed record RitualSession(Faction owner);
+    internal sealed record TransporterLoading(Faction faction, List<CompTransporter> transporters);
+    internal sealed record MpTradeSession(Faction NegotiatorFaction);
+    internal sealed record MpTransferableReference(object session);
+    internal static class RedirectRitualDialogCast { }
+    internal sealed record GrowthMomentSession(Faction Owner)
+    {
+        internal static Faction Recipient(ChoiceLetter_GrowthMoment letter) => letter.pawn.Faction;
+    }
+}
+
 namespace Multiplayer.Client.Factions
 {
     internal static partial class ColonyProperty
@@ -60,9 +83,9 @@ namespace Multiplayer.Client.Factions
         internal static bool Protected(Faction owner, Faction actor) => PlayerRelations.Pair(owner, actor);
     }
 
-    internal static class ShipOwnership
+    internal static class Delivery
     {
-        internal static Faction Owner(Thing thing) => null;
+        internal static Faction Recipient(Quest quest) => FactionExtensions.owners.GetValueOrDefault(quest);
     }
 
     internal static class PlayerRelations
