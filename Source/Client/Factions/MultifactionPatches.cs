@@ -745,40 +745,6 @@ static class CharacterCardUtilityDontDrawIdeoPlate
     }
 }
 
-[HarmonyPatch(typeof(CompShuttle), nameof(CompShuttle.ContainedColonistCount), MethodType.Getter)]
-static class CompShuttle_ContainedColonistCount_Patch
-{
-    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> insts)
-    {
-        var isFreeColonist = AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.IsFreeColonist));
-        var replacement = AccessTools.Method(typeof(CompShuttle_ContainedColonistCount_Patch),
-            nameof(IsFreeColonistAnyPlayerFaction));
-
-        foreach (var ci in insts)
-        {
-            if (ci.Calls(isFreeColonist))
-            {
-                ci.opcode = OpCodes.Call;
-                ci.operand = replacement;
-            }
-            yield return ci;
-        }
-    }
-    public static bool IsFreeColonistAnyPlayerFaction(Pawn pawn)
-    {
-        if (Multiplayer.Client == null || !Multiplayer.GameComp.multifaction)
-            return pawn.IsFreeColonist;
-
-        return pawn.Faction != null &&
-               pawn.Faction.IsPlayer &&
-               pawn.RaceProps.Humanlike &&
-               (!pawn.IsSlave || pawn.guest.SlaveIsSecure) &&
-               !pawn.IsSubhuman &&
-               pawn.HostFaction == null;
-    }
-
-}
-
 [HarmonyPatch(typeof(WorldComponent_GravshipController), nameof(WorldComponent_GravshipController.RemoveGravshipFromMap))]
 static class RemoveGravshipFromMap_Patch
 {
@@ -819,26 +785,6 @@ static class PlaceGravship_FactionContext_Patch
     {
         if (!__state) return;
         map.PopFaction();
-    }
-}
-
-[HarmonyPatch(typeof(QuestPart_LendColonistsToFaction), nameof(QuestPart_LendColonistsToFaction.Enable))]
-static class QuestPart_LendColonistsToFaction_Enable_Patch
-{
-    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> insts)
-    {
-        var isFreeColonist = AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.IsFreeColonist));
-        var replacement = AccessTools.Method(typeof(CompShuttle_ContainedColonistCount_Patch),
-            nameof(CompShuttle_ContainedColonistCount_Patch.IsFreeColonistAnyPlayerFaction));
-        foreach (var ci in insts)
-        {
-            if (ci.Calls(isFreeColonist))
-            {
-                ci.opcode = OpCodes.Call;
-                ci.operand = replacement;
-            }
-            yield return ci;
-        }
     }
 }
 

@@ -27,6 +27,9 @@ static class CommandOwnership
         Pawn_GuestTracker guest => OwnsCaptive(guest.pawn, actor),
         RitualSession ritual => ritual.owner == actor,
         MpRitualAssignments assignments => assignments.session?.owner == actor,
+        TransporterLoading loading => loading.faction == actor &&
+            loading.transporters.All(t => CommandTarget.Allowed(t, actor)),
+        MpTransferableReference { session: TransporterLoading loading } => Allowed(loading, actor),
         MpTradeSession session => PlayerRelations.Player(actor) && session.NegotiatorFaction == actor,
         MpTransferableReference { session: MpTradeSession trade } => Allowed(trade, actor),
         _ => true

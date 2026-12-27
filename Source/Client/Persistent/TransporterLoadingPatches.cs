@@ -132,6 +132,8 @@ namespace Multiplayer.Client.Persistent
 
             if (Multiplayer.ExecutingCmds || Multiplayer.Ticking)
             {
+                if (Factions.PlayerRelations.Active &&
+                    transporters.Exists(t => !Factions.CommandTarget.Allowed(t, Faction.OfPlayer))) return;
                 var comp = map.MpComp();
                 TransporterLoading loading = comp.CreateTransporterLoadingSession(Faction.OfPlayer, transporters);
                 if (TickPatch.currentExecutingCmdIssuedBySelf)

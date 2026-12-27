@@ -83,7 +83,11 @@ static class RecordShuttleRecipient
     static void Postfix(QuestPart_AddShipJob_Arrive __instance, ShipJob __result)
     {
         if (PlayerRelations.Active && __result is ShipJob_Arrive job)
-            Delivery.Record(job, Delivery.Recipient(__instance.quest) ?? __instance.mapOfPawn?.Faction);
+        {
+            var owner = Delivery.Recipient(__instance.quest) ?? __instance.mapOfPawn?.Faction;
+            Delivery.Record(job, owner);
+            ShipOwnership.Record(__instance.transportShip, owner);
+        }
     }
 }
 
@@ -106,6 +110,11 @@ static class DeliveryContext
         __state = default;
         if (!PlayerRelations.Active) return;
         var recipient = __instance is QuestPart part ? Delivery.Recipient(part.quest) : Delivery.Recipient((ShipJob_Arrive)__instance);
+        if (__instance is ShipJob_Arrive arrivalJob)
+        {
+            recipient = ShipOwnership.Owner(arrivalJob.transportShip) ?? recipient;
+            ShipOwnership.Record(arrivalJob.transportShip, recipient);
+        }
         Map map = __instance switch
         {
             QuestPart_DropPods pods => pods.mapParent?.Map,

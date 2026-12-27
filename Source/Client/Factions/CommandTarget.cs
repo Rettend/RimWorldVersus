@@ -12,7 +12,7 @@ internal static class CommandTarget
     static readonly Dictionary<Type, FieldInfo[]> fields = new();
 
     internal static Faction Owner(Thing thing) =>
-        thing is Pawn pawn ? Captivity.Captor(pawn) ?? pawn.Faction : thing?.Faction;
+        thing is Pawn pawn ? Captivity.Captor(pawn) ?? pawn.Faction : ShipOwnership.Owner(thing) ?? thing?.Faction;
 
     internal static bool Allowed(object target, Faction actor)
     {
@@ -22,6 +22,8 @@ internal static class CommandTarget
             case Thing thing:
                 var owner = Owner(thing);
                 return owner == actor || !PlayerRelations.Participating(owner);
+            case ShipJob job: return Allowed(job.transportShip?.shipThing, actor);
+            case RoyalTitlePermitWorker_Targeted permit: return Allowed(permit.CasterPawn, actor);
             case ThingComp comp: return Allowed(comp.parent, actor);
             case Gene gene: return Allowed(gene.pawn, actor);
             case GeneGizmo_Resource resource: return Allowed(resource.gene, actor);
@@ -50,7 +52,8 @@ internal static class CommandTarget
                 links = Array.FindAll(type.GetFields(flags), f => f.Name == "<>4__this" ||
                     f.Name.StartsWith("CS$<>8__locals", StringComparison.Ordinal) ||
                     f.FieldType == typeof(MechanitorControlGroup) ||
-                    f.FieldType == typeof(Pawn) && type.DeclaringType == typeof(PawnColumnWorker_ControlGroup));
+                    f.FieldType == typeof(Pawn) && (type.DeclaringType == typeof(PawnColumnWorker_ControlGroup) ||
+                        type.DeclaringType == typeof(RoyalTitlePermitWorker_CallShuttle) && f.Name == "caller"));
             else if (type.Name.StartsWith("Pawn_", StringComparison.Ordinal) && type.GetField("pawn", flags) is { } pawn && pawn.FieldType == typeof(Pawn))
                 links = [pawn];
             else links = [];

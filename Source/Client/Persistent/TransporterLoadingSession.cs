@@ -83,6 +83,7 @@ namespace Multiplayer.Client
 
         public void OpenWindow(bool sound = true)
         {
+            if (Factions.PlayerRelations.Active && faction != Multiplayer.RealPlayerFaction) return;
             var dialog = PrepareDummyDialog();
             if (!sound)
                 dialog.soundAppear = null;
@@ -125,6 +126,7 @@ namespace Multiplayer.Client
 
         public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
         {
+            if (Factions.PlayerRelations.Active && faction != Multiplayer.RealPlayerFaction) return null;
             return new FloatMenuOption("MpTransportLoadingSession".Translate(), () =>
             {
                 SwitchToMapOrWorld(entry.map);

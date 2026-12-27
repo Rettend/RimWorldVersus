@@ -874,7 +874,6 @@ namespace Multiplayer.Client
         [HarmonyPatch(typeof(FlyShipLeaving), nameof(FlyShipLeaving.LeaveMap))]
         static class FlyShipLeaving_LeaveMap_Patch
         {
-            //When launch transporter, should try to use pawn inside's faction instead of Faction.OfPlayer
             static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> insts)
             {
                 var ofPlayerGetter = AccessTools.PropertyGetter(typeof(Faction), nameof(Faction.OfPlayer));
@@ -895,6 +894,7 @@ namespace Multiplayer.Client
 
             static Faction GetFactionFromContents(FlyShipLeaving flyShip)
             {
+                if (Factions.ShipOwnership.Owner(flyShip.Contents.GetShuttle()) is { } owner) return owner;
                 foreach (Thing t in flyShip.Contents.innerContainer)
                 {
                     Pawn pawn = t as Pawn;
