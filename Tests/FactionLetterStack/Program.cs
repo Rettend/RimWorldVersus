@@ -1,4 +1,4 @@
-using System.Xml.Linq;
+﻿using System.Xml.Linq;
 using System.Xml;
 using Multiplayer.Client;
 using Multiplayer.Client.Factions;
@@ -33,6 +33,7 @@ void Receive(Faction faction, Letter letter, int delay = 0)
     var previous = (Faction.OfPlayer, Find.History);
     Faction.OfPlayer = faction;
     Find.History = DataHistory(faction);
+    FactionLetterStack.SetHistory(Find.History);
     bool pushed = false;
     try
     {
@@ -53,6 +54,7 @@ void Receive(Faction faction, Letter letter, int delay = 0)
     {
         if (pushed) FactionExtensions.PopFaction();
         (Faction.OfPlayer, Find.History) = previous;
+        FactionLetterStack.SetHistory(Find.History);
     }
 }
 void Dismiss(Letter letter)
@@ -110,6 +112,10 @@ Receive(guest, publicGuest);
 Check(!Find.LetterStack.letters.Contains(publicGuest), "Temporary guest simulation must not leak its stack into host presentation.");
 Check(FactionLetterStack.TryArchivedOnly(publicGuest, out var guestArchived) && !guestArchived,
     "Hidden pending letters must not become archive-cullable.");
+FactionExtensions.PushFaction(null, guest, true);
+Check(Find.LetterStack.LettersListForReading.SequenceEqual([publicGuest]), "Guest simulation on the host reads only guest letters.");
+FactionExtensions.PopFaction();
+Check(Find.LetterStack.LettersListForReading.SequenceEqual([visitor, gift, tantrum, publicHost]), "Popping the simulation restores host letters.");
 Dismiss(publicHost);
 Switch(guest);
 Check(Find.LetterStack.letters.SequenceEqual([publicGuest]), "The guest must get its exact independent public-notification copy.");

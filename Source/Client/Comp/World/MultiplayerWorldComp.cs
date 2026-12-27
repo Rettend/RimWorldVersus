@@ -1,4 +1,4 @@
-using RimWorld;
+﻿using RimWorld;
 using RimWorld.Planet;
 using System.Collections.Generic;
 using System.Linq;
@@ -162,6 +162,7 @@ public class MultiplayerWorldComp : IHasSessionData
         game.playSettings = data.playSettings;
 
         game.history = data.history;
+        Factions.FactionLetterStack.SetHistory(data.history);
         game.storyteller = data.storyteller;
         game.storyWatcher = data.storyWatcher;
     }

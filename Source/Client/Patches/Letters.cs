@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -18,7 +18,7 @@ namespace Multiplayer.Client.Patches
         // Close info letters during simulation and for the arbiter instance
         static void Postfix(LetterStack __instance)
         {
-            if (Multiplayer.Client == null) return;
+            if (Multiplayer.Client == null || Factions.FactionLetterStack.Active) return;
             if (!TickPatch.Simulating && !Multiplayer.arbiterInstance) return;
 
             for (int i = __instance.letters.Count - 1; i >= 0; i--)
@@ -62,16 +62,20 @@ namespace Multiplayer.Client.Patches
             if (Multiplayer.Ticking
                 && __instance.TimeoutActive
                 && __instance.disappearAtTick == Find.TickManager.TicksGame + 1
-                && defaultChoices.TryGetValue(__instance.GetType(), out var tuple))
-            {
-                if (tuple.method.IsStatic)
-                    tuple.handler(null, __instance);
-                else
-                    tuple.handler(__instance);
-
+                && ApplyDefault(__instance))
                 return false;
-            }
 
+            return true;
+        }
+
+        internal static bool ApplyDefault(LetterWithTimeout letter)
+        {
+            if (!defaultChoices.TryGetValue(letter.GetType(), out var tuple))
+                return false;
+            if (tuple.method.IsStatic)
+                tuple.handler(null, letter);
+            else
+                tuple.handler(letter);
             return true;
         }
 

@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Xml;
 using System.Xml.Linq;
 using Verse;
@@ -147,7 +147,12 @@ namespace Multiplayer.Client.Factions
             contexts.Push((RimWorld.Faction.OfPlayer, Find.History));
             RimWorld.Faction.OfPlayer = faction;
             Find.History = Multiplayer.WorldComp.factionData[faction.loadID].history;
+            FactionLetterStack.SetHistory(Find.History);
         }
-        public static void PopFaction() => (RimWorld.Faction.OfPlayer, Find.History) = contexts.Pop();
+        public static void PopFaction()
+        {
+            (RimWorld.Faction.OfPlayer, Find.History) = contexts.Pop();
+            FactionLetterStack.SetHistory(Find.History);
+        }
     }
 }

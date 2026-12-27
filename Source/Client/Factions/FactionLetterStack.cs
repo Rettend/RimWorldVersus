@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
@@ -26,7 +26,7 @@ static class FactionLetterStack
     static readonly ConditionalWeakTable<History, Pending> histories = new();
     static readonly ConditionalWeakTable<Letter, Receiver> receivers = new();
 
-    internal static bool Active => Multiplayer.Client != null && Multiplayer.GameComp.multifaction;
+    internal static bool Active => Multiplayer.Client != null && Multiplayer.game != null && Multiplayer.GameComp?.multifaction == true;
 
     static Pending ForHistory(History history)
     {
@@ -88,6 +88,12 @@ static class FactionLetterStack
         Scribe_Values.Look(ref receiver.factionId, "mpLetterFaction", -1);
     }
 
+    internal static void SetHistory(History history)
+    {
+        if (Active && history != null && Scribe.mode == LoadSaveMode.Inactive)
+            Find.LetterStack.letters = ForHistory(history).letters;
+    }
+
     internal static void BeforeReceive(LetterStack stack, Letter letter, int delayTicks, ref bool pushed)
     {
         if (!Active)
@@ -115,9 +121,6 @@ static class FactionLetterStack
         if (!pending.letters.Contains(letter))
             pending.letters.Add(letter);
         receivers.GetValue(letter, _ => new Receiver()).pending = pending;
-
-        if (Multiplayer.RealPlayerFaction != Faction.OfPlayer)
-            stack.letters.Remove(letter); // Hiding is not dismissal; do not call Removed().
     }
 
     internal static void Removed(LetterStack stack, Letter letter)
@@ -144,16 +147,12 @@ static class FactionLetterStack
         if (!Active)
             return;
 
-        // Initialize every legacy faction before replacing the saved native
-        // stack. This is a load/switch operation, never a simulation-context hook.
+        // Migrate all histories before switching away from a legacy stack.
         foreach (var data in Multiplayer.WorldComp.factionData.Values)
             ForHistory(data.history);
 
-        var stack = Find.LetterStack;
-        var pending = ForHistory(Find.History);
-        stack.letters.Clear();
-        stack.letters.AddRange(pending.letters);
-        stack.mouseoverLetterIndex = -1;
+        SetHistory(Find.History);
+        Find.LetterStack.mouseoverLetterIndex = -1;
     }
 }
 
