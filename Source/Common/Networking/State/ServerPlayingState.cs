@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Multiplayer.Common.Networking.Packet;
@@ -62,6 +63,15 @@ namespace Multiplayer.Common
                 Server.SendMapResponse(Player, currentMapId);
         }
 
+        private readonly CommsLimit chat = new(), pings = new();
+
+        private void Relay<T>(T packet, int[] factions) where T : struct, IPacket
+        {
+            foreach (var recipient in Server.PlayingPlayers)
+                if (!recipient.IsArbiter && (recipient == Player || factions.Length == 0 || factions.Contains(recipient.FactionId)))
+                    recipient.SendPacket(packet);
+        }
+
         public const int MaxChatMsgLength = 128;
 
         [TypedPacketHandler]
@@ -69,22 +79,17 @@ namespace Multiplayer.Common
         {
             Player.helpOnlyUsableCommands = packet.helpOnlyUsableCommands;
 
-            string msg = packet.msg;
-            msg = msg.Trim();
-
-            if (msg.Length == 0) return;
-
-            if (msg.Length > MaxChatMsgLength)
-                msg = msg[..MaxChatMsgLength];
+            if (Player.IsArbiter || !CommsPolicy.ValidText(packet.msg) || !CommsPolicy.Valid(packet.factions)) return;
+            var msg = packet.msg.Trim();
 
             if (msg[0] == '/')
             {
                 var cmd = msg[1..];
                 Server.HandleChatCommand(Player, cmd);
             }
-            else
+            else if (chat.Admit(Environment.TickCount64))
             {
-                Server.SendChat($"{connection.username}: {msg}");
+                Relay(new ServerChatPacket { playerId = Player.id, msg = msg, allies = packet.factions.Length > 0 }, packet.factions);
             }
         }
 
@@ -176,8 +181,11 @@ namespace Multiplayer.Common
             Server.SendToPlaying(new ServerSelectedPacket(Player.id, packet), excluding: Player);
 
         [TypedPacketHandler]
-        public void HandlePing(ClientPingLocPacket packet) =>
-            Server.SendToPlaying(new ServerPingLocPacket(Player.id, packet));
+        public void HandlePing(ClientPingLocPacket packet)
+        {
+            if (Player.IsArbiter || !packet.Valid || !pings.Admit(Environment.TickCount64)) return;
+            Relay(new ServerPingLocPacket(Player.id, packet), packet.factions);
+        }
 
         [TypedPacketHandler]
         public void HandleClientKeepAlive(ClientKeepAlivePacket packet)

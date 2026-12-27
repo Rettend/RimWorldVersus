@@ -1,4 +1,4 @@
-﻿namespace Multiplayer.Common.Networking.Packet;
+namespace Multiplayer.Common.Networking.Packet;
 
 [PacketDefinition(Packets.Server_PingLocation)]
 public record struct ServerPingLocPacket(int playerId, ClientPingLocPacket data) : IPacket
@@ -13,13 +13,26 @@ public record struct ServerPingLocPacket(int playerId, ClientPingLocPacket data)
     }
 }
 
+public enum PingType : byte
+{
+    Look = 0, Danger = 1, Help = 2, OnMyWay = 3, Attack = 4, Trade = 5
+}
+
 [PacketDefinition(Packets.Client_PingLocation)]
-public record struct ClientPingLocPacket(int mapId, int planetTileId, int planetTileLayer, float x, float y, float z) : IPacket
+public record struct ClientPingLocPacket(int mapId, int planetTileId, int planetTileLayer, int x, int z) : IPacket
 {
     public int mapId = mapId;
     public int planetTileId = planetTileId;
     public int planetTileLayer = planetTileLayer;
-    public float x = x, y = y, z = z;
+    public int x = x, z = z;
+    public int thingId = -1;
+    public PingType type;
+    public int[] factions = [];
+
+    public readonly bool Valid => type <= PingType.Trade && CommsPolicy.Valid(factions) &&
+        (mapId == -1
+            ? planetTileId >= 0 && planetTileLayer >= 0 && x == 0 && z == 0 && thingId == -1
+            : mapId >= 0 && planetTileId == -1 && planetTileLayer == -1 && x >= 0 && z >= 0 && thingId >= -1);
 
     public void Bind(PacketBuffer buf)
     {
@@ -27,7 +40,11 @@ public record struct ClientPingLocPacket(int mapId, int planetTileId, int planet
         buf.Bind(ref planetTileId);
         buf.Bind(ref planetTileLayer);
         buf.Bind(ref x);
-        buf.Bind(ref y);
         buf.Bind(ref z);
+        buf.Bind(ref thingId);
+        var id = (byte)type;
+        buf.Bind(ref id);
+        type = (PingType)id;
+        buf.Bind(ref factions, BinderOf.Int(), CommsPolicy.MaxFactions);
     }
 }

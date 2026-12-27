@@ -60,12 +60,12 @@ public class PacketTest
             data = []
         };
 
-        yield return new ClientPingLocPacket(0, 0, 0, 0f, 0f, 0f);
+        yield return new ClientPingLocPacket(0, -1, -1, 0, 0);
 
-        yield return new ClientPingLocPacket(1, 42, 3, 10.5f, -2.25f, 99.9f);
+        yield return new ClientPingLocPacket(-1, 42, 3, 0, 0) { type = PingType.Help, factions = [12] };
 
         yield return new ServerPingLocPacket(7,
-            new ClientPingLocPacket(5, 123, 1, 1.23f, 4.56f, 7.89f));
+            new ClientPingLocPacket(5, -1, -1, 1, 7) { type = PingType.Attack, thingId = 456 });
 
         yield return ServerPlayerListPacket.List([
             new ServerPlayerListPacket.PlayerInfo
@@ -173,11 +173,11 @@ public class PacketTest
         yield return ClientFreezePacket.Unfreeze();
 
         yield return ServerChatPacket.Create("");
-        yield return ServerChatPacket.Create("ABC123!@#");
+        yield return ServerChatPacket.Create("ABC123!@#") with { playerId = 7, allies = true };
         yield return ServerChatPacket.CreateRaw("Usage: whois <username>");
 
         yield return ClientChatPacket.Create("");
-        yield return ClientChatPacket.Create("ABC123!@#");
+        yield return ClientChatPacket.Create("ABC123!@#") with { factions = [12] };
 
         yield return new ClientProtocolPacket(50);
 

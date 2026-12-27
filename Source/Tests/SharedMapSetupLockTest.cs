@@ -620,6 +620,27 @@ public class SharedMapSetupLockTest
         }
     }
 
+    [Test]
+    public void ChatAndPingAudienceIncludesSenderAndSelectedFactionsOnly()
+    {
+        var ally = AddPlayer(2, "ally", 12);
+        var state = (ServerPlayingState)host.conn.StateObj!;
+        state.HandleChat(ClientChatPacket.Create("help") with { factions = [12] });
+        state.HandlePing(new(0, -1, -1, 5, 6) { factions = [12] });
+        foreach (var player in new[] { host, ally })
+        {
+            var chat = LastPacket<ServerChatPacket>(player, Packets.Server_Chat);
+            Assert.That(chat.playerId, Is.EqualTo(host.id));
+            Assert.That(chat.allies, Is.True);
+            Assert.That(LastPacket<ServerPingLocPacket>(player, Packets.Server_PingLocation).data.x, Is.EqualTo(5));
+        }
+        var packets = ((RecordingConnection)spectator.conn).packets;
+        Assert.That(packets, Is.Empty);
+        state.HandleChat(ClientChatPacket.Create("everyone"));
+        state.HandlePing(new(-1, 2, 0, 0, 0));
+        Assert.That(packets, Has.Count.EqualTo(2));
+    }
+
     static T LastPacket<T>(ServerPlayer player, Packets id) where T : struct, IPacket
     {
         var raw = ((RecordingConnection)player.conn).packets.Last(p => p[0] == (byte)id);
