@@ -48,10 +48,9 @@ internal static class Cleaning
     private static FactionMapData Installed(Map map)
     {
         if (map?.MpComp() is not { } comp) return null;
-        foreach (var pair in comp.factionData)
-            if (pair.Value.areaManager == map.areaManager && pair.Value.listerFilthInHomeArea == map.listerFilthInHomeArea)
-                return pair.Value;
-        return null;
+        var data = NativeMapIncidentState.SelectedManagers(comp);
+        return data != null && data.areaManager == map.areaManager && data.listerFilthInHomeArea == map.listerFilthInHomeArea
+            ? data : null;
     }
 
     private static Area FindArea(AreaManager manager, int id)

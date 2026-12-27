@@ -16,6 +16,8 @@ internal static class Construction
         ModPatches.Read Cache(int count) =>
             plan.Filter("SmarterConstruction.SmarterConstructionSettings", "EnableCaching", count, nameof(CacheEnabled));
 
+        plan.Add(Patches + "WorkGiver_ConstructFinishFrames_JobOnThing", "Postfix",
+            "static Void(Pawn,Thing,Job&,Boolean,WorkGiver_ConstructFinishFrames)", prefix: nameof(CheckEnclosure));
         plan.Add(Patches + "Patch_WorkGiver_Scanner_GetPriority", "PriorityPostfix",
             "static Void(Pawn,TargetInfo,Single&,WorkGiver_Scanner)", reads: [Cache(2)]);
         plan.Add(Core + "EncloseThingsCache", "GetIfAvailable", "EncloseThingsResult(Thing,Int32)", reads: [Cache(1)]);
@@ -29,6 +31,8 @@ internal static class Construction
         plan.Add(Core + "WalkabilityHandler", "Walkable", "Boolean(IntVec3)", postfix: nameof(Door));
         return plan;
     }
+
+    private static bool CheckEnclosure() => Multiplayer.Client == null || !Multiplayer.InInterface;
 
     private static bool CacheEnabled(bool enabled) => enabled && Multiplayer.Client == null;
 

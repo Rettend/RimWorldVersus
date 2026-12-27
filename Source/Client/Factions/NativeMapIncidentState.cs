@@ -61,7 +61,7 @@ internal static class NativeMapIncidentState
         }
     }
 
-    private static FactionMapData SelectedManagers(MultiplayerMapComp comp)
+    internal static FactionMapData SelectedManagers(MultiplayerMapComp comp)
     {
         FactionMapData selected = null;
         if (comp.map.zoneManager != null && selections.TryGetValue(comp.map.zoneManager, out var cached) &&
