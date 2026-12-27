@@ -34,12 +34,14 @@ public class SharedMapPawnDraft : IExposable
     {
         if (xenotypes.Count == 0) return;
         var database = Current.Game.customXenotypeDatabase.customXenotypes;
+        int before = database.Count;
         foreach (var custom in xenotypes)
             if (!database.Any(x => x.name == custom.name && x.inheritable == custom.inheritable &&
                                    x.IconDef == custom.IconDef && x.genes.Count == custom.genes.Count &&
                                    x.genes.All(custom.genes.Contains)))
                 database.Add(custom);
-        foreach (var pawn in pawns)
+        var affected = database.Count == before ? pawns : pawns.Concat(PawnsFinder.AllMapsWorldAndTemporary_AliveOrDead);
+        foreach (var pawn in affected)
             if (pawn.genes != null)
             {
                 pawn.genes.cachedHasCustomXenotype = null;
