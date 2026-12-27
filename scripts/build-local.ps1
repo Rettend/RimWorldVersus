@@ -87,6 +87,7 @@ try {
         Copy-Item (Join-Path $root "$folder/*") (Join-Path $stage $folder) -Recurse -Force
     }
     Copy-Item (Join-Path $root 'Defs') $payload -Recurse -Force
+    Copy-Item (Join-Path $root '1.7/Patches') $payload -Recurse -Force
     $languages = Join-Path $payload 'Languages'
     New-Item -ItemType Directory -Path $languages -Force | Out-Null
     $archive = Join-Path $root 'artifacts/local-languages.zip'

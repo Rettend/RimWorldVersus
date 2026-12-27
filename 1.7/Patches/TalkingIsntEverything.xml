@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <Operation Class="PatchOperationFindMod">
+    <mods><li>Talking Isn't Everything</li></mods>
+    <match Class="PatchOperationAttributeSet">
+      <xpath>Defs/InteractionDef[defName="CYB_Mute_WordOfInspiration"]</xpath>
+      <attribute>MayRequire</attribute>
+      <value>Ludeon.RimWorld.Royalty</value>
+    </match>
+  </Operation>
+</Patch>
