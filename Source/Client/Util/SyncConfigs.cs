@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using Multiplayer.Client.Patches;
+using RimWorld;
 using Verse;
 
 namespace Multiplayer.Client.Util;
@@ -122,6 +123,30 @@ public static class SyncConfigs
 
 // Affects both reading and writing
 [EarlyPatch]
+[HarmonyPatch(typeof(WindowStack), nameof(WindowStack.Add))]
+static class MultiplayerModSettings
+{
+    internal static bool Locked(string package) => Multiplayer.Client != null && !Multiplayer.IsReplay &&
+        !SyncConfigs.ignoredConfigsModIds.Contains(package, StringComparer.OrdinalIgnoreCase);
+
+    [HarmonyPriority(Priority.First)]
+    static bool Prefix(Window window)
+    {
+        if (Multiplayer.Client == null || Multiplayer.IsReplay) return true;
+        var mod = window switch
+        {
+            Dialog_ModSettings settings => settings.mod,
+            Dialog_Options options => options.selectedMod,
+            _ => null
+        };
+        if (mod == null && window.GetType().FullName != "HugsLib.Settings.Dialog_ModSettings") return true;
+        if (!Locked(mod?.Content?.PackageIdPlayerFacing ?? SyncConfigs.HugsLibId)) return true;
+
+        Messages.Message("Mod settings can't be changed during a multiplayer game.", MessageTypeDefOf.RejectInput, false);
+        return false;
+    }
+}
+
 [HarmonyPatch(typeof(LoadedModManager), nameof(LoadedModManager.GetSettingsFilename))]
 static class OverrideConfigsPatch
 {
