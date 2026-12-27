@@ -46,6 +46,13 @@ namespace Multiplayer.Client
 
 namespace Multiplayer.Client.Factions
 {
+    internal static class PlayerRelations
+    {
+        internal static bool Active => Multiplayer.game.gameComp.multifaction;
+        internal static bool Player(Faction faction) => faction?.IsPlayer == true;
+        internal static bool Pair(Faction a, Faction b) => Active && a != b && Player(a) && Player(b);
+    }
+
     internal static class SharedMapIncidentContext
     {
         internal static bool IsSharedResident(Map map, Faction faction) => map.MpComp().factionData.Count > 1;

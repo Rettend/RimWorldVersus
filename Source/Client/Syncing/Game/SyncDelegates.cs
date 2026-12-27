@@ -592,6 +592,7 @@ namespace Multiplayer.Client
         [SyncMethod]
         static void SyncedCreateImplantEmbryoBill(Pawn pawn, HumanEmbryo embryo)
         {
+            if (!Factions.Captivity.CanTreat(pawn, TickPatch.currentExecutingCmdFaction)) return;
             HealthCardUtility.CreateSurgeryBill(pawn, RecipeDefOf.ImplantEmbryo, null, [embryo]);
             embryo.implantTarget = pawn;
         }

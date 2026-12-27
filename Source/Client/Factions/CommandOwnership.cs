@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
@@ -36,8 +34,11 @@ static class CommandOwnership
     {
         if (!PlayerRelations.Active) return true;
         var actor = TickPatch.currentExecutingCmdFaction;
-        if (target is Pawn pawn && path.Contains("/guest/"))
-            return OwnsCaptive(pawn, actor);
+        if (target is Pawn pawn)
+        {
+            if (path.Contains("/guest/")) return OwnsCaptive(pawn, actor);
+            if (path.EndsWith("/playerSettings/medCare")) return Captivity.CanTreat(pawn, actor);
+        }
         return Allowed(target, actor);
     }
 
@@ -46,6 +47,8 @@ static class CommandOwnership
         if (!PlayerRelations.Active) return true;
         var actor = TickPatch.currentExecutingCmdFaction;
         if (!Allowed(target, actor) || args.Any(arg => !Allowed(arg, actor))) return false;
+        if (method.DeclaringType == typeof(HealthCardUtility) && method.Name == nameof(HealthCardUtility.CreateSurgeryBill))
+            return args[0] is Pawn patient && Captivity.CanTreat(patient, actor);
         if (!syncedSelection) return true;
 
         // SyncUtil installed the selection serialized with this command.
@@ -60,55 +63,18 @@ static class CommandOwnership
     }
 }
 
-[HarmonyPatch(typeof(MapPawns), nameof(MapPawns.RegisterPawn))]
-static class CaptiveRegistration
+[HarmonyPatch(typeof(ITab_Pawn_Health), nameof(ITab_Pawn_Health.ShouldAllowOperations))]
+static class CaptiveOperations
 {
-    // The map's backing lists must include every colony, even during load.
-    [ThreadStatic] internal static int depth;
-    static void Prefix() => depth++;
-    static void Finalizer() => depth--;
-}
-
-[HarmonyPatch(typeof(Pawn), nameof(Pawn.IsPrisonerOfColony), MethodType.Getter)]
-static class ColonyPrisoner
-{
-    static void Postfix(Pawn __instance, ref bool __result)
+    static void Postfix(ITab_Pawn_Health __instance, ref bool __result)
     {
-        if (__result && CaptiveRegistration.depth == 0 && PlayerRelations.Active)
-            __result = __instance.HostFaction == Faction.OfPlayer;
+        if (__result && PlayerRelations.Active)
+            __result = Captivity.CanTreat(__instance.PawnForHealth, Faction.OfPlayer);
     }
 }
 
-[HarmonyPatch(typeof(Pawn), nameof(Pawn.IsSlaveOfColony), MethodType.Getter)]
-static class ColonySlave
+[HarmonyPatch(typeof(MedicalCareUtility), nameof(MedicalCareUtility.MedicalCareSelectButton))]
+static class CaptiveMedicalCare
 {
-    static void Postfix(Pawn __instance, ref bool __result)
-    {
-        if (__result && CaptiveRegistration.depth == 0 && PlayerRelations.Active)
-            __result = __instance.Faction == Faction.OfPlayer;
-    }
-}
-
-[HarmonyPatch]
-static class ColonyCaptives
-{
-    static IEnumerable<MethodBase> TargetMethods()
-    {
-        yield return AccessTools.PropertyGetter(typeof(MapPawns), nameof(MapPawns.PrisonersOfColonySpawned));
-        yield return AccessTools.PropertyGetter(typeof(MapPawns), nameof(MapPawns.SlavesOfColonySpawned));
-        yield return AccessTools.PropertyGetter(typeof(MapPawns), nameof(MapPawns.SlavesAndPrisonersOfColonySpawned));
-    }
-
-    static void Postfix(ref List<Pawn> __result)
-    {
-        if (PlayerRelations.Active && __result.Count != 0)
-            __result = __result.FindAll(p => (p.IsPrisoner ? p.HostFaction : p.Faction) == Faction.OfPlayer);
-    }
-}
-
-[HarmonyPatch(typeof(RecruitUtility), nameof(RecruitUtility.Recruit))]
-static class RecruitOwnCaptives
-{
-    static bool Prefix(Pawn pawn, Faction faction) => !PlayerRelations.Active || !PlayerRelations.Player(faction) ||
-        (!pawn.IsPrisoner && !pawn.IsSlave) || (pawn.IsPrisoner ? pawn.HostFaction : pawn.Faction) == faction;
+    static bool Prefix(Pawn pawn) => !PlayerRelations.Active || Captivity.CanTreat(pawn, Faction.OfPlayer);
 }

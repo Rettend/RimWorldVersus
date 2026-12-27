@@ -50,6 +50,7 @@ internal static class FloorChecks
         NativeFloorValuesReset.Postfix();
 
         NativeInstructions();
+        Captives();
         LooseItems();
         Lifecycle();
         NativeSetters();
@@ -60,6 +61,38 @@ internal static class FloorChecks
         ZeroValues();
         MixedZeroValues();
         Console.WriteLine($"Passed {checks} floor ownership checks (real native value loop/IL/Scribe; game simulation still requires live verification).");
+    }
+
+    private static void Captives()
+    {
+        var pawn = New<Pawn>();
+        pawn.def = new ThingDef { race = new RaceProperties { intelligence = Intelligence.Humanlike } };
+        pawn.health = New<Pawn_HealthTracker>();
+        pawn.factionInt = host;
+        pawn.guest = New<Pawn_GuestTracker>();
+        pawn.guest.pawn = pawn;
+        pawn.guest.guestStatusInt = GuestStatus.Prisoner;
+        pawn.guest.hostFactionInt = resident;
+        var targets = CaptiveOrders.TargetMethods().Select(m => m.DeclaringType).ToHashSet();
+        Check(targets.Contains(typeof(WorkGiver_Warden)) && targets.Contains(typeof(ITab_Pawn_Prisoner)) &&
+            !targets.Contains(typeof(FoodUtility)) && !targets.Contains(typeof(SocialProperness)), "Ownership applies to work and tabs, not food.");
+        Check(pawn.IsPrisonerOfColony && !CaptiveOrders.Prisoner(pawn), "A captured colonist still eats as a prisoner.");
+        Check(!Captivity.CanTreat(pawn, host) && Captivity.CanTreat(pawn, resident), "Only the captor controls medical care.");
+        Check(!RecruitOwnCaptives.Prefix(pawn, host) && RecruitOwnCaptives.Prefix(pawn, resident), "Only the captor can recruit a player prisoner.");
+        Check(Captivity.Survivor(pawn, host, false) && !Captivity.Survivor(pawn, host, true), "Captives preserve protection but permit restart.");
+        pawn.factionInt = npc;
+        Check(pawn.IsPrisonerOfColony && !CaptiveOrders.Prisoner(pawn), "A raider held by the other colony is still a prisoner.");
+        pawn.guest.hostFactionInt = npc;
+        Check(RecruitOwnCaptives.Prefix(pawn, host), "A quest rescue can recruit an NPC captive.");
+        pawn.factionInt = host;
+        pawn.guest.hostFactionInt = null;
+        pawn.guest.guestStatusInt = GuestStatus.Guest;
+        Check(Captivity.Survivor(pawn, host, true), "A free colonist prevents a restart.");
+        npc.kidnapped.KidnappedPawnsListForReading.Add(pawn);
+        Check(Captivity.Survivor(pawn, host, false) && !Captivity.Survivor(pawn, host, true), "Kidnapping permits restart only.");
+        npc.kidnapped.KidnappedPawnsListForReading.Clear();
+        pawn.wasLeftBehindStartingPawn = true;
+        Check(!Captivity.Survivor(pawn, host, false) && !Captivity.Survivor(pawn, host, true), "Unused candidates never count.");
     }
 
     private static void LooseItems()

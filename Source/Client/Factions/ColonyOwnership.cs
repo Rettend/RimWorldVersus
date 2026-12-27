@@ -62,7 +62,7 @@ public class ColonyOwnership(World world) : WorldComponent(world)
 
     internal bool NameTaken(string name, ColonyOwner founder) =>
         Find.FactionManager.AllFactions.Any(f => f.Name == name &&
-            (!FactionElimination.IsEliminated(f) || !owners.Any(e => e.factionId == f.loadID &&
+            (!FactionElimination.IsEliminated(f, forRestart: true) || !owners.Any(e => e.factionId == f.loadID &&
                 (e.Owner with { Retired = false }).Matches(founder))));
 
     internal bool OwnsColonyOn(ColonyOwner owner, Map map) =>
@@ -71,7 +71,7 @@ public class ColonyOwnership(World world) : WorldComponent(world)
 
     internal bool HasLivingColony(ColonyOwner owner) =>
         owners.Any(entry => entry.Owner.Matches(owner) && Find.FactionManager.GetById(entry.factionId) is { } faction &&
-            !FactionElimination.IsEliminated(faction));
+            !FactionElimination.IsEliminated(faction, forRestart: true));
 
     internal static void ApplyLocalFaction()
     {

@@ -16,7 +16,7 @@ internal static class FactionElimination
         public void Dispose() => current = previous;
     }
 
-    internal static bool IsEliminated(Faction faction)
+    internal static bool IsEliminated(Faction faction, bool forRestart = false)
     {
         if (Multiplayer.Client == null || Multiplayer.game?.gameComp?.multifaction != true ||
             faction?.IsPlayer != true || faction == Multiplayer.WorldComp.spectatorFaction ||
@@ -27,20 +27,17 @@ internal static class FactionElimination
         if (ColonyOwnership.Instance.Retired(faction.loadID))
             return true;
         foreach (var pawn in PawnsFinder.AllMapsCaravansAndTravellingTransporters_Alive)
-            if (Member(pawn, faction))
+            if (Captivity.Survivor(pawn, faction, forRestart))
                 return false;
         foreach (var pawn in Find.WorldPawns.AllPawnsAlive)
-            if (Member(pawn, faction))
+            if (Captivity.Survivor(pawn, faction, forRestart))
                 return false;
         if (Find.CurrentGravship != null)
             foreach (var pawn in Find.CurrentGravship.Pawns)
-                if (Member(pawn, faction))
+                if (Captivity.Survivor(pawn, faction, forRestart))
                     return false;
         return true;
     }
-
-    private static bool Member(Pawn pawn, Faction faction) =>
-        pawn.Faction == faction && !pawn.Dead && !pawn.Destroyed && pawn.RaceProps.Humanlike;
 
     internal static bool OtherColonyNeeds(Map map, Faction actor)
     {
@@ -49,7 +46,9 @@ internal static class FactionElimination
         foreach (var pawn in map.mapPawns.AllPawns)
         {
             if (pawn.Dead || pawn.Destroyed || !pawn.RaceProps.Humanlike) continue;
-            var owner = pawn.IsPrisoner ? pawn.HostFaction : pawn.Faction;
+            var home = pawn.IsSlave ? pawn.SlaveFaction : pawn.Faction;
+            if (home != actor && PlayerRelations.Participating(home)) return true;
+            var owner = Captivity.Captor(pawn);
             if (owner != actor && PlayerRelations.Participating(owner)) return true;
         }
 

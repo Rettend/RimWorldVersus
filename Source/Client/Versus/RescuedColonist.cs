@@ -82,12 +82,15 @@ namespace RimWorldVersus
     {
         private static void Prefix(Pawn_GuestTracker __instance, Pawn ___pawn)
         {
-            if (!RescuedColonist.Active || __instance.HostFaction?.IsPlayer != true ||
+            if (!RescuedColonist.Active) return;
+            Multiplayer.Client.AlliedDoors.CheckExit(___pawn);
+            if (__instance.HostFaction?.IsPlayer != true ||
                 __instance.HostFaction == ___pawn.Faction || !___pawn.Spawned ||
                 ___pawn.Dead || ___pawn.Downed ||
                 !RescuedColonist.IsOrdinaryPlayerColonist(___pawn))
                 return;
 
+            Multiplayer.Client.AlliedDoors.Recovered(___pawn);
             RescuedColonist.ClearRescueGuestStatus(___pawn);
         }
     }

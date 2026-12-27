@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Multiplayer.Client.Factions;
 using RimWorld;
@@ -13,10 +14,68 @@ namespace Multiplayer.Client
             faction.RelationKindWith(door.Faction) == FactionRelationKind.Ally &&
             (door.compForbiddable == null || door.Map.MpComp().GetCustomFactionData(door.Faction).unforbidden.Contains(door));
 
+        sealed class Exit { internal int mapId = -1; }
+        static readonly ConditionalWeakTable<Pawn, Exit> exits = new();
+
+        internal static void Recovered(Pawn pawn)
+        {
+            if (PlayerRelations.Active && pawn.Spawned && PlayerRelations.Player(pawn.Faction) &&
+                pawn.RaceProps.Humanlike && !pawn.IsPrisoner && !pawn.IsSlave && pawn.GetRoom()?.TouchesMapEdge == false)
+                exits.GetOrCreateValue(pawn).mapId = pawn.Map.uniqueID;
+        }
+
+        internal static void CheckExit(Pawn pawn)
+        {
+            if (exits.TryGetValue(pawn, out var exit) && (!pawn.Spawned || pawn.Map.uniqueID != exit.mapId ||
+                pawn.IsPrisoner || pawn.IsSlave || pawn.GetRoom()?.TouchesMapEdge == true))
+                exits.Remove(pawn);
+        }
+
+        internal static void Expose(Pawn pawn)
+        {
+            int id = exits.TryGetValue(pawn, out var exit) ? exit.mapId : -1;
+            Scribe_Values.Look(ref id, "mpRecoveryMap", -1);
+            if (Scribe.mode == LoadSaveMode.LoadingVars && id >= 0)
+                exits.GetOrCreateValue(pawn).mapId = id;
+        }
+
+        internal static bool NativePassage(Building_Door door, Pawn pawn) =>
+            pawn.guest?.Released == true || pawn.CanOpenAnyDoor || PrisonBreakUtility.IsPrisonBreaking(pawn) ||
+            SlaveRebellionUtility.IsRebelling(pawn) ||
+            (!pawn.IsPrisoner && !pawn.IsSlave && (pawn.HostFaction == door.Faction ||
+                exits.TryGetValue(pawn, out var exit) && exit.mapId == door.Map.uniqueID) &&
+                !pawn.Faction.HostileTo(door.Faction));
+
         static void Postfix(Building_Door __instance, Pawn p, ref bool __result)
         {
-            if (__result && __instance.Spawned && PlayerRelations.Pair(__instance.Faction, p.Faction))
+            if (__result && __instance.Spawned && PlayerRelations.Pair(__instance.Faction, p.Faction) &&
+                !NativePassage(__instance, p))
                 __result = Allowed(__instance, p.Faction);
+        }
+    }
+
+    [HarmonyPatch(typeof(Pawn_GuestTracker), nameof(Pawn_GuestTracker.Notify_PawnUndowned))]
+    static class RecoveryExit
+    {
+        static void Postfix(Pawn ___pawn) => AlliedDoors.Recovered(___pawn);
+    }
+
+    [HarmonyPatch(typeof(Pawn_GuestTracker), nameof(Pawn_GuestTracker.ExposeData))]
+    static class SaveRecoveryExit
+    {
+        static void Postfix(Pawn ___pawn)
+        {
+            if (Multiplayer.Client != null) AlliedDoors.Expose(___pawn);
+        }
+    }
+
+    [HarmonyPatch(typeof(ForbidUtility), nameof(ForbidUtility.IsForbiddenToPass))]
+    static class DoorPassage
+    {
+        static void Postfix(Building_Door t, Pawn pawn, ref bool __result)
+        {
+            if (__result && t.Spawned && PlayerRelations.Pair(t.Faction, pawn.Faction) && AlliedDoors.NativePassage(t, pawn))
+                __result = false;
         }
     }
 
