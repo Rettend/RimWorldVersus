@@ -72,12 +72,12 @@ namespace Multiplayer.Client
             return transporterLoading;
         }
 
-        public RitualSession CreateRitualSession(RitualData data)
+        public RitualSession CreateRitualSession(RitualData data, Faction owner)
         {
-            var ritualSession = sessionManager.GetFirstOfType<RitualSession>();
+            var ritualSession = sessionManager.GetFirstOfType<RitualSession>(s => s.owner == owner);
             if (ritualSession == null)
             {
-                ritualSession = new RitualSession(map, data);
+                ritualSession = new RitualSession(map, data, owner);
                 if (!sessionManager.AddSession(ritualSession))
                 {
                     // Shouldn't happen if the session doesn't exist already, show an error just in case

@@ -36,6 +36,8 @@ internal static class CommandTarget
             case Command_LoadToTransporter load: return Allowed(load.transComp, actor);
             case Command_SetPlantToGrow plant: return Allowed(plant.settable as Thing, actor);
             case Command_SetTargetFuelLevel fuel: return Allowed(fuel.refuelable, actor);
+            case LordJob_BestowingCeremony job: return Allowed(job.target, actor);
+            case LordToil_BestowingCeremony_Wait wait: return Allowed(wait.target, actor);
             case Command_BestowerCeremony ceremony: return Allowed(ceremony.forPawn, actor);
         }
 

@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using UnityEngine;
 using Verse;
+using Verse.AI.Group;
 using static Verse.Widgets;
 
 namespace Multiplayer.Client.Persistent
@@ -43,7 +44,7 @@ namespace Multiplayer.Client.Persistent
         {
             if (__instance is RitualBeginProxy proxy)
             {
-                proxy.Session.Start();
+                proxy.Session?.Start();
                 return false;
             }
 
@@ -60,10 +61,17 @@ namespace Multiplayer.Client.Persistent
                 && window is Dialog_BeginRitual tempDialog and not RitualBeginProxy // Let any ritual through, but not MP proxy
                 && (Multiplayer.ExecutingCmds || Multiplayer.Ticking))
             {
+                var actor = TickPatch.currentExecutingCmdFaction;
+                var owner = tempDialog.organizer?.GetLord()?.LordJob is LordJob_BestowingCeremony bestowal
+                    ? bestowal.target.Faction
+                    : actor ?? tempDialog.organizer?.Faction ?? Faction.OfPlayer;
+                if (Factions.PlayerRelations.Active && (!Factions.PlayerRelations.Player(owner) ||
+                    actor != null && actor != owner)) return false;
+
                 tempDialog.PostOpen(); // Completes initialization
 
                 var comp = tempDialog.map.MpComp();
-                var session = comp.sessionManager.GetFirstOfType<RitualSession>();
+                var session = comp.sessionManager.GetFirstOfType<RitualSession>(s => s.owner == owner);
 
                 if (session != null &&
                     (session.data.ritual != tempDialog.ritual ||
@@ -101,7 +109,7 @@ namespace Multiplayer.Client.Persistent
                         data.isGravshipRitual = false;
                     }
 
-                    session = comp.CreateRitualSession(data);
+                    session = comp.CreateRitualSession(data, owner);
                 }
 
                 if (TickPatch.currentExecutingCmdIssuedBySelf)

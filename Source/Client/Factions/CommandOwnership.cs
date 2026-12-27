@@ -25,6 +25,8 @@ static class CommandOwnership
         Bill bill => OwnsStack(bill.billStack, actor),
         BillConfigWrapper config => config.Bill != null && OwnsStack(config.Bill.billStack, actor),
         Pawn_GuestTracker guest => OwnsCaptive(guest.pawn, actor),
+        RitualSession ritual => ritual.owner == actor,
+        MpRitualAssignments assignments => assignments.session?.owner == actor,
         MpTradeSession session => PlayerRelations.Player(actor) && session.NegotiatorFaction == actor,
         MpTransferableReference { session: MpTradeSession trade } => Allowed(trade, actor),
         _ => true
@@ -49,6 +51,12 @@ static class CommandOwnership
         if (!Allowed(target, actor) || args.Any(arg => !Allowed(arg, actor))) return false;
         if (method.DeclaringType == typeof(HealthCardUtility) && method.Name == nameof(HealthCardUtility.CreateSurgeryBill))
             return args[0] is Pawn patient && Captivity.CanTreat(patient, actor);
+        if (method.DeclaringType?.DeclaringType == typeof(LordJob_BestowingCeremony) &&
+            method.Name == "<GetPawnGizmos>b__0")
+            return AccessTools.Field(target.GetType(), "p").GetValue(target) is Pawn participant &&
+                   CommandTarget.Allowed(participant, actor);
+        if (method.DeclaringType == typeof(RedirectRitualDialogCast))
+            return CommandTarget.Allowed(args[0], actor);
         if (!CommandTarget.Allowed(target, actor)) return false;
         if (method.DeclaringType == typeof(MechanitorUtility) || method.DeclaringType == typeof(PawnBanishUtility) ||
             method.DeclaringType == typeof(InstallBlueprintUtility))

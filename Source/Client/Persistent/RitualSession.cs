@@ -8,6 +8,9 @@ public class RitualSession : SemiPersistentSession
 {
     public Map map;
     public RitualData data;
+    public Faction owner;
+
+    internal bool Visible => !Factions.PlayerRelations.Active || owner == Multiplayer.RealPlayerFaction;
 
     public override Map Map => map;
 
@@ -16,8 +19,9 @@ public class RitualSession : SemiPersistentSession
         this.map = map;
     }
 
-    public RitualSession(Map map, RitualData data) : this(map)
+    public RitualSession(Map map, RitualData data, Faction owner) : this(map)
     {
+        this.owner = owner;
         this.data = data;
         this.data.assignments.session = this;
     }
@@ -49,6 +53,7 @@ public class RitualSession : SemiPersistentSession
 
     public void OpenWindow(bool sound = true)
     {
+        if (!Visible) return;
         var dialog = new RitualBeginProxy(
             data.assignments,
             data.ritualLabel,
@@ -75,6 +80,7 @@ public class RitualSession : SemiPersistentSession
 
     public override void Sync(SyncWorker sync)
     {
+        sync.Bind(ref owner);
         if (sync.isWriting)
         {
             sync.Write(data);
@@ -90,6 +96,7 @@ public class RitualSession : SemiPersistentSession
 
     public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
     {
+        if (!Visible) return null;
         return new FloatMenuOption("MpRitualSession".Translate(), () =>
         {
             SwitchToMapOrWorld(entry.map);
