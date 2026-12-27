@@ -87,6 +87,7 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
     {
         // There's not a single situation where TryAccept would return false.
         // However, it will likely be used by prefixes added by mods.
+        if (!Factions.SendablePawns.Validate(transferables, owner)) return;
         if (PrepareDummyDialog().TryAccept())
             Remove();
     }

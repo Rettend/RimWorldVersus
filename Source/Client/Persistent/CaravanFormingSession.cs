@@ -117,6 +117,7 @@ namespace Multiplayer.Client
         [SyncMethod]
         public void TryReformCaravan()
         {
+            if (!Factions.SendablePawns.Validate(transferables, faction)) return;
             if (PrepareDummyDialog().TryReformCaravan())
                 Remove();
         }
@@ -124,6 +125,7 @@ namespace Multiplayer.Client
         [SyncMethod]
         public void TryFormAndSendCaravan()
         {
+            if (!Factions.SendablePawns.Validate(transferables, faction)) return;
             if (PrepareDummyDialog().TryFormAndSendCaravan())
                 Remove();
         }
@@ -131,6 +133,7 @@ namespace Multiplayer.Client
         [SyncMethod(debugOnly = true)]
         public void DebugTryFormCaravanInstantly()
         {
+            if (!Factions.SendablePawns.Validate(transferables, faction)) return;
             if (PrepareDummyDialog().DebugTryFormCaravanInstantly())
                 Remove();
         }

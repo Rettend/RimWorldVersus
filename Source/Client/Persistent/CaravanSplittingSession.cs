@@ -149,6 +149,7 @@ namespace Multiplayer.Client.Persistent
         [SyncMethod]
         public void AcceptSplitSession()
         {
+            if (!Factions.SendablePawns.Validate(transferables, Caravan.Faction)) return;
             if (PrepareDialogProxy().TrySplitCaravan())
             {
                 Multiplayer.WorldComp.sessionManager.RemoveSession(this);

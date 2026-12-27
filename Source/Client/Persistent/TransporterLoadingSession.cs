@@ -57,6 +57,7 @@ namespace Multiplayer.Client
         [SyncMethod]
         public void TryAccept()
         {
+            if (!Factions.SendablePawns.Validate(transferables, faction)) return;
             if (PrepareDummyDialog().TryAccept())
                 Remove();
         }
@@ -64,6 +65,7 @@ namespace Multiplayer.Client
         [SyncMethod(debugOnly = true)]
         public void DebugTryLoadInstantly()
         {
+            if (!Factions.SendablePawns.Validate(transferables, faction)) return;
             if (PrepareDummyDialog().DebugTryLoadInstantly())
                 Remove();
         }
