@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using RimWorld;
 using Verse;
@@ -10,6 +12,15 @@ static class GrowthChoices
     internal static bool Ready(ChoiceLetter_GrowthMoment letter) =>
         (letter.passionChoiceCount <= 0 || letter.passionChoices != null) &&
         (letter.traitChoiceCount <= 0 || letter.traitChoices != null);
+
+    internal static (List<SkillDef> passions, Trait trait) DefaultOptions(ChoiceLetter_GrowthMoment letter)
+    {
+        letter.TrySetChoices();
+        using var random = Rand.Block(Gen.HashCombineInt(letter.pawn.thingIDNumber, letter.arrivalTick) ^ 0x562718);
+        var passions = letter.passionChoices?.InRandomOrder().Take(letter.passionGainsCount).ToList();
+        var trait = letter.traitChoices.NullOrEmpty() ? null : letter.traitChoices.RandomElement();
+        return (passions, trait);
+    }
 
     static bool Prefix(ChoiceLetter_GrowthMoment __instance, out bool __state)
     {

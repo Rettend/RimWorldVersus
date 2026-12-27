@@ -447,17 +447,7 @@ namespace Multiplayer.Client
 
         static void PickRandomTraitAndPassions(ChoiceLetter_GrowthMoment letter)
         {
-            letter.TrySetChoices();
-
-            List<SkillDef> passions = null;
-            Trait trait = null;
-
-            if (letter.passionChoiceCount > 0 && letter.passionChoices != null)
-                passions = letter.passionChoices.InRandomOrder().Take(letter.passionGainsCount).ToList();
-
-            if (letter.traitChoiceCount > 0 && letter.traitChoices != null)
-                trait = letter.traitChoices.RandomElement();
-
+            var (passions, trait) = GrowthChoices.DefaultOptions(letter);
             letter.MakeChoices(passions, trait);
             // Close the letter, or it may auto-open for all players.
             Find.LetterStack.RemoveLetter(letter);

@@ -55,6 +55,11 @@ public class GrowthMomentSession(Map location) : ExposableSession(location), ITi
     [SyncMethod]
     public void UpdateChoices(int traitIdx, List<int> passionIndexes)
     {
+        if (!IsSessionValid || passionIndexes == null ||
+            traitIdx < NoTraitTraitIdx || traitIdx == NoTraitTraitIdx && !letter.noTraitOptionShown ||
+            traitIdx >= (letter.traitChoices?.Count ?? 0) ||
+            passionIndexes.Any(i => i < 0 || i >= (letter.passionChoices?.Count ?? 0)) ||
+            passionIndexes.Distinct().Count() != passionIndexes.Count) return;
         this.traitIdx = traitIdx;
         this.passionIndexes = passionIndexes;
         this.uiDirty = true;
@@ -99,7 +104,7 @@ public class GrowthMomentSession(Map location) : ExposableSession(location), ITi
     [SyncMethod]
     public static GrowthMomentSession TryAddSession(ChoiceLetter_GrowthMoment letter)
     {
-        if (letter.ArchiveView) return null;
+        if (letter == null || letter.ArchiveView) return null;
         letter.TrySetChoices();
         var pawn = letter.pawn;
         var sess = GetSessionFor(pawn);
@@ -152,7 +157,7 @@ public class GrowthMomentWindow : Dialog_GrowthMomentChoices
         {
             var traitIdx = chosenTrait == ChoiceLetter_GrowthMoment.NoTrait
                 ? GrowthMomentSession.NoTraitTraitIdx
-                : letter.traitChoices.IndexOf(chosenTrait);
+                : letter.traitChoices?.IndexOf(chosenTrait) ?? GrowthMomentSession.NullTraitIdx;
             var passionIndexes = chosenPassions.Select(passion => letter.passionChoices.IndexOf(passion)).ToList();
             session.UpdateChoices(traitIdx, passionIndexes);
         }
@@ -166,12 +171,14 @@ public class GrowthMomentWindow : Dialog_GrowthMomentChoices
         {
             GrowthMomentSession.NoTraitTraitIdx => ChoiceLetter_GrowthMoment.NoTrait,
             GrowthMomentSession.NullTraitIdx => null,
-            _ => letter.traitChoices[session.traitIdx]
+            var i when letter.traitChoices is { } traits && i >= 0 && i < traits.Count => traits[i],
+            _ => null
         };
 
         chosenPassions.Clear();
-        foreach (var passionIdx in session.passionIndexes)
-            chosenPassions.Add(letter.passionChoices[passionIdx]);
+        foreach (var passionIdx in session.passionIndexes ?? [])
+            if (letter.passionChoices is { } passions && passionIdx >= 0 && passionIdx < passions.Count)
+                chosenPassions.Add(passions[passionIdx]);
 
         session.uiDirty = false;
     }

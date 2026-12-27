@@ -5,7 +5,7 @@ using HarmonyLib;
 
 internal static class GrowthSessions
 {
-    internal static void Check(Assembly game, Assembly mp)
+    internal static object Check(Assembly game, Assembly mp)
     {
         object New(string name) => RuntimeHelpers.GetUninitializedObject(game.GetType(name, true));
         void Set(object obj, string name, object value) => AccessTools.Field(obj.GetType(), name).SetValue(obj, value);
@@ -56,10 +56,25 @@ internal static class GrowthSessions
             var expected = holder == vat ? map : null;
             if (result == null || session.GetProperty("Map").GetValue(result) != expected)
                 throw new Exception($"Wrong session location: {holder.GetType().Name}");
+            var update = session.GetMethod("UpdateChoices");
+            var passions = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(game.GetType("RimWorld.SkillDef")));
+            passions.Add(New("RimWorld.SkillDef"));
+            Set(letter, "passionChoices", passions);
+            update.Invoke(result, [-1, new List<int> { 0 }]);
+            var saved = session.GetField("passionIndexes");
+            if (((List<int>)saved.GetValue(result)).Single() != 0) throw new Exception("Passion-only choice lost");
+            foreach (var invalid in new[] { new List<int> { -1 }, new List<int> { 1 }, new List<int> { 0, 0 } })
+                update.Invoke(result, [-1, invalid]);
+            update.Invoke(result, [0, new List<int>()]);
+            update.Invoke(result, [-2, new List<int>()]);
+            if (((List<int>)saved.GetValue(result)).Single() != 0 || (int)session.GetField("traitIdx").GetValue(result) != -1)
+                throw new Exception("Invalid growth selection replaced a valid choice");
             Set(pawn, "holdingOwner", Container(holder == vat ? caravan : vat));
             if (result != add.Invoke(null, [letter])) throw new Exception("Duplicate growth session after moving child");
             Console.WriteLine($"GROWTH {holder.GetType().Name} session survives transfer");
         }
+
+        return caravan;
 
         object Container(object holder) => Activator.CreateInstance(game.GetType("Verse.ThingOwner`1", true)
             .MakeGenericType(game.GetType("Verse.Thing")), [holder]);

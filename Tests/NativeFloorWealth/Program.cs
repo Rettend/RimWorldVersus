@@ -1058,6 +1058,17 @@ internal static class FloorChecks
             }
             using (Rand.Block(20)) host.TrySetChoices();
             Check(host.passionChoices.SequenceEqual(guest.passionChoices), "The same birthday offers identical options on both clients.");
+            host.passionGainsCount = guest.passionGainsCount = 2;
+            using (Rand.Block(30))
+            {
+                var before = Rand.StateCompressed;
+                var pick = GrowthChoices.DefaultOptions(guest);
+                Check(Rand.StateCompressed == before && pick.passions.Count == 2 && pick.trait == null,
+                    "Timeout selection preserves simulation randomness even without trait options.");
+                using (Rand.Block(40))
+                    Check(GrowthChoices.DefaultOptions(host).passions.SequenceEqual(pick.passions),
+                        "Timeout selection depends only on the birthday and saved choices.");
+            }
         }
         finally
         {
