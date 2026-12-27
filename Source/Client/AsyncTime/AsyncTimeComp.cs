@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using Multiplayer.Client.Comp;
@@ -221,15 +221,6 @@ namespace Multiplayer.Client
         // This should never go below 0, this is just defensive programming. Hopefully not needed anymore, but
         // nevertheless still left.
         public int DecreasePlayerCount() => currentPlayerCount = Math.Max(0, currentPlayerCount - 1);
-
-        public void FinalizeInit()
-        {
-            cmds = new Queue<ScheduledCommand>(
-                Multiplayer.session.dataSnapshot?.MapCmds.GetValueSafe(map.uniqueID) ?? new List<ScheduledCommand>()
-            );
-
-            Log.Message($"Init map with cmds {cmds.Count}");
-        }
 
         public static bool keepTheMap;
         public static List<object> prevSelected;

@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using FluentAssertions;
 using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
@@ -43,6 +43,7 @@ public class PacketTest
         {
             type = CommandType.Sync,
             ticks = 100,
+            sequence = 38,
             factionId = 1,
             mapId = 2,
             playerId = 3,

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -146,6 +146,11 @@ public class StandalonePersistence
         {
             server.worldData.mapCmds[-1] = new List<byte[]>();
         }
+
+        foreach (var stream in server.worldData.mapCmds.Values)
+            if (stream.Count > 0)
+                server.commands.lastSequence = Math.Max(server.commands.lastSequence,
+                    ScheduledCommand.Deserialize(new ByteReader(stream.Last())).sequence);
 
         // Load replay info for metadata
         ReplayInfo? info = null;

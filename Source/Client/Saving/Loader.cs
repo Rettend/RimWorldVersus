@@ -75,9 +75,7 @@ public static class Loader
         );
         Multiplayer.game.myFactionLoading = null;
 
-        Multiplayer.AsyncWorldTime.cmds = new Queue<ScheduledCommand>(
-            Multiplayer.session.dataSnapshot.MapCmds.GetValueSafe(ScheduledCommand.Global) ?? []);
-        // Map cmds are added in MapAsyncTimeComp.FinalizeInit
+        Multiplayer.AsyncWorldTime.cmds = ScheduledCommand.Merge(Multiplayer.session.dataSnapshot.MapCmds);
     }
 
     private static XmlDocument DataSnapshotToXml(GameDataSnapshot dataSnapshot, List<int> mapsToLoad)

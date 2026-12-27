@@ -35,6 +35,21 @@ public class SharedMapSetupLockTest
     public void TearDown() => MultiplayerServer.instance = null;
 
     [Test]
+    public void LoadMergesReplayAndIncomingCommandsInServerOrder()
+    {
+        server.commands.Send(CommandType.Designator, 10, 0, [1]);
+        server.commands.Send(CommandType.GlobalTimeSpeed, 10, ScheduledCommand.Global, [2]);
+        var streams = server.worldData.mapCmds.ToDictionary(pair => pair.Key,
+            pair => ScheduledCommand.DeserializeCmds(ScheduledCommand.SerializeCmds(
+                pair.Value.Select(bytes => ScheduledCommand.Deserialize(new ByteReader(bytes))).ToList())));
+        server.commands.Send(CommandType.Designator, 10, 0, [3]);
+        streams[0].Add(LastPacket<ServerCommandPacket>(host, Packets.Server_Command).ToCommand());
+        Assert.That(ScheduledCommand.Merge(streams).Select(cmd => cmd.data.Single()), Is.EqualTo(new byte[] { 1, 2, 3 }));
+        var old = ScheduledCommand.Serialize(streams[0][0]);
+        Assert.That(ScheduledCommand.Deserialize(new ByteReader(old[..^4])).sequence, Is.Zero);
+    }
+
+    [Test]
     public void NonhostSpectatorHoldsPauseDespiteHostUnfreeze()
     {
         Assert.That(server.freezeManager.TryBeginSharedMapSetup(spectator, 0), Is.True);

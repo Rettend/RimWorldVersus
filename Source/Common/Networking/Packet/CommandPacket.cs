@@ -5,6 +5,7 @@ public record struct ServerCommandPacket : IPacket
 {
     public CommandType type;
     public int ticks;
+    public int sequence;
     public int factionId;
     public int mapId;
     public int playerId;
@@ -14,6 +15,7 @@ public record struct ServerCommandPacket : IPacket
     {
         type = cmd.type,
         ticks = cmd.ticks,
+        sequence = cmd.sequence,
         factionId = cmd.factionId,
         mapId = cmd.mapId,
         playerId = cmd.playerId,
@@ -21,12 +23,13 @@ public record struct ServerCommandPacket : IPacket
     };
 
     public ScheduledCommand ToCommand() => new(type: type, ticks: ticks, factionId: factionId, mapId: mapId,
-        playerId: playerId, data: data);
+        playerId: playerId, data: data, sequence: sequence);
 
     public void Bind(PacketBuffer buf)
     {
         buf.BindEnum(ref type);
         buf.Bind(ref ticks);
+        buf.Bind(ref sequence);
         buf.Bind(ref factionId);
         buf.Bind(ref mapId);
         buf.Bind(ref playerId);

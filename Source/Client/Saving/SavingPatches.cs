@@ -140,16 +140,6 @@ namespace Multiplayer.Client.Saving
         }
     }
 
-    [HarmonyPatch(typeof(MapComponentUtility), nameof(MapComponentUtility.FinalizeInit))]
-    static class MapCompFinalizeInit
-    {
-        static void Postfix(Map map)
-        {
-            if (Multiplayer.Client == null) return;
-            map.AsyncTime()?.FinalizeInit();
-        }
-    }
-
     [HarmonyPatch(typeof(WorldComponentUtility), nameof(WorldComponentUtility.FinalizeInit))]
     static class WorldCompFinalizeInit
     {

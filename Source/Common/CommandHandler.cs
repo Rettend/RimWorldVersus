@@ -8,6 +8,7 @@ namespace Multiplayer.Common
     {
         private MultiplayerServer server;
 
+        internal int lastSequence;
         public int SentCmds { get; private set; }
 
         public CommandHandler(MultiplayerServer server)
@@ -43,7 +44,7 @@ namespace Multiplayer.Common
                 factionId,
                 mapId,
                 sourcePlayer?.id ?? fauxSource?.id ?? ScheduledCommand.NoPlayer,
-                data);
+                data, ++lastSequence);
             byte[] toSave = ScheduledCommand.Serialize(cmd);
 
             // todo cull target players if not global

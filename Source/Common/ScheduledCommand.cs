@@ -1,8 +1,9 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 
 namespace Multiplayer.Common
 {
-    public class ScheduledCommand(CommandType type, int ticks, int factionId, int mapId, int playerId, byte[] data)
+    public class ScheduledCommand(CommandType type, int ticks, int factionId, int mapId, int playerId, byte[] data, int sequence = 0)
     {
         public const int NoFaction = -1;
         public const int Global = -1;
@@ -14,6 +15,11 @@ namespace Multiplayer.Common
         public readonly int mapId = mapId;
         public readonly int playerId = playerId;
         public readonly byte[] data = data;
+        public readonly int sequence = sequence;
+
+        public static Queue<ScheduledCommand> Merge(Dictionary<int, List<ScheduledCommand>> streams) =>
+            new(streams.OrderBy(pair => pair.Key).SelectMany(pair => pair.Value)
+                .OrderBy(cmd => cmd.ticks).ThenBy(cmd => cmd.sequence));
 
         public override string ToString() =>
             $"Cmd: {type}, faction: {factionId}, map: {mapId}, ticks: {ticks}, player: {playerId}";
@@ -27,6 +33,7 @@ namespace Multiplayer.Common
             writer.WriteInt32(cmd.mapId);
             writer.WriteInt32(cmd.playerId);
             writer.WritePrefixedBytes(cmd.data);
+            writer.WriteInt32(cmd.sequence);
 
             return writer.ToArray();
         }
@@ -40,7 +47,7 @@ namespace Multiplayer.Common
             int playerId = data.ReadInt32();
             byte[] extraBytes = data.ReadPrefixedBytes()!;
 
-            return new ScheduledCommand(cmd, ticks, factionId, mapId, playerId, extraBytes);
+            return new ScheduledCommand(cmd, ticks, factionId, mapId, playerId, extraBytes, data.Left == 0 ? 0 : data.ReadInt32());
         }
 
         public static List<ScheduledCommand> DeserializeCmds(byte[] data)
