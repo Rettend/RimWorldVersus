@@ -93,7 +93,7 @@ namespace Multiplayer.Client.AsyncTime
         {
             void Send() => stack.ReceiveLetter(label, text, def, debugInfo, delayTicks, playSound);
             if (FactionLetterStack.Active)
-                FactionLetterStack.Deliver(Find.FactionManager.AllFactions.Where(PlayerRelations.Participating), null, Send);
+                FactionLetterStack.DeliverGlobal(Send);
             else
                 Send();
         }

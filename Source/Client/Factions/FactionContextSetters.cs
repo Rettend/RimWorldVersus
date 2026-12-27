@@ -7,6 +7,22 @@ using Verse;
 
 namespace Multiplayer.Client.Factions;
 
+[HarmonyPatch(typeof(FactionManager), nameof(FactionManager.RecacheFactions))]
+static class PreserveActiveFaction
+{
+    static void Prefix(FactionManager __instance, ref Faction __state)
+    {
+        if (PlayerRelations.Active && Scribe.mode == LoadSaveMode.Inactive && Current.ProgramState == ProgramState.Playing)
+            __state = __instance.ofPlayer;
+    }
+
+    static void Postfix(FactionManager __instance, Faction __state)
+    {
+        if (__state != null && __instance.AllFactionsListForReading.Contains(__state))
+            __instance.ofPlayer = __state;
+    }
+}
+
 [HarmonyPatch(typeof(SettlementUtility), nameof(SettlementUtility.AttackNow))]
 static class AttackNowPatch
 {

@@ -116,6 +116,23 @@ Find.LetterStack.letterQueue.Add(local);
 FactionLetterStack.PrepareSave(Find.LetterStack);
 Check(Find.LetterStack.letters.SequenceEqual([visitor, gift, tantrum]) && Find.LetterStack.letterQueue.Count == 0,
     "The native save cannot reference local or unarchived letters.");
+Mp.WorldComp.spectatorFaction = spectator;
+foreach (var viewer in new[] { guest, host })
+{
+    Switch(viewer);
+    FactionExtensions.PushFaction(null, spectator, true);
+    var notices = new List<int>();
+    FactionLetterStack.DeliverGlobal(() =>
+    {
+        var faction = Faction.OfPlayer;
+        Check(Find.History == DataHistory(faction), "Season notice receiver and archive must match.");
+        notices.Add(faction.loadID);
+    });
+    Check(notices.SequenceEqual([10, 12]) && Faction.OfPlayer == spectator && Find.History == DataHistory(spectator),
+        "Season notices select each colony once in ID order, then restore spectator simulation.");
+    FactionExtensions.PopFaction();
+    Check(Faction.OfPlayer == viewer && Find.History == DataHistory(viewer), "World tick restores the local viewer.");
+}
 var publicHost = new Letter(20);
 var publicGuest = new Letter(21);
 FactionLetterStack.Deliver([guest, host], null, () =>

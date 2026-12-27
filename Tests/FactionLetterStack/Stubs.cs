@@ -94,6 +94,7 @@ namespace Verse
     public class FactionManager
     {
         public Dictionary<int, RimWorld.Faction> factions = new();
+        public IEnumerable<RimWorld.Faction> AllFactions => factions.Values.Reverse();
         public RimWorld.Faction GetById(int id) => factions.GetValueOrDefault(id);
     }
     public static class Find
@@ -154,6 +155,7 @@ namespace Multiplayer.Client
     public class MultiplayerWorldComp
     {
         public SortedDictionary<int, FactionWorldData> factionData = new();
+        public RimWorld.Faction spectatorFaction;
     }
     public class MultiplayerGame
     {
@@ -188,6 +190,10 @@ namespace Multiplayer.Client.Patches
 
 namespace Multiplayer.Client.Factions
 {
+    static class PlayerRelations
+    {
+        public static bool Participating(RimWorld.Faction faction) => faction != Multiplayer.WorldComp.spectatorFaction;
+    }
     public static class FactionExtensions
     {
         public static Stack<(RimWorld.Faction, RimWorld.History)> contexts = new();

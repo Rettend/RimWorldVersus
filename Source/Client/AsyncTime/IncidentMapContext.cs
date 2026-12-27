@@ -89,8 +89,7 @@ internal sealed class IncidentMapContext : IDisposable
         if (Multiplayer.WorldComp?.factionData.TryGetValue(faction.loadID, out var data) != true || Current.Game is not { } game)
             return false;
 
-        // FactionContext.Push can change OfPlayer without changing these fields.
-        // Only skip the forced push when the actual world context also matches.
+        // A nested callback can temporarily replace an individual manager.
         return game.researchManager == data.researchManager && game.drugPolicyDatabase == data.drugPolicyDatabase &&
             game.outfitDatabase == data.outfitDatabase && game.foodRestrictionDatabase == data.foodRestrictionDatabase &&
             game.playSettings == data.playSettings && game.history == data.history &&

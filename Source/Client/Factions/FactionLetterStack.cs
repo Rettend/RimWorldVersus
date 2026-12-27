@@ -106,6 +106,9 @@ static class FactionLetterStack
         Find.LetterStack.letters = pending.letters;
     }
 
+    internal static void DeliverGlobal(System.Action receive) =>
+        Deliver(Find.FactionManager.AllFactions.Where(PlayerRelations.Participating), null, receive);
+
     internal static void Deliver(IEnumerable<Faction> players, Faction recipient, System.Action receive)
     {
         foreach (var faction in players.Where(f => recipient == null || f == recipient).OrderBy(f => f.loadID))
