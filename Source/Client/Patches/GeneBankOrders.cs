@@ -31,7 +31,8 @@ static class GeneBankOrders
     [SyncMethod]
     static void SetAllowAll(CompGenepackContainer bank, bool value)
     {
-        if (bank.autoLoad == value) return;
+        if (bank?.parent?.Spawned != true || bank.autoLoad == value ||
+            Factions.PlayerRelations.Active && bank.parent.Faction != TickPatch.currentExecutingCmdFaction) return;
         bank.autoLoad = value;
         foreach (var thing in bank.leftToLoad)
             if (thing is Genepack pack && pack.targetContainer == bank.parent)
