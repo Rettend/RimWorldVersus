@@ -79,6 +79,9 @@ public class ServerBootstrapState(ConnectionBase connection) : MpConnectionState
             throw new PacketReadException($"Bootstrap upload hash mismatch. " +
                                           $"expected={packet.sha256Hash.ToHexString()} actual={hash.ToHexString()}");
 
+        using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(packet.saveData)))
+            ReplayInfo.ReadCompatible(zip);
+
         var tempPath = SavePath + ".tmp";
         File.WriteAllBytes(tempPath, packet.saveData);
 

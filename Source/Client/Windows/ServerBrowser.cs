@@ -286,6 +286,7 @@ namespace Multiplayer.Client
 
         public static void CheckGameVersionAndMods(SaveFile file, Action action)
         {
+            if (file == null || file.replay && !Replay.CheckProtocol(file.file)) return;
             ScribeMetaHeaderUtility.lastMode = ScribeMetaHeaderUtility.ScribeHeaderMode.Map;
             ScribeMetaHeaderUtility.loadedGameVersion = file.rwVersion;
             ScribeMetaHeaderUtility.loadedModIdsList = file.modIds.ToList();

@@ -436,6 +436,7 @@ namespace Multiplayer.Client
                 return;
             }
 
+            if (file?.replay == true && !Replay.CheckProtocol(file.file)) return;
             if (!TryStartLocalServer(settings))
                 return;
 

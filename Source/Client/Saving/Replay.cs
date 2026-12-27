@@ -57,14 +57,30 @@ namespace Multiplayer.Client
             return true;
         }
 
-        public GameDataSnapshot LoadGameData(int sectionId)
+        internal static bool CheckProtocol(FileInfo file)
+        {
+            using var zip = ForLoading(file).OpenZipRead();
+            return CheckProtocol(zip, out _);
+        }
+
+        static bool CheckProtocol(ZipArchive zip, out ReplayInfo info)
+        {
+            try { info = ReplayInfo.ReadCompatible(zip); }
+            catch (InvalidDataException e)
+            {
+                info = null;
+                Messages.Message(e.Message, MessageTypeDefOf.RejectInput, false);
+                return false;
+            }
+            return true;
+        }
+
+        static GameDataSnapshot LoadGameData(ZipArchive zip, int sectionId)
         {
             var mapCmdsDict = new Dictionary<int, List<ScheduledCommand>>();
             var mapDataDict = new Dictionary<int, byte[]>();
 
             string sectionIdStr = sectionId.ToString("D3");
-
-            using var zip = OpenZipRead();
 
             foreach (var mapCmds in zip.GetEntries($"maps/{sectionIdStr}_*_cmds"))
             {
@@ -121,6 +137,12 @@ namespace Multiplayer.Client
 
         public static void LoadReplay(FileInfo file, bool toEnd = false, Action after = null, Action cancel = null, string simTextKey = null, bool showTimeline = true)
         {
+            var replay = ForLoading(file);
+            using var zip = replay.OpenZipRead();
+            if (!CheckProtocol(zip, out replay.info)) return;
+            var sectionIndex = toEnd ? replay.info.sections.Count - 1 : 0;
+            var snapshot = LoadGameData(zip, sectionIndex);
+
             var session = new MultiplayerSession
             {
                 client = new ReplayConnection(),
@@ -130,13 +152,7 @@ namespace Multiplayer.Client
             Multiplayer.session = session;
             session.client.ChangeState(ConnectionStateEnum.ClientPlaying);
 
-            var replay = ForLoading(file);
-            replay.LoadInfo();
-
-            var sectionIndex = toEnd ? (replay.info.sections.Count - 1) : 0;
-            session.dataSnapshot = replay.LoadGameData(sectionIndex);
-
-            // todo ensure everything is read correctly
+            session.dataSnapshot = snapshot;
 
             session.myFactionId = replay.info.playerFaction;
             session.replayTimerStart = replay.info.sections[sectionIndex].start;

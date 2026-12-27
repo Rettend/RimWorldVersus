@@ -1,5 +1,7 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
+using Multiplayer.Common.Util;
 using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
@@ -36,6 +38,18 @@ public class ReplayInfo
         using var writer = XmlWriter.Create(stream, settings);
         GetSerializer().Serialize(writer, info, ns);
         return stream.ToArray();
+    }
+
+    public const string Incompatible = "This save or replay needs a different version of Multiplayer.";
+
+    public static ReplayInfo ReadCompatible(ZipArchive zip) => ReadCompatible(zip.GetEntry("info")?.GetBytes());
+
+    public static ReplayInfo ReadCompatible(byte[]? xml)
+    {
+        if (xml == null) throw new InvalidDataException(Incompatible);
+        var info = Read(xml);
+        if (info.protocol != MpVersion.Protocol) throw new InvalidDataException(Incompatible);
+        return info;
     }
 
     public static ReplayInfo Read(byte[] xml)

@@ -42,9 +42,9 @@ public class StandalonePersistence
     /// </summary>
     public void SeedFromSaveZip(string zipPath)
     {
-        EnsureDirectories();
-
         using var zip = ZipFile.OpenRead(zipPath);
+        var info = ReplayInfo.ReadCompatible(zip);
+        EnsureDirectories();
 
         // World save
         var worldEntry = zip.GetEntry("world/000_save");
@@ -75,22 +75,8 @@ public class StandalonePersistence
                 AtomicWrite(Path.Combine(MapsDir, $"{mapId}_cmds.dat"), ReadEntry(entry));
         }
 
-        // Info/metadata
-        var infoEntry = zip.GetEntry("info");
-        if (infoEntry != null)
-        {
-            var infoBytes = ReadEntry(infoEntry);
-            AtomicWrite(InfoPath, infoBytes);
-
-            try
-            {
-                WritePersistedTick(GetLatestTick(ReplayInfo.Read(infoBytes)));
-            }
-            catch (Exception e)
-            {
-                ServerLog.Error($"Failed to seed persisted tick from info.xml: {e.Message}");
-            }
-        }
+        AtomicWrite(InfoPath, ReplayInfo.Write(info));
+        WritePersistedTick(GetLatestTick(info));
 
         // Session data (empty for replay format, but create the file)
         AtomicWrite(SessionPath, Array.Empty<byte>());
@@ -106,6 +92,7 @@ public class StandalonePersistence
         if (!File.Exists(WorldPath))
             return null;
 
+        var info = ReplayInfo.ReadCompatible(File.Exists(InfoPath) ? File.ReadAllBytes(InfoPath) : null);
         server.worldData.savedGame = File.ReadAllBytes(WorldPath);
 
         server.worldData.sessionData = File.Exists(SessionPath) ? File.ReadAllBytes(SessionPath) : Array.Empty<byte>();
@@ -161,14 +148,6 @@ public class StandalonePersistence
                         server.factions.RestoreCommand(ScheduledCommand.Deserialize(new ByteReader(bytes)));
         }
 
-        // Load replay info for metadata
-        ReplayInfo? info = null;
-        if (File.Exists(InfoPath))
-        {
-            try { info = ReplayInfo.Read(File.ReadAllBytes(InfoPath)); }
-            catch (Exception e) { ServerLog.Error($"Failed to read info.xml: {e.Message}"); }
-        }
-
         var loadedTick = ReadPersistedTick() ?? GetLatestTick(info);
         server.gameTimer = loadedTick;
         server.startingTimer = loadedTick;
@@ -189,6 +168,9 @@ public class StandalonePersistence
     public void WriteJoinPoint(WorldData worldData, int tick)
     {
         EnsureDirectories();
+
+        if (!File.Exists(InfoPath))
+            AtomicWrite(InfoPath, ReplayInfo.Write(new ReplayInfo { protocol = MpVersion.Protocol }));
 
         if (worldData.savedGame != null)
             AtomicWrite(WorldPath, worldData.savedGame);

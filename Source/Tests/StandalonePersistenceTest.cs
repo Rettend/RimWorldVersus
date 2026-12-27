@@ -54,7 +54,7 @@ public class StandalonePersistenceTest
 
         var info = reloadedServer.persistence.LoadInto(reloadedServer);
 
-        Assert.That(info, Is.Null);
+        Assert.That(info?.protocol, Is.EqualTo(MpVersion.Protocol));
         Assert.That(reloadedServer.gameTimer, Is.EqualTo(1234));
         Assert.That(reloadedServer.startingTimer, Is.EqualTo(1234));
         Assert.That(reloadedServer.worldData.savedGame, Is.EqualTo(new byte[] { 1, 2, 3 }));
@@ -111,6 +111,31 @@ public class StandalonePersistenceTest
         Assert.That(ScheduledCommand.Deserialize(new ByteReader(loaded.worldData.mapCmds[-1].Last())).sequence, Is.EqualTo(2));
     }
 
+    [TestCase(17002)]
+    [TestCase(0)]
+    [TestCase(18000)]
+    public void IncompatibleSaveCannotReplaceOrLoadState(int protocol)
+    {
+        var persistence = new StandalonePersistence(tempDir);
+        persistence.EnsureDirectories();
+        var world = Path.Combine(persistence.SavedDir, "world.dat");
+        File.WriteAllBytes(world, [42]);
+        var file = Path.Combine(tempDir, "save.zip");
+        var info = ReplayInfo.Write(new ReplayInfo { protocol = protocol });
+        using (var zip = System.IO.Compression.ZipFile.Open(file, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            using (var entry = zip.CreateEntry("world/000_save").Open()) entry.WriteByte(7);
+            using (var entry = zip.CreateEntry("info").Open()) entry.Write(info);
+        }
+        Assert.Throws<InvalidDataException>(() => persistence.SeedFromSaveZip(file));
+        Assert.That(File.ReadAllBytes(world), Is.EqualTo(new byte[] { 42 }));
+        var server = MultiplayerServer.instance = new MultiplayerServer(new ServerSettings());
+        server.worldData.savedGame = [99];
+        File.WriteAllBytes(Path.Combine(persistence.SavedDir, "info.xml"), info);
+        Assert.Throws<InvalidDataException>(() => persistence.LoadInto(server));
+        Assert.That(server.worldData.savedGame, Is.EqualTo(new byte[] { 99 }));
+    }
+
     [Test]
     public void LoadInto_FallsBackToLatestReplaySectionTick()
     {
@@ -122,6 +147,7 @@ public class StandalonePersistenceTest
         File.WriteAllBytes(Path.Combine(tempDir, "Saved", "world_cmds.dat"), ScheduledCommand.SerializeCmds(new List<ScheduledCommand>()));
         File.WriteAllBytes(Path.Combine(tempDir, "Saved", "info.xml"), ReplayInfo.Write(new ReplayInfo
         {
+            protocol = MpVersion.Protocol,
             sections = new List<ReplaySection>
             {
                 new(100, 100),

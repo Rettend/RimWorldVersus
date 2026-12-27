@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Threading;
 using Multiplayer.Common;
 using Multiplayer.Common.Util;
@@ -35,51 +35,55 @@ var server = MultiplayerServer.instance = new MultiplayerServer(settings)
 var persistence = new StandalonePersistence(AppContext.BaseDirectory);
 server.persistence = persistence;
 
-// Cleanup leftover temp files from any previous interrupted writes
-persistence.CleanupTempFiles();
-
-var consoleSource = new ConsoleSource();
-
 var bootstrap = !settingsPresent;
-
-if (!bootstrap && persistence.HasValidState())
+try
 {
-    // Prefer loading from the Saved/ directory (structured persistence)
-    var info = persistence.LoadInto(server);
-    if (info != null)
+    if (!bootstrap && persistence.HasValidState())
     {
-        server.settings.gameName = info.name;
-        server.worldData.hostFactionId = info.playerFaction;
-        var spectatorFaction = info.spectatorFaction;
-        if (server.settings.multifaction && spectatorFaction == 0)
-            ServerLog.Error("Multifaction is enabled but the save doesn't contain spectator faction id.");
-        server.worldData.spectatorFactionId = spectatorFaction;
+        // Prefer loading from the Saved/ directory (structured persistence)
+        var info = persistence.LoadInto(server);
+        if (info != null)
+        {
+            server.settings.gameName = info.name;
+            server.worldData.hostFactionId = info.playerFaction;
+            var spectatorFaction = info.spectatorFaction;
+            if (server.settings.multifaction && spectatorFaction == 0)
+                ServerLog.Error("Multifaction is enabled but the save doesn't contain spectator faction id.");
+            server.worldData.spectatorFactionId = spectatorFaction;
+        }
+        ServerLog.Log("Loaded state from Saved/ directory.");
     }
-    ServerLog.Log("Loaded state from Saved/ directory.");
-}
-else if (!bootstrap && File.Exists(saveFile))
-{
-    // Seed the Saved/ directory from save.zip, then load from it
-    ServerLog.Log($"Seeding Saved/ directory from {saveFile}...");
-    persistence.SeedFromSaveZip(saveFile);
-    var info = persistence.LoadInto(server);
-    if (info != null)
+    else if (!bootstrap && File.Exists(saveFile))
     {
-        server.settings.gameName = info.name;
-        server.worldData.hostFactionId = info.playerFaction;
-        var spectatorFaction = info.spectatorFaction;
-        if (server.settings.multifaction && spectatorFaction == 0)
-            ServerLog.Error("Multifaction is enabled but the save doesn't contain spectator faction id.");
-        server.worldData.spectatorFactionId = spectatorFaction;
+        // Seed the Saved/ directory from save.zip, then load from it
+        ServerLog.Log($"Seeding Saved/ directory from {saveFile}...");
+        persistence.SeedFromSaveZip(saveFile);
+        var info = persistence.LoadInto(server);
+        if (info != null)
+        {
+            server.settings.gameName = info.name;
+            server.worldData.hostFactionId = info.playerFaction;
+            var spectatorFaction = info.spectatorFaction;
+            if (server.settings.multifaction && spectatorFaction == 0)
+                ServerLog.Error("Multifaction is enabled but the save doesn't contain spectator faction id.");
+            server.worldData.spectatorFactionId = spectatorFaction;
+        }
+    }
+    else
+    {
+        bootstrap = true;
+        ServerLog.Log($"Bootstrap mode: neither Saved/ directory nor '{saveFile}' found.");
+        ServerLog.Log("Waiting for a client to upload world data.");
     }
 }
-else
+catch (InvalidDataException e)
 {
-    bootstrap = true;
-    ServerLog.Log($"Bootstrap mode: neither Saved/ directory nor '{saveFile}' found.");
-    ServerLog.Log("Waiting for a client to upload world data.");
+    ServerLog.Error(e.Message);
+    return;
 }
 
+persistence.CleanupTempFiles();
+var consoleSource = new ConsoleSource();
 server.BootstrapMode = bootstrap;
 
 if (settings.direct) {
