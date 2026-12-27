@@ -38,6 +38,7 @@ internal static class MintMenus
         Block(bills, "ApplyTemplateToBench", "static Void(FBenchTemplate,IBillGiver)");
 
         // DrawSurgeryOption invokes the game's FloatMenuOption, including its confirmations.
+        plan.Add(root + "HarmonyPatches", "TabSizeAdjuster", "static Void(InspectTabBase,Rect&)", prefix: nameof(SizeTab));
         plan.Add(health, "Postfix", "static Void(Rect,Pawn,Thing)", prefix: nameof(Patient));
         plan.Method(health, "recipeOptionsMaker", "static List`1(Pawn,Thing)");
         plan.Method(health, "DrawSurgeryOption", "static Void(BillEntry,FloatMenuOption,Rect)");
@@ -104,6 +105,9 @@ internal static class MintMenus
 
     private static bool OneTable(HashSet<Building> __1) => SinglePlayer() ||
         __1 is { Count: 1 } && __1.First() is Building_WorkTable { Spawned: true } table && table.Faction == Faction.OfPlayer;
+
+    private static bool SizeTab(InspectTabBase __0) => SinglePlayer() || __0 is not ITab_Pawn_Health tab ||
+        tab.PawnForHealth is { Spawned: true, Dead: false } pawn && Patient(pawn, tab.SelThing) && tab.ShouldAllowOperations();
 
     private static bool Patient(Pawn __1, Thing __2) => SinglePlayer() ||
         __1 is { Spawned: true, Dead: false } && __1 == __2 && Captivity.CanOperate(__1, Faction.OfPlayer);
