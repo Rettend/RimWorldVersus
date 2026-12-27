@@ -1,4 +1,4 @@
-using Multiplayer.Common;
+﻿using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
 
 namespace Tests;
@@ -33,6 +33,80 @@ public class SharedMapSetupLockTest
 
     [TearDown]
     public void TearDown() => MultiplayerServer.instance = null;
+
+    [Test]
+    public void OnlyTheHostCanGiveAwayAnOwnedColony()
+    {
+        server.factions.owners.Add(10, new ColonyOwner(host));
+        var guest = AddPlayer(2, "guest", 11);
+        Assert.That(server.factions.Request(spectator, spectator, 10, false), Is.False);
+        Assert.That(server.factions.Request(spectator, spectator, 10, true), Is.False);
+        Assert.That(server.factions.Request(spectator, host, 11, false), Is.False);
+        Assert.That(server.factions.Request(host, guest, 10, true), Is.True);
+        Assert.That(host.FactionId, Is.EqualTo(11));
+        Assert.That(guest.FactionId, Is.EqualTo(10));
+        Assert.That(server.factions.Request(host, host, 10, false), Is.False);
+        Assert.That(server.factions.Request(guest, guest, 11, false), Is.True);
+        Assert.That(server.factions.Home(guest), Is.EqualTo(10));
+        Assert.That(server.factions.Request(guest, guest, 999, false), Is.False);
+        var transfer = LastPacket<ServerCommandPacket>(host, Packets.Server_Command);
+        Assert.That(transfer.type, Is.EqualTo(CommandType.TransferFaction));
+        var data = new ByteReader(transfer.data);
+        Assert.That(data.ReadInt32(), Is.EqualTo(10));
+        Assert.That(ColonyOwner.Read(data).Name, Is.EqualTo("guest"));
+    }
+
+    [Test]
+    public void CreationRequiresLockAndSurvivesDisconnectBeforeHostConfirmation()
+    {
+        server.StartInitData().SetResult(new ServerInitData([], false, "test", [], [], default, [], 41, 42, 43));
+        spectator.steamId = 123;
+        void Submit() => server.commands.Send(CommandType.Sync, 11, 0, ByteWriter.GetBytes(41), spectator);
+        Submit();
+        server.commands.Send(CommandType.CreateFaction, 11, 0, [], spectator);
+        server.commands.Send(CommandType.TransferFaction, 11, -1, [], spectator);
+        Assert.That(server.commands.SentCmds, Is.Zero);
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        server.commands.Send(CommandType.Sync, 11, 0, ByteWriter.GetBytes(41), host);
+        server.commands.Send(CommandType.Sync, 11, -1, ByteWriter.GetBytes(42), spectator);
+        Assert.That(server.commands.SentCmds, Is.Zero);
+        Submit();
+        Submit();
+        Assert.That(server.commands.SentCmds, Is.EqualTo(1));
+        var creation = LastPacket<ServerCommandPacket>(host, Packets.Server_Command);
+        Assert.That(creation.type, Is.EqualTo(CommandType.CreateFaction));
+        var reader = new ByteReader(creation.data);
+        Assert.That(ColonyOwner.Read(reader), Is.EqualTo(new ColonyOwner(spectator)));
+        Assert.That(reader.ReadInt32(), Is.EqualTo(41));
+        server.factions.Complete(spectator, creation.sequence, 99);
+        Assert.That(server.factions.owners, Is.Empty);
+        spectator.Disconnect(MpDisconnectReason.NetFailed);
+        server.factions.Complete(host, creation.sequence, 12);
+        var replacement = AddPlayer(2, "renamed", 11);
+        replacement.steamId = 123;
+        server.playerManager.OnJoin(replacement);
+        Assert.That(replacement.FactionId, Is.EqualTo(12));
+        var different = AddPlayer(3, "spectator", 11);
+        different.steamId = 456;
+        Assert.That(server.factions.Home(different), Is.EqualTo(11));
+    }
+
+    [Test]
+    public void FailedSetupCanBeRetriedAndAssignsTheConnectedOwner()
+    {
+        server.StartInitData().SetResult(new ServerInitData([], false, "test", [], [], default, [], 41, 42, 43));
+        spectator.hasJoined = true;
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            server.commands.Send(CommandType.Sync, 11, 0, ByteWriter.GetBytes(41), spectator);
+            var creation = LastPacket<ServerCommandPacket>(host, Packets.Server_Command);
+            server.factions.Complete(host, creation.sequence, attempt == 0 ? -1 : 12);
+        }
+        Assert.That(spectator.FactionId, Is.EqualTo(12));
+        Assert.That(server.freezeManager.Frozen, Is.False);
+        Assert.That(server.factions.Home(spectator), Is.EqualTo(12));
+    }
 
     [Test]
     public void ReconnectReplacesSilentPlayerEvenAtCapacity()

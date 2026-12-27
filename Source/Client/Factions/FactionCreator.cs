@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
@@ -27,6 +27,8 @@ public static class FactionCreator
     [SyncMethod(exposeParameters = new[] { 1 })]
     public static void SendPawn(int playerId, Pawn p)
     {
+        if (SharedPauseOverlayCommand.Current is { } cmd && cmd.playerId != playerId)
+            return;
         pawnStore.GetOrAddNew(playerId).Add(p);
     }
 
@@ -43,13 +45,30 @@ public static class FactionCreator
     public static void CreateFaction(int playerId, FactionCreationData creationData)
     {
         var executingOnlyOnIssuer = TickPatch.currentExecutingCmdIssuedBySelf;
+        var creation = ColonyCreation.Current;
+        if (creation != null)
+        {
+            if (creation.PlayerId != playerId || creationData == null || !creationData.generateMap ||
+                !SharedMapFactionArrival.ValidSettings(creationData) || creationData.scenarioDef != null ||
+                creationData.startingPossessions?.Count > 0 || !creationData.startingTile.Valid ||
+                !TileFinder.IsValidTileForNewSettlement(creationData.startingTile, new System.Text.StringBuilder()) ||
+                !pawnStore.TryGetValue(playerId, out var pawns) ||
+                pawns.Count != GetStartingPawnsCountForScenario(Find.Scenario) ||
+                ColonyOwnership.Instance.HasLivingColony(creation.Owner))
+            {
+                pawnStore.Remove(creation.PlayerId);
+                return;
+            }
+            creation.deferred = true;
+        }
 
         LongEventHandler.QueueLongEvent(() =>
         {
-            var scenario = creationData.scenarioDef?.scenario ?? Current.Game.Scenario;
+            var scenario = creation == null ? creationData.scenarioDef?.scenario ?? Current.Game.Scenario : Find.Scenario;
             Map newMap = null;
 
-            PrepareGameInitData(playerId, scenario, executingOnlyOnIssuer, creationData.startingPossessions);
+            PrepareGameInitData(playerId, scenario, creation == null && executingOnlyOnIssuer,
+                creation == null ? creationData.startingPossessions : null);
 
             var newFaction = NewFactionWithIdeo(
                 creationData.factionName,
@@ -74,18 +93,20 @@ public static class FactionCreator
             using (MpScope.PushFaction(newFaction))
                 InitNewGame(scenario);
 
+            creation?.Finish(newFaction);
             if (executingOnlyOnIssuer)
             {
                 ClearPortraitCacheFromPawnConfigPage();
 
                 Current.Game.CurrentMap = newMap;
 
-                Multiplayer.game.ChangeRealPlayerFaction(newFaction);
+                if (creation == null)
+                {
+                    Multiplayer.game.ChangeRealPlayerFaction(newFaction);
+                    Multiplayer.Client.Send(new ClientSetFactionPacket(Multiplayer.session.playerId, newFaction.loadID));
+                }
 
                 InitLocalVisuals(scenario, newMap);
-
-                // todo setting faction of self
-                Multiplayer.Client.Send(new ClientSetFactionPacket(Multiplayer.session.playerId, newFaction.loadID));
             }
         }, "GeneratingMap", doAsynchronously: true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
     }
@@ -201,10 +222,11 @@ public static class FactionCreator
                 gameInitData.startingPossessions[pawn] = new List<ThingDefCount>();
             }
 
-            foreach (var possesion in startingPossessions)
-            {
-                gameInitData.startingPossessions[firstPawn].Add(possesion);
-            }
+            if (startingPossessions == null)
+                foreach (var pawn in pawns)
+                    StartingPawnUtility.GeneratePossessions(pawn);
+            else
+                gameInitData.startingPossessions[firstPawn].AddRange(startingPossessions);
 
             pawnStore.Remove(sessionId);
         }
@@ -259,8 +281,11 @@ public static class FactionCreator
         List<MemeDef> list = chooseIdeoInfo.SelectedIdeo.memes.ToList();
 
         if (chooseIdeoInfo.SelectedStructure != null)
+        {
+            list.RemoveAll(m => m.category == MemeCategory.Structure);
             list.Add(chooseIdeoInfo.SelectedStructure);
-        else if (DefDatabase<MemeDef>.AllDefsListForReading.Where(m => m.category == MemeCategory.Structure && IdeoUtility.IsMemeAllowedFor(m, Find.Scenario.playerFaction.factionDef)).TryRandomElement(out var result))
+        }
+        else if (!list.Any(m => m.category == MemeCategory.Structure) && DefDatabase<MemeDef>.AllDefsListForReading.Where(m => m.category == MemeCategory.Structure && IdeoUtility.IsMemeAllowedFor(m, Find.Scenario.playerFaction.factionDef)).TryRandomElement(out var result))
             list.Add(result);
 
         Ideo ideo = IdeoGenerator.GenerateIdeo(new IdeoGenerationParms(Find.FactionManager.OfPlayer.def, forceNoExpansionIdeo: false, null, null, list, chooseIdeoInfo.SelectedIdeo.classicPlus, forceNoWeaponPreference: true));

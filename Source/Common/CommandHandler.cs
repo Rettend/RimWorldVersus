@@ -24,6 +24,11 @@ namespace Multiplayer.Common
             // policy
             if (sourcePlayer != null)
             {
+                if (cmdType is CommandType.CreateFaction or CommandType.TransferFaction)
+                    return;
+                if (cmdType == CommandType.Sync && data.Length < sizeof(int))
+                    return;
+
                 bool debugCmd =
                     cmdType == CommandType.DebugTools ||
                     cmdType == CommandType.Sync && server.InitData!.DebugOnlySyncCmds.Contains(BitConverter.ToInt32(data, 0));
@@ -33,6 +38,24 @@ namespace Multiplayer.Common
                 bool hostOnly = cmdType == CommandType.Sync && server.InitData!.HostOnlySyncCmds.Contains(BitConverter.ToInt32(data, 0));
                 if (hostOnly && !sourcePlayer.IsHost)
                     return;
+
+                if (cmdType == CommandType.Sync && server.settings.multifaction)
+                {
+                    var init = server.InitData!;
+                    int id = BitConverter.ToInt32(data, 0);
+                    if (id == init.StartingPawn && (mapId != ScheduledCommand.Global || !server.freezeManager.HoldsSetup(sourcePlayer, mapId)))
+                        return;
+                    if (id == init.SharedCreation || id == init.MapCreation)
+                    {
+                        if ((id == init.SharedCreation) != (mapId >= 0) ||
+                            !server.factions.Begin(sourcePlayer, mapId, lastSequence + 1, ref data))
+                        {
+                            sourcePlayer.SendPacket(new ServerNotificationPacket("MpVersusFactionSetupUnavailable"));
+                            return;
+                        }
+                        cmdType = CommandType.CreateFaction;
+                    }
+                }
 
                 if (cmdType is CommandType.MapTimeSpeed or CommandType.GlobalTimeSpeed &&
                     server.settings.timeControl == TimeControl.HostOnly &&

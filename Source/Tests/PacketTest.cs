@@ -156,6 +156,8 @@ public class PacketTest
 
         yield return new ClientSetFactionPacket(123, 123);
         yield return new ServerSetFactionPacket(123, 123);
+        yield return new ClientSetFactionPacket(12, 14, transfer: true);
+        yield return new ClientFactionCreatedPacket(432, 12);
 
         yield return new ClientKeepAlivePacket(999, 90, false, 1111);
         yield return new ServerKeepAlivePacket(256);

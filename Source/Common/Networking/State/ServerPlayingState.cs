@@ -15,6 +15,8 @@ namespace Multiplayer.Common
         [PacketHandler(Packets.Client_RequestRejoin)]
         public void HandleRejoin(ByteReader data)
         {
+            if (Server.settings.multifaction)
+                Server.factions.Request(Player, Player, Server.factions.Home(Player), false);
             Player.UpdateStatus(PlayerStatus.Simulating);
             Server.freezeManager.Tick();
             connection.ChangeState(ConnectionStateEnum.ServerLoading);
@@ -269,18 +271,14 @@ namespace Multiplayer.Common
         [TypedPacketHandler]
         public void HandleSetFaction(ClientSetFactionPacket packet)
         {
-            // todo restrict handling
-
-            int playerId = packet.playerId;
-            int factionId = packet.factionId;
-
-            var player = Server.GetPlayer(playerId);
-            if (player == null) return;
-            if (player.FactionId == factionId) return;
-
-            player.FactionId = factionId;
-            Server.SendToPlaying(new ServerSetFactionPacket(playerId, factionId));
+            if (Server.GetPlayer(packet.playerId) is { } player &&
+                !Server.factions.Request(Player, player, packet.factionId, packet.transfer))
+                Player.SendPacket(new ServerNotificationPacket("MpVersusFactionOwned"));
         }
+
+        [TypedPacketHandler]
+        public void HandleFactionCreated(ClientFactionCreatedPacket packet) =>
+            Server.factions.Complete(Player, packet.sequence, packet.factionId);
 
         [TypedPacketHandler]
         public void HandleFrameTime(ClientFrameTimePacket packet) => Player.frameTime = packet.frameTime;

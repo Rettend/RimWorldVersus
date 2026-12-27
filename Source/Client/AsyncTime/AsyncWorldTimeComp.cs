@@ -192,6 +192,11 @@ public class AsyncWorldTimeComp : IExposable, ITickable
 
         try
         {
+            if (cmdType == CommandType.CreateFaction)
+                ColonyCreation.Execute(cmd, data);
+            if (cmdType == CommandType.TransferFaction)
+                ColonyOwnership.Instance.Set(data.ReadInt32(), ColonyOwner.Read(data));
+
             if (cmdType == CommandType.Sync)
             {
                 var handler = SyncUtil.HandleCmd(data);

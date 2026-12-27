@@ -218,12 +218,13 @@ namespace Multiplayer.Client
         {
             var playerId = packet.playerId;
             var factionId = packet.factionId;
-            Session.GetPlayerInfo(playerId).factionId = factionId;
+            if (Session.GetPlayerInfo(playerId) is { } info)
+                info.factionId = factionId;
 
             if (Session.playerId == playerId)
             {
-                Multiplayer.game.ChangeRealPlayerFaction(factionId);
                 Session.myFactionId = factionId;
+                Factions.ColonyOwnership.ApplyLocalFaction();
             }
         }
     }

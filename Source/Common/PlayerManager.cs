@@ -162,9 +162,12 @@ namespace Multiplayer.Common
             var standalonePrimaryPlayer = server.IsStandaloneServer &&
                 !server.JoinedPlayers.Any(p => p != player && !p.IsArbiter);
 
-            player.FactionId = standalonePrimaryPlayer || player.id == 0 || !server.settings.multifaction ?
-                server.worldData.hostFactionId :
-                server.worldData.spectatorFactionId;
+            if (server.settings.multifaction && (standalonePrimaryPlayer || player.IsHost) &&
+                !server.factions.owners.ContainsKey(server.worldData.hostFactionId) &&
+                server.worldData.hostFactionId != server.worldData.spectatorFactionId)
+                server.factions.owners[server.worldData.hostFactionId] = new ColonyOwner(player);
+
+            player.FactionId = server.settings.multifaction ? server.factions.Home(player) : server.worldData.hostFactionId;
 
             server.SendNotification("MpPlayerConnected", player.Username);
             server.SendChat($"{player.Username} has joined.");

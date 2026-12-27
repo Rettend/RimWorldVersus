@@ -19,8 +19,6 @@ namespace Multiplayer.Client
         private static string factionNameTextField;
         private static Color factionColor = new Color32(0x00, 0xBC, 0xD8, 255);
         private static bool setupNextMapFromTickZero;
-        private static ScenarioDef chosenScenario = ScenarioDefOf.Crashlanded;
-        private static Game scenarioGame;
 
         private static Vector2 joinFactionScroll;
 
@@ -154,14 +152,6 @@ namespace Multiplayer.Client
         }
         private static void DrawFactionCreator(Rect inRect)
         {
-            if (scenarioGame != Current.Game)
-            {
-                scenarioGame = Current.Game;
-                chosenScenario = DefDatabase<ScenarioDef>.AllDefsListForReading
-                    .FirstOrDefault(def => def.scenario == Find.Scenario || def.scenario.name == Find.Scenario.name)
-                    ?? ScenarioDefOf.Crashlanded;
-            }
-
             // Create Faction Headline
             inRect.yMin += 5f;
             using (MpStyle.Set(GameFont.Medium))
@@ -300,30 +290,18 @@ namespace Multiplayer.Client
             viewRect.yMin += rowHeight + spacing;
             // END Default Map Time Row
 
-            // Scanerio Chooser
-            rowHeight = 30f;
-
-            Rect scenarioRect = new Rect(
-                viewRect.x,
-                viewRect.y,
-                viewRect.width,
-                rowHeight
-            );
-
-            if (Mouse.IsOver(scenarioRect))
-                Widgets.DrawMenuSection(scenarioRect);
+            var tile = SelectedStartingTile();
+            var sharedMap = Find.Maps.FirstOrDefault(m => m.Tile == tile && m.ParentFaction?.IsPlayer == true);
+            var scenarioRect = new Rect(viewRect.x, viewRect.y, viewRect.width, 30f);
+            var retry = Multiplayer.session.retryColony;
+            if (retry != null && retry.mapId == sharedMap?.uniqueID && SharedMapSetupLock.OwnerName == null)
+            {
+                if (Widgets.ButtonText(scenarioRect, "MpVersusRetryColony".Translate()))
+                    retry.Retry(sharedMap, factionNameTextField, factionColor);
+            }
             else
-                Widgets.DrawHighlight(scenarioRect);
-
-            if (Widgets.ButtonInvisible(scenarioRect))
-                OpenScenarioChooser();
-
-            Text.Anchor = TextAnchor.MiddleCenter;
-            Widgets.Label(scenarioRect, $"{chosenScenario?.label ?? Find.Scenario.name}");
-            Text.Anchor = TextAnchor.UpperLeft;
-
-            viewRect.yMin += rowHeight + spacing;
-            // END Scanerio Chooser
+                Widgets.Label(scenarioRect, Find.Scenario.name);
+            viewRect.yMin += scenarioRect.height + spacing;
 
             // Buttons
             float buttonHeight = 35f;
@@ -338,12 +316,8 @@ namespace Multiplayer.Client
                 Widgets.Label(createFactionRect, "MpVersusSettingUp".Translate(owner));
             else if (Widgets.ButtonText(createFactionRect, "MpSettleFaction".Translate()))
             {
-                var tile = SelectedStartingTile();
-                var sharedMap = Find.Maps.FirstOrDefault(m => m.Tile == tile && m.ParentFaction?.IsPlayer == true);
-                if (sharedMap != null && Multiplayer.RealPlayerFaction == Multiplayer.WorldComp.spectatorFaction)
-                    SharedMapFactionPages.Open(sharedMap, factionNameTextField, factionColor, chosenScenario);
-                else if (FactionCreationCanBeStarted())
-                    OpenConfigurationPages();
+                if (sharedMap != null || FactionCreationCanBeStarted())
+                    SharedMapFactionPages.Open(sharedMap, factionNameTextField, factionColor, tile, setupNextMapFromTickZero);
             }
 
             Rect selectRandomSiteRect = new Rect(
@@ -379,117 +353,6 @@ namespace Multiplayer.Client
             // END Buttons
         }
 
-        private static void DoCreateFaction(IdeologyData chooseIdeoInfo, bool generateMap)
-        {
-            int playerId = Multiplayer.session.playerId;
-            var prevState = Current.programStateInt;
-            List<Pawn> startingPawns = new List<Pawn>();
-            FactionCreationData factionCreationDto = new FactionCreationData();
-
-            // OldComment: This is to force a sync
-            // TODO: Make this clearer without a needed comment
-            // LookUp Multiplayer.InInterface && Multiplayer.ShouldSync
-
-            Current.programStateInt = ProgramState.Playing;
-
-            try
-            {
-                if (Current.Game.InitData?.startingAndOptionalPawns is { } pawns)
-                    for (int i = 0; i < Find.GameInitData.startingPawnCount; i++)
-                    {
-                        FactionCreator.SendPawn(playerId, pawns[i]);
-                        startingPawns.Add(pawns[i]);
-                    }
-
-                factionCreationDto.factionName = factionNameTextField;
-                factionCreationDto.factionColor = factionColor;
-                factionCreationDto.startingTile = SelectedStartingTile();
-                factionCreationDto.scenarioDef = chosenScenario;
-                factionCreationDto.chooseIdeoInfo = chooseIdeoInfo;
-                factionCreationDto.generateMap = generateMap;
-                factionCreationDto.startingPossessions = GetStartingPossessions(startingPawns);
-                factionCreationDto.setupNextMapFromTickZero = setupNextMapFromTickZero;
-
-                FactionCreator.CreateFaction(playerId, factionCreationDto);
-            }
-            finally
-            {
-                Current.programStateInt = prevState;
-            }
-        }
-
-        private static void OpenScenarioChooser()
-        {
-            Find.WindowStack.Add(new Page_SelectScenario_Multifaction
-            {
-                curScen = chosenScenario?.scenario,
-                onScenChosen = chosenScen =>
-                {
-                    var selectedDef = DefDatabase<ScenarioDef>.AllDefsListForReading.Find(def => def.scenario == chosenScen);
-
-                    if (selectedDef != null)
-                        chosenScenario = selectedDef;
-                }
-            });
-        }
-        private static void OpenConfigurationPages()
-        {
-            var gameConfigurationPages = new List<Page>();
-            Page_ChooseIdeo_Multifaction ideologyConfigPage = null;
-            Page_ConfigureStartingPawns pawnConfigPage = null;
-
-            InitializeDataForGameConfigurationPages();
-
-            ideologyConfigPage = TryGetIdeologyConfigurationPage();
-
-            pawnConfigPage = new Page_ConfigureStartingPawns_Multifaction()
-            {
-                nextAct = () =>
-                {
-                    IdeologyData ideologyData = ideologyConfigPage?.GetIdeologyData() ?? new IdeologyData();
-                    DoCreateFaction(ideologyData, true);
-                }
-            };
-
-            if (ideologyConfigPage != null)
-                gameConfigurationPages.Add(ideologyConfigPage);
-
-            gameConfigurationPages.Add(pawnConfigPage);
-
-            Find.WindowStack.Add(PageUtility.StitchedPages(gameConfigurationPages));
-        }
-        private static void InitializeDataForGameConfigurationPages()
-        {
-            Current.Game.Scenario = chosenScenario.scenario;
-
-            Current.Game.InitData = new GameInitData
-            {
-                startedFromEntry = true,
-                gameToLoad = FactionCreator.preventSpecialCalculationPathInGenTicksTicksAbs
-            };
-        }
-
-        private static List<ThingDefCount> GetStartingPossessions(List<Pawn> startingPawns)
-        {
-            Dictionary<Pawn, List<ThingDefCount>> allPossessions = Find.GameInitData.startingPossessions;
-            List<ThingDefCount> startingPossessions = new List<ThingDefCount>();
-
-            foreach (Pawn pawn in startingPawns)
-            {
-                startingPossessions.AddRange(allPossessions[pawn]);
-            }
-
-            return startingPossessions;
-        }
-        private static Page_ChooseIdeo_Multifaction TryGetIdeologyConfigurationPage()
-        {
-            Page_ChooseIdeo_Multifaction chooseIdeoPage = null;
-
-            if (ModsConfig.IdeologyActive && !Find.IdeoManager.classicMode)
-                chooseIdeoPage = new Page_ChooseIdeo_Multifaction();
-
-            return chooseIdeoPage;
-        }
         // Clicking a settlement icon selects its world object, not necessarily
         // the underlying tile. Prefer that explicit selection over a stale tile.
         private static PlanetTile SelectedStartingTile() =>

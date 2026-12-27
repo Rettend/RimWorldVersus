@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -36,6 +36,7 @@ namespace Multiplayer.Common
 
         public WorldData worldData;
         public FreezeManager freezeManager;
+        public FactionOwnership factions;
         public CommandHandler commands;
         public ChatCommandManager chatCmdManager;
         public PlayerManager playerManager;
@@ -87,6 +88,7 @@ namespace Multiplayer.Common
 
             worldData = new WorldData(this);
             freezeManager = new FreezeManager(this);
+            factions = new FactionOwnership(this);
             commands = new CommandHandler(this);
             chatCmdManager = new ChatCommandManager(this);
             playerManager = new PlayerManager(this);

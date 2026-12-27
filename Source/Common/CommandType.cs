@@ -1,4 +1,4 @@
-namespace Multiplayer.Common;
+﻿namespace Multiplayer.Common;
 
 public enum CommandType : byte
 {
@@ -17,4 +17,6 @@ public enum CommandType : byte
     MapTimeSpeed,
     Designator,
     PlayerCount,
+    CreateFaction,
+    TransferFaction,
 }

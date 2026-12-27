@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -32,6 +32,8 @@ public class SharedMapPawnDraft : IExposable
 
         var doc = ScribeUtil.LoadDocument(ScribeUtil.WriteExposable(new SharedMapPawnDraft { pawns = selectedPawns }));
         var faction = Find.FactionManager.AllFactions.First(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction);
+        foreach (XmlNode list in doc.SelectNodes("/root/root/pawns/li/inventory/innerContainer/innerList | /root/root/pawns/li/equipment/equipment/innerList"))
+            list.RemoveAll();
         NormalizeTemporaryReferences(doc, faction.GetUniqueLoadID(), faction.ideos.PrimaryIdeo.GetUniqueLoadID());
         return Compress(ScribeUtil.XmlToByteArray(doc.DocumentElement));
     }
@@ -66,7 +68,7 @@ public class SharedMapPawnDraft : IExposable
         }
     }
 
-    public static SharedMapPawnDraft Import(byte[] data)
+    internal static SharedMapPawnDraft Import(XmlDocument data)
     {
         var references = ScribeUtil.sharedCrossRefs.allObjectsByLoadID;
         var previousKeys = new HashSet<string>(references.Keys, StringComparer.Ordinal);
@@ -86,7 +88,7 @@ public class SharedMapPawnDraft : IExposable
         }
     }
 
-    static SharedMapPawnDraft ImportCore(byte[] data)
+    internal static XmlDocument Validate(byte[] data)
     {
         var xml = Decompress(data);
         var doc = ScribeUtil.LoadDocument(xml);
@@ -100,6 +102,38 @@ public class SharedMapPawnDraft : IExposable
             if (!Regex.IsMatch(id, @"-[1-9]\d*$"))
                 throw new InvalidOperationException("The draft contains a live Thing ID, not a starting-pawn preview ID.");
 
+        var numbers = new HashSet<int>();
+        foreach (XmlNode pawn in pawnNodes)
+        {
+            var def = pawn["def"]?.InnerText;
+            if (def.NullOrEmpty() || DefDatabase<ThingDef>.GetNamedSilentFail(def)?.race?.Humanlike != true ||
+                pawn["kindDef"] == null || DefDatabase<PawnKindDef>.GetNamedSilentFail(pawn["kindDef"].InnerText)?.race?.defName != def ||
+                pawn["id"] == null || pawn["map"] != null || pawn["ideo"]?["ideo"] == null ||
+                pawn.SelectSingleNode("inventory/innerContainer/innerList/li | equipment/equipment/innerList/li | carryTracker/innerContainer/innerList/li") != null)
+                throw new InvalidOperationException("Invalid starting pawn or unexpected equipment.");
+            foreach (var tracker in new[] { "name", "healthTracker", "needs", "story", "ageTracker", "skills", "workSettings", "apparel" })
+                if (pawn[tracker] is not { HasChildNodes: true })
+                    throw new InvalidOperationException($"Missing pawn data: {tracker}");
+        }
+        foreach (XmlNode id in doc.SelectNodes("//id"))
+        {
+            var def = id.ParentNode["def"]?.InnerText;
+            if (string.IsNullOrEmpty(def) || !id.InnerText.StartsWith(def, StringComparison.Ordinal) ||
+                !int.TryParse(id.InnerText.Substring(def.Length), System.Globalization.NumberStyles.AllowLeadingSign,
+                    System.Globalization.CultureInfo.InvariantCulture, out int number) || number >= 0 || !numbers.Add(number))
+                throw new InvalidOperationException("Invalid starting thing ID.");
+            if (id.ParentNode.ParentNode.Name == "innerList" &&
+                (DefDatabase<ThingDef>.GetNamedSilentFail(def)?.IsApparel != true ||
+                 id.ParentNode["stackCount"] is { InnerText: not "1" }))
+                throw new InvalidOperationException("Invalid starting apparel.");
+        }
+        return doc;
+    }
+
+    static SharedMapPawnDraft ImportCore(XmlDocument doc)
+    {
+        var xml = ScribeUtil.XmlToByteArray(doc.DocumentElement);
+        var pawnNodes = doc.SelectNodes("/root/root/pawns/li");
         // Scribe can log an error and drop a failed child instead of throwing.
         // Verify the serialized trackers survived before creating any faction.
         var expectedNeeds = pawnNodes.Cast<XmlNode>().Select(p => p.SelectNodes("needs/needs/li/def")

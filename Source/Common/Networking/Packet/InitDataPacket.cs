@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace Multiplayer.Common.Networking.Packet;
 
@@ -22,6 +22,9 @@ public record struct ClientInitDataPacket : IPacket
     public string rwVersion;
     public int[] debugOnlySyncCmds;
     public int[] hostOnlySyncCmds;
+    public int sharedCreation;
+    public int mapCreation;
+    public int startingPawn;
     public RoundModeEnum modCtorRoundMode;
     public RoundModeEnum staticCtorRoundMode;
     public KeyedDefInfo[] defInfos;
@@ -39,6 +42,9 @@ public record struct ClientInitDataPacket : IPacket
         buf.Bind(ref rwVersion);
         buf.Bind(ref debugOnlySyncCmds, BinderOf.Int());
         buf.Bind(ref hostOnlySyncCmds, BinderOf.Int());
+        buf.Bind(ref sharedCreation);
+        buf.Bind(ref mapCreation);
+        buf.Bind(ref startingPawn);
         buf.BindEnum(ref modCtorRoundMode);
         buf.BindEnum(ref staticCtorRoundMode);
         buf.Bind(ref defInfos, BinderOf.Identity<KeyedDefInfo>());

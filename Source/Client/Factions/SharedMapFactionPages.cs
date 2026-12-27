@@ -1,21 +1,42 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Multiplayer.Common;
 using RimWorld;
+using RimWorld.Planet;
 using UnityEngine;
 using Verse;
 
 namespace Multiplayer.Client.Factions;
 
+sealed record ColonyDraft(int mapId, FactionCreationData data, byte[] pawns)
+{
+    internal void Submit(Map map) =>
+        SharedMapFactionArrival.CreateFactionOnMap(map, Multiplayer.username, data, pawns);
+
+    internal void Retry(Map map, string name, Color color)
+    {
+        SharedMapSetupLock.Acquire(map.uniqueID, () =>
+        {
+            try
+            {
+                data.factionName = name;
+                data.factionColor = color;
+                Submit(map);
+            }
+            finally { SharedMapSetupLock.Release(); }
+        });
+    }
+}
+
 static class SharedMapFactionPages
 {
-    public static void Open(Map map, string factionName, Color color, ScenarioDef scenarioDef)
+    public static void Open(Map map, string factionName, Color color, PlanetTile tile, bool fromTickZero)
     {
         string reason = Multiplayer.IsReplay || Multiplayer.Client?.State != ConnectionStateEnum.ClientPlaying || Multiplayer.session.desynced
             ? "MpVersusJoinGameBeforeFactionSetup".Translate() :
-            SharedMapFactionArrival.UnavailableReason(map, Multiplayer.username) ??
-            SharedMapFactionArrival.UnsupportedScenarioReason(scenarioDef);
+            map == null ? null : SharedMapFactionArrival.UnavailableReason(map, Multiplayer.username) ??
+            SharedMapFactionArrival.UnsupportedScenarioReason(Find.Scenario);
         if (reason == null && (string.IsNullOrWhiteSpace(factionName) || factionName.Length > 40 ||
             Find.FactionManager.AllFactions.Any(f => f.Name == factionName)))
             reason = "MpVersusFactionNameRequirement".Translate();
@@ -25,12 +46,12 @@ static class SharedMapFactionPages
             return;
         }
 
-        SharedMapSetupLock.Acquire(map.uniqueID, () => OpenLocked(map, factionName, color, scenarioDef));
+        SharedMapSetupLock.Acquire(map?.uniqueID ?? ScheduledCommand.Global, () => OpenLocked(map, factionName, color, tile, fromTickZero));
     }
 
-    static void OpenLocked(Map map, string factionName, Color color, ScenarioDef scenarioDef)
+    static void OpenLocked(Map map, string factionName, Color color, PlanetTile tile, bool fromTickZero)
     {
-        var reason = SharedMapFactionArrival.UnavailableReason(map, Multiplayer.username);
+        var reason = map == null ? null : SharedMapFactionArrival.UnavailableReason(map, Multiplayer.username);
         if (reason != null)
         {
             SharedMapSetupLock.Release();
@@ -125,7 +146,7 @@ static class SharedMapFactionPages
         {
             cancel = Restore,
             draw = Draw,
-            scenario = scenarioDef.scenario,
+            shared = map != null,
             localPreviewOnly = true,
             nextAct = () =>
             {
@@ -136,14 +157,25 @@ static class SharedMapFactionPages
                     {
                         factionName = factionName,
                         factionColor = color,
-                        startingTile = map.Tile,
-                        scenarioDef = scenarioDef,
+                        startingTile = tile,
+                        setupNextMapFromTickZero = fromTickZero,
                         chooseIdeoInfo = ideo?.GetIdeologyData() ?? new IdeologyData(),
-                        generateMap = false,
-                        startingPossessions = pawnPage.possessions
+                        generateMap = map == null,
+                        startingPossessions = new List<ThingDefCount>()
                     };
                     Current.programStateInt = ProgramState.Playing;
-                    SharedMapFactionArrival.CreateFactionOnMap(map, Multiplayer.username, data, pawnPage.draft);
+                    var session = Multiplayer.session;
+                    if (map != null)
+                    {
+                        session.retryColony = new ColonyDraft(map.uniqueID, data, pawnPage.draft);
+                        session.retryColony.Submit(map);
+                    }
+                    else
+                    {
+                        foreach (var pawn in init.startingAndOptionalPawns.Take(init.startingPawnCount))
+                            FactionCreator.SendPawn(session.playerId, pawn);
+                        FactionCreator.CreateFaction(session.playerId, data);
+                    }
                 }
                 catch (Exception exception)
                 {
@@ -207,15 +239,11 @@ static class SharedMapFactionPages
     {
         public Action cancel;
         public Action<Action> draw;
-        public Scenario scenario;
+        public bool shared;
         public byte[] draft;
-        public List<ThingDefCount> possessions;
         bool navigating;
 
-        // The normal multifaction wizard overwrites Current.Game.Scenario for
-        // its whole lifetime. Keep it scoped to UI work for an existing map.
-        public override void PreOpen() => WithScenario(base.PreOpen);
-        public override void DoWindowContents(Rect rect) => draw(() => WithScenario(() => base.DoWindowContents(rect)));
+        public override void DoWindowContents(Rect rect) => draw(() => base.DoWindowContents(rect));
 
         public override void DoBack()
         {
@@ -233,8 +261,8 @@ static class SharedMapFactionPages
             {
                 var init = Current.Game.InitData;
                 var selected = init.startingAndOptionalPawns.Take(init.startingPawnCount).ToList();
-                draft = SharedMapPawnDraft.Export(selected);
-                possessions = selected.SelectMany(p => init.startingPossessions[p]).ToList();
+                if (shared)
+                    draft = SharedMapPawnDraft.Export(selected);
             }
             catch (Exception exception)
             {
@@ -252,14 +280,6 @@ static class SharedMapFactionPages
             if (!navigating)
                 cancel();
             navigating = false;
-        }
-
-        void WithScenario(Action action)
-        {
-            var previous = Current.Game.Scenario;
-            Current.Game.Scenario = scenario;
-            try { action(); }
-            finally { Current.Game.Scenario = previous; }
         }
     }
 }

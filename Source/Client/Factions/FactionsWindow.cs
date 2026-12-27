@@ -41,7 +41,15 @@ public class FactionsWindow : Window
         {
             DragAndDropWidget.DropArea(group, Layouter.LastRect(), playerId =>
             {
-                Multiplayer.Client.Send(new ClientSetFactionPacket((int)playerId, faction.loadID));
+                var player = Multiplayer.session.GetPlayerInfo((int)playerId);
+                if (player == null || Multiplayer.LocalServer == null)
+                    return;
+                if (faction == Multiplayer.WorldComp.spectatorFaction)
+                    Multiplayer.Client.Send(new ClientSetFactionPacket(player.id, faction.loadID));
+                else
+                    Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+                        "MpVersusGiveColony".Translate(faction.Name, player.username),
+                        () => Multiplayer.Client.Send(new ClientSetFactionPacket(player.id, faction.loadID, transfer: true))));
             }, null);
 
             Layouter.BeginVerticalInLastRect(spacing: 1f);

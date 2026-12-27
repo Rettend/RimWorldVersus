@@ -26,6 +26,7 @@ namespace Multiplayer.Client
         public PacketLogWindow writerLog = new(true);
         public PacketLogWindow readerLog = new(false);
         public int myFactionId;
+        internal Factions.ColonyDraft retryColony;
         public int setupOwner = -1;
         public int setupRequest;
         public List<PlayerInfo> players = new();

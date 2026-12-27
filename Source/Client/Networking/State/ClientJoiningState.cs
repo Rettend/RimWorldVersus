@@ -1,7 +1,8 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using Multiplayer.Client.Networking;
+using Multiplayer.Client.Factions;
 using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
 using RimWorld;
@@ -55,6 +56,9 @@ namespace Multiplayer.Client
         public static ClientInitDataPacket CreateInitDataPacket(bool includeConfigs) => new()
         {
             rwVersion = VersionControl.CurrentVersionString,
+            sharedCreation = CreationSyncId(typeof(SharedMapFactionArrival), nameof(SharedMapFactionArrival.CreateFactionOnMap)),
+            mapCreation = CreationSyncId(typeof(FactionCreator), nameof(FactionCreator.CreateFaction)),
+            startingPawn = CreationSyncId(typeof(FactionCreator), nameof(FactionCreator.SendPawn)),
             debugOnlySyncCmds = Sync.handlers.Where(h => h.debugOnly).Select(h => h.syncId).ToHashSet().ToArray(),
             hostOnlySyncCmds = Sync.handlers.Where(h => h.hostOnly).Select(h => h.syncId).ToHashSet().ToArray(),
             modCtorRoundMode = MultiplayerData.modCtorRoundMode,
@@ -65,6 +69,9 @@ namespace Multiplayer.Client
             includeConfigs = includeConfigs,
             Mods = JoinData.WriteServerData(includeConfigs)
         };
+
+        private static int CreationSyncId(System.Type type, string name) =>
+            Sync.handlers.OfType<SyncMethod>().Single(h => h.method.DeclaringType == type && h.method.Name == name).syncId;
 
         [PacketHandler(Packets.Server_UsernameOk)]
         public void HandleUsernameOk(ByteReader data) =>

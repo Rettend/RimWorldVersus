@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
@@ -7,6 +7,9 @@ using System.Threading.Tasks;
 using Multiplayer.Client.AsyncTime;
 using Multiplayer.Client.Comp;
 using Multiplayer.Client.Networking;
+using Multiplayer.Client.Factions;
+using Verse.Steam;
+using Steamworks;
 using Multiplayer.Client.Patches;
 using Multiplayer.Client.Util;
 using Multiplayer.Common;
@@ -37,6 +40,14 @@ namespace Multiplayer.Client
             PrepareLocalServer(settings, fromReplay);
 
             var serverConn = CreateLocalClient(settings);
+            if (settings.multifaction)
+            {
+                var server = Multiplayer.LocalServer;
+                var host = new ColonyOwner(Multiplayer.username, SteamManager.Initialized ? (ulong)SteamUser.GetSteamID() : 0);
+                ColonyOwnership.Instance.InitializeHost(server, host);
+                Multiplayer.session.myFactionId = server.factions.Home(host);
+                Multiplayer.game.ChangeRealPlayerFaction(Multiplayer.session.myFactionId);
+            }
             PrepareGame();
             SetGameState(settings);
 
@@ -200,6 +211,8 @@ namespace Multiplayer.Client
         {
             var server = Multiplayer.LocalServer;
             var player = server.playerManager.OnConnected(serverConnection);
+            if (SteamManager.Initialized)
+                player.steamId = (ulong)SteamUser.GetSteamID();
             server.playerManager.MakeHost(player);
             // Normally set during ClientJoiningState, but when hosting we skip straight through to the playing state.
             Multiplayer.session.playerId = player.id;

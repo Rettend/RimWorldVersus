@@ -52,7 +52,7 @@ namespace Multiplayer.Common
         public bool TryBeginSharedMapSetup(ServerPlayer player, int mapId, int requestId = 0)
         {
             if (!Server.settings.multifaction || Server.worldData.CreatingJoinPoint || !ValidHolder(player) ||
-                !Server.worldData.mapData.ContainsKey(mapId) ||
+                mapId != ScheduledCommand.Global && !Server.worldData.mapData.ContainsKey(mapId) ||
                 setupOwner.HasValue && (setupOwner != player.id || setupMap != mapId || setupRequest != requestId))
                 return false;
 

@@ -11,7 +11,10 @@ public record ServerInitData(
     HashSet<int> DebugOnlySyncCmds,
     HashSet<int> HostOnlySyncCmds,
     (RoundModeEnum, RoundModeEnum) RoundModes,
-    Dictionary<string, DefInfo> DefInfos
+    Dictionary<string, DefInfo> DefInfos,
+    int SharedCreation = -1,
+    int MapCreation = -1,
+    int StartingPawn = -1
 )
 {
     public static ServerInitData FromNet(ClientInitDataPacket packet) => new(
@@ -20,5 +23,6 @@ public record ServerInitData(
         packet.hostOnlySyncCmds.ToHashSet(),
         (packet.modCtorRoundMode, packet.staticCtorRoundMode),
         packet.defInfos.ToDictionary(info => info.name,
-            info => new DefInfo { count = info.count, hash = info.hash }));
+            info => new DefInfo { count = info.count, hash = info.hash }),
+        packet.sharedCreation, packet.mapCreation, packet.startingPawn);
 }

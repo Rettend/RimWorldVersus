@@ -1,0 +1,119 @@
+using System.Collections.Generic;
+using System.Linq;
+using Multiplayer.Client.Saving;
+using Multiplayer.Common;
+using Multiplayer.Common.Networking.Packet;
+using RimWorld;
+using RimWorld.Planet;
+using Verse;
+
+namespace Multiplayer.Client.Factions;
+
+public class ColonyOwnership(World world) : WorldComponent(world)
+{
+    List<SavedOwner> owners = new();
+    public static ColonyOwnership Instance => Find.World.GetComponent<ColonyOwnership>();
+
+    public override void ExposeData()
+    {
+        Scribe_Collections.Look(ref owners, "versusColonyOwners", LookMode.Deep);
+        owners ??= new List<SavedOwner>();
+    }
+
+    internal void Set(int factionId, ColonyOwner owner)
+    {
+        owners.RemoveAll(entry => entry.factionId == factionId);
+        owners.Add(new SavedOwner { factionId = factionId, name = owner.Name, steamId = owner.SteamId });
+    }
+
+    internal void InitializeHost(MultiplayerServer server, ColonyOwner host)
+    {
+        var starts = Find.World.GetComponent<SharedMapFactionStarts>().starts;
+        foreach (var faction in Find.FactionManager.AllFactions.Where(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction))
+        {
+            int id = faction.loadID;
+            var saved = owners.Find(entry => entry.factionId == id);
+            var creator = starts.Find(entry => entry.factionId == id)?.creatorName;
+            var owner = saved?.Owner ?? (creator != null ? new ColonyOwner(creator, 0) :
+                id == server.worldData.hostFactionId ? host : new ColonyOwner("", 0));
+            if (owner.Matches(host) && host.SteamId != 0)
+                owner = host;
+            Set(id, owner);
+            server.factions.owners[id] = owner;
+        }
+    }
+
+    internal bool HasLivingColony(ColonyOwner owner) =>
+        owners.Any(entry => entry.Owner.Matches(owner) && PawnsFinder.AllMapsAndWorld_Alive.Any(p =>
+            p.Faction?.loadID == entry.factionId && p.RaceProps.Humanlike && !p.Dead));
+
+    internal static void ApplyLocalFaction()
+    {
+        var session = Multiplayer.session;
+        if (Multiplayer.IsReplay || Current.ProgramState != ProgramState.Playing || Multiplayer.game == null ||
+            LongEventHandler.currentEvent != null || Multiplayer.ExecutingCmds || TickPatch.Simulating)
+            return;
+        var faction = Find.FactionManager.GetById(session.myFactionId);
+        if (faction != null && faction != Multiplayer.RealPlayerFaction)
+            Multiplayer.game.ChangeRealPlayerFaction(faction);
+    }
+
+    public class SavedOwner : IExposable
+    {
+        public int factionId;
+        public string name;
+        public ulong steamId;
+        public ColonyOwner Owner => new(name ?? "", steamId);
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref factionId, "factionId");
+            Scribe_Values.Look(ref name, "name");
+            Scribe_Custom.LookULong(ref steamId, "steamId");
+        }
+    }
+}
+
+sealed class ColonyCreation(ScheduledCommand command, ColonyOwner owner)
+{
+    internal static ColonyCreation Current { get; private set; }
+    internal readonly ColonyOwner Owner = owner;
+    internal readonly int PlayerId = command.playerId;
+    internal readonly int MapId = command.mapId;
+    internal bool deferred;
+    bool complete;
+
+    internal static void Execute(ScheduledCommand cmd, ByteReader data)
+    {
+        var creation = Current = new ColonyCreation(cmd, ColonyOwner.Read(data));
+        try { SyncUtil.HandleCmd(data); }
+        finally
+        {
+            Current = null;
+            if (!creation.deferred && !creation.complete)
+                creation.Finish(null);
+        }
+    }
+
+    internal void Finish(Faction faction)
+    {
+        complete = true;
+        if (faction != null)
+            ColonyOwnership.Instance.Set(faction.loadID, Owner);
+
+        if (Multiplayer.IsReplay)
+            return;
+        var session = Multiplayer.session;
+        int factionId = faction?.loadID ?? -1;
+        OnMainThread.Enqueue(() =>
+        {
+            if (session != Multiplayer.session)
+                return;
+            if (Multiplayer.LocalServer != null)
+                Multiplayer.Client.Send(new ClientFactionCreatedPacket(command.sequence, factionId));
+            if (command.IsIssuedBySelf() && faction != null)
+                session.retryColony = null;
+            ColonyOwnership.ApplyLocalFaction();
+        });
+    }
+}

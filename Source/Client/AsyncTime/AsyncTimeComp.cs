@@ -257,6 +257,9 @@ namespace Multiplayer.Client
 
             try
             {
+                if (cmdType == CommandType.CreateFaction)
+                    ColonyCreation.Execute(cmd, data);
+
                 if (cmdType == CommandType.Sync)
                 {
                     var handler = SyncUtil.HandleCmd(data);

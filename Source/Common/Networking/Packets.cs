@@ -76,6 +76,7 @@ public enum Packets : byte
     // Append only: keep existing packet numbers stable.
     Client_SharedMapSetup,
     Server_SharedMapSetup,
+    Client_FactionCreated,
 
     Count,
     Max = 63 // max packet id
