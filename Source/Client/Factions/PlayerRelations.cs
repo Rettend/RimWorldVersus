@@ -135,7 +135,8 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
                 if (pawn.stances?.curStance is Stance_Warmup warmup && warmup.focusTarg.Thing?.Faction == other)
                     pawn.stances.CancelBusyStanceHard();
             }
-            foreach (var turret in map.listerThings.AllThings.OfType<Building_Turret>().Where(t => t.Faction == owner))
+            foreach (var turret in map.listerThings.AllThings.OfType<Building_Turret>()
+                         .Where(t => t.Faction == owner).OrderBy(t => t.thingIDNumber))
             {
                 if (turret.ForcedTarget.Thing?.Faction == other)
                     turret.forcedTarget = LocalTargetInfo.Invalid;

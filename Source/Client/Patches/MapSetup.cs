@@ -89,10 +89,9 @@ public static class MapSetup
 
         var customData = mapComp.customFactionData[f.loadID] = CustomFactionMapData.New(f.loadID, map);
 
-        foreach (var t in map.listerThings.AllThings)
-            if (t is ThingWithComps tc &&
-                tc.GetComp<CompForbiddable>() is { forbiddenInt: false })
-                customData.unforbidden.Add(t);
+        foreach (var thing in map.listerThings.AllThings.OfType<ThingWithComps>()
+                     .Where(t => t.GetComp<CompForbiddable>() is { forbiddenInt: false }).OrderBy(t => t.thingIDNumber))
+            customData.unforbidden.Add(thing);
     }
 
     public static void InitNewFactionData(Map map, Faction f)
