@@ -95,6 +95,8 @@ namespace Multiplayer.Client
             if (indexType != null)
                 index = SyncSerialization.ReadSyncObject(data, indexType);
 
+            if (!Factions.CommandOwnership.Field(target, memberPath)) return;
+
             preApply?.Invoke(target, value);
 
             MpLog.Debug($"Set {memberPath} in {target} to {value}, map {data.MpContext().map}, index {index}");

@@ -1,70 +1,30 @@
-﻿using System;
-using System.Collections.Generic;
-using HarmonyLib;
+﻿using HarmonyLib;
 using Multiplayer.Client.Util;
-using Multiplayer.Common;
-using RimWorld;
 using RimWorld.Planet;
 using Verse;
-using Verse.AI;
 
 namespace Multiplayer.Client.Patches;
 
 public static class TimestampFixer
 {
-    delegate ref int FieldGetter<in T>(T obj) where T : IExposable;
-
-    private static Dictionary<Type, List<FieldGetter<IExposable>>> timestampFields = new();
-
-    private static void Add<T>(FieldGetter<T> t) where T : IExposable
-    {
-        timestampFields.GetOrAddNew(typeof(T)).Add(obj => ref t((T)obj));
-    }
-
-    static TimestampFixer()
-    {
-        Add((Pawn_MindState mind) => ref mind.canSleepTick);
-        Add((Pawn_MindState mind) => ref mind.canLovinTick);
-        Add((Pawn_GuestTracker guest) => ref guest.ticksWhenAllowedToEscapeAgain);
-        Add((Pawn_GuestTracker guest) => ref guest.lastPrisonBreakTicks);
-    }
-
-    public static int? currentOffset;
-
     public static void FixPawn(Pawn p, Map oldMap, Map newMap)
     {
         var oldTime = oldMap?.AsyncTime().mapTicks ?? Multiplayer.AsyncWorldTime.worldTicks;
         var newTime = newMap?.AsyncTime().mapTicks ?? Multiplayer.AsyncWorldTime.worldTicks;
-        currentOffset = newTime - oldTime;
+        var offset = newTime - oldTime;
+        if (offset == 0) return;
 
-        MpLog.Debug($"Fixing pawn timestamps for {p} moving from {oldMap?.ToString() ?? "World"}:{oldTime} to {newMap?.ToString() ?? "World"}:{newTime}");
-
-        try
+        if (p.mindState is { } mind)
         {
-            // Auxiliary save which is used to visit the pawn's data
-            Scribe.saver.DebugOutputFor(p);
+            mind.canSleepTick += offset;
+            mind.canLovinTick += offset;
         }
-        finally
+
+        if (p.guest is { } guest)
         {
-            currentOffset = null;
+            guest.ticksWhenAllowedToEscapeAgain += offset;
+            guest.lastPrisonBreakTicks += offset;
         }
-    }
-
-    public static void ProcessExposable(IExposable exposable)
-    {
-        if (timestampFields.TryGetValue(exposable.GetType(), out var fieldGetters))
-            foreach (var del in fieldGetters)
-                del(exposable) += currentOffset!.Value;
-    }
-}
-
-[HarmonyPatch(typeof(DebugLoadIDsSavingErrorsChecker), nameof(DebugLoadIDsSavingErrorsChecker.RegisterDeepSaved))]
-static class RegisterDeepSaved_ProcessExposable
-{
-    static void Prefix(object obj)
-    {
-        if (TimestampFixer.currentOffset != null && obj is IExposable exposable)
-            TimestampFixer.ProcessExposable(exposable);
     }
 }
 

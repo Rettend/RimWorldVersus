@@ -1,4 +1,5 @@
 using HarmonyLib;
+using Multiplayer.Client.Factions;
 using Multiplayer.Common;
 using RimWorld;
 using RimWorld.Planet;
@@ -15,16 +16,19 @@ namespace Multiplayer.Client.Comp
     [HarmonyPatch(typeof(SettlementAbandonUtility), nameof(SettlementAbandonUtility.Abandon))]
     static class RemoveMapCacheOnAbandon
     {
-        static void Prefix(MapParent settlement)
+        static bool Prefix(MapParent settlement)
         {
-            if (Multiplayer.Client == null) return;
-            if (!Multiplayer.GameComp.asyncTime) return;
+            if (Multiplayer.Client == null || settlement.Map == null) return true;
+            if (FactionElimination.OtherColonyNeeds(settlement.Map, TickPatch.currentExecutingCmdFaction ?? Faction.OfPlayer))
+                return ColonyProperty.Reject();
+            if (!Multiplayer.GameComp.asyncTime) return true;
 
             var mapAsyncTimeComp = settlement.Map.AsyncTime();
             if (mapAsyncTimeComp != null)
             {
                 MultiplayerAsyncQuest.TryRemoveCachedMap(mapAsyncTimeComp);
             }
+            return true;
         }
     }
 
@@ -83,36 +87,39 @@ namespace Multiplayer.Client.Comp
             yield return AccessTools.PropertyGetter(typeof(Quest), nameof(Quest.TicksSinceAccepted));
             yield return AccessTools.PropertyGetter(typeof(Quest), nameof(Quest.TicksSinceCleanup));
             yield return AccessTools.Method(typeof(Quest), nameof(Quest.SetInitiallyAccepted));
-            yield return AccessTools.Method(typeof(Quest), nameof(Quest.CleanupQuestParts));
+            yield return AccessTools.PropertyGetter(typeof(Quest), nameof(Quest.TicksUntilExpiry));
         }
 
-        static void Prefix(Quest __instance, ref AsyncTimeComp __state)
+        static void Prefix(Quest __instance, MethodBase __originalMethod, ref TimeSnapshot? __state)
         {
-            if (Multiplayer.Client == null) return;
-            if (!Multiplayer.GameComp.asyncTime) return;
+            if (Multiplayer.Client == null || !Multiplayer.GameComp.asyncTime) return;
 
-            __state = MultiplayerAsyncQuest.TryGetCachedQuestMap(__instance);
-            __state?.PreContext();
+            if (__originalMethod.Name == "get_TicksUntilExpiry" && !QuestOwnership.Enabled) return;
+            var clock = MultiplayerAsyncQuest.TryGetCachedQuestMap(__instance);
+            if (clock == null || clock.InContext) return;
+
+            __state = TimeSnapshot.Current();
+            Find.TickManager.ticksGameInt = clock.mapTicks;
         }
 
-        static void Postfix(AsyncTimeComp __state) => __state?.PostContext();
+        static void Finalizer(TimeSnapshot? __state) => __state?.Set();
     }
 
     [HarmonyPatch(typeof(Quest), nameof(Quest.Accept))]
     static class SetContextForAccept
     {
-        static void Prefix(Quest __instance, ref AsyncTimeComp __state)
+        static bool Prefix(Quest __instance, Pawn by, ref QuestOwnership.Scope __state)
         {
-            if (Multiplayer.Client == null) return;
+            if (Multiplayer.Client == null) return true;
+            if (!QuestOwnership.CanAct(__instance) || QuestOwnership.Enabled && by != null && by.Faction != (TickPatch.currentExecutingCmdFaction ?? Faction.OfPlayer))
+                return false;
 
-            //Make sure quest is accepted and async time is enabled and there are parts to this quest
-            if (__instance.State != QuestState.NotYetAccepted || !Multiplayer.GameComp.asyncTime || __instance.parts == null) return;
-
-            __state = MultiplayerAsyncQuest.CacheQuest(__instance);
-            __state?.PreContext();
+            if (__instance.State == QuestState.NotYetAccepted && __instance.parts != null)
+                __state = QuestOwnership.Scope.Enter(__instance, accepting: true);
+            return true;
         }
 
-        static void Postfix(AsyncTimeComp __state) => __state?.PostContext();
+        static void Finalizer(QuestOwnership.Scope __state) => __state.Dispose();
     }
 
     [HarmonyPatch(typeof(Quest), nameof(Quest.End))]
@@ -197,6 +204,9 @@ namespace Multiplayer.Client.Comp
             //Check if quest targets players map
             var mapAsyncTimeComp = TryGetQuestMap(quest);
 
+            if (mapAsyncTimeComp != null && mapQuestsCache.TryGetValue(mapAsyncTimeComp, out var cached) && cached.Contains(quest))
+                return mapAsyncTimeComp;
+
             //if it does add it to the cache for that map
             if (mapAsyncTimeComp != null)
             {
@@ -207,6 +217,8 @@ namespace Multiplayer.Client.Comp
             //if it doesn't add it to the world quest list
             else
             {
+                if (worldQuestsCache.Contains(quest)) return null;
+                TryRemoveCachedQuest(quest);
                 worldQuestsCache.Add(quest);
                 if (MpVersion.IsDebug)
                     Log.Message($"Info: Could not find AsyncTimeMap for Quest: '{quest.name}'");
@@ -268,7 +280,10 @@ namespace Multiplayer.Client.Comp
             {
                 if (part.GetType().GetField("mapParent")?.GetValue(part) is MapParent { Map: not null } mapParent)
                 {
-                    var mapAsyncTimeComp = mapParent.Map.IsPlayerHome ? mapParent.Map.AsyncTime() : null;
+                    bool home = QuestOwnership.Enabled && quest.TryGetPlayerFaction(out var owner)
+                        ? mapParent.Faction == owner || SharedMapIncidentContext.IsSharedResident(mapParent.Map, owner)
+                        : mapParent.Map.IsPlayerHome;
+                    var mapAsyncTimeComp = home ? mapParent.Map.AsyncTime() : null;
                     if (mapAsyncTimeComp != null) return mapAsyncTimeComp;
                 }
             }

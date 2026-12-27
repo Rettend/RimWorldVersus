@@ -20,6 +20,17 @@ sealed class SharedMapCreationRollback
     readonly Dictionary<Map, HashSet<int>> customData = Find.Maps.ToDictionary(m => m, m => new HashSet<int>(m.MpComp().customFactionData.Keys));
     readonly HashSet<string> references = new(ScribeUtil.sharedCrossRefs.allObjectsByLoadID.Keys, StringComparer.Ordinal);
     readonly HashSet<SharedMapFactionStart> starts = new(Find.World.GetComponent<SharedMapFactionStarts>().starts);
+    readonly Action restoreOwners = ColonyOwnership.Instance.Snapshot();
+    readonly Action restoreOffers = PlayerRelations.Current.offers.Snapshot();
+    readonly List<(Faction a, Faction b, FactionRelationKind kind)> relations = PlayerRelations.Pairs()
+        .Select(p => (p.Item1, p.Item2, p.Item1.RelationKindWith(p.Item2))).ToList();
+    readonly List<Action> restoreLetters = Multiplayer.WorldComp.factionData.Values
+        .Select(data => FactionLetterStack.Snapshot(data.history)).ToList();
+    readonly List<Letter> queued = Find.LetterStack.letterQueue.ToList();
+    readonly HashSet<MultiplayerMapComp> mapComps = new(Multiplayer.game.mapComps);
+    readonly HashSet<AsyncTimeComp> timeComps = new(Multiplayer.game.asyncTimeComps);
+    readonly int callbacks = LongEventHandler.toExecuteWhenFinished.Count;
+    readonly HashSet<Settlement> settlements = new(Find.WorldObjects.Settlements);
     readonly Map map;
     readonly bool[] fog;
     readonly HashSet<Thing> preexistingThings;
@@ -27,7 +38,7 @@ sealed class SharedMapCreationRollback
     internal SharedMapCreationRollback(Map map)
     {
         this.map = map;
-        fog = new bool[map.cellIndices.NumGridCells];
+        fog = new bool[map?.cellIndices.NumGridCells ?? 0];
         for (int i = 0; i < fog.Length; i++)
             fog[i] = map.fogGrid.fogGrid.IsSet(i);
         preexistingThings = new HashSet<Thing>(Find.Maps.SelectMany(m => m.listerThings.AllThings).Concat(worldPawns));
@@ -51,6 +62,16 @@ sealed class SharedMapCreationRollback
             try { action(); }
             catch (Exception error) { errors.Add(error); }
         }
+
+        Attempt(restoreOwners);
+        Attempt(restoreOffers);
+        foreach (var (a, b, kind) in relations)
+            Attempt(() =>
+            {
+                if (a.RelationKindWith(b) == kind && b.RelationKindWith(a) == kind) return;
+                RelationOffers.Set(a, b, kind);
+                PlayerRelations.Refresh(a, b);
+            });
 
         var directory = ScribeUtil.sharedCrossRefs.allObjectsByLoadID;
         var owned = new HashSet<Thing>(things);
@@ -94,6 +115,13 @@ sealed class SharedMapCreationRollback
             });
         }
 
+        foreach (var added in Find.Maps.Where(m => !mapData.ContainsKey(m)).ToList())
+            Attempt(() => Current.Game.DeinitAndRemoveMap(added, notifyPlayer: false));
+        Multiplayer.game.mapComps.RemoveAll(c => !mapComps.Contains(c));
+        Multiplayer.game.asyncTimeComps.RemoveAll(c => !timeComps.Contains(c));
+        foreach (var added in Find.WorldObjects.Settlements.Where(s => !settlements.Contains(s)).ToList())
+            Attempt(() => Find.WorldObjects.Remove(added));
+
         foreach (var faction in Find.FactionManager.AllFactionsListForReading.Where(f => !factions.Contains(f)).ToList())
             Attempt(() =>
             {
@@ -130,12 +158,20 @@ sealed class SharedMapCreationRollback
             Attempt(() => ideo.RecacheColonistBelieverCount());
         Attempt(() =>
         {
+            if (map == null) return;
             for (int i = 0; i < fog.Length; i++)
                 map.fogGrid.fogGrid.Set(i, fog[i]);
             Rand.PushState();
             try { map.mapDrawer.RegenerateEverythingNow(); }
             finally { Rand.PopState(); }
         });
+        foreach (var restore in restoreLetters)
+            Attempt(restore);
+        Find.LetterStack.letterQueue.Clear();
+        Find.LetterStack.letterQueue.AddRange(queued);
+        var pending = LongEventHandler.toExecuteWhenFinished;
+        if (pending.Count > callbacks)
+            pending.RemoveRange(callbacks, pending.Count - callbacks);
         if (errors.Count != 0)
             throw new AggregateException("Shared-map faction rollback was incomplete.", errors);
     }

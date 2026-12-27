@@ -20,8 +20,10 @@ namespace Multiplayer.Client
 
         public static void Init()
         {
-            SyncMethod.Register(typeof(Factions.SharedMapFactionArrival), nameof(Factions.SharedMapFactionArrival.CreateFactionOnMap)).SetVersion(1);
+            SyncMethod.Register(typeof(Factions.SharedMapFactionArrival), nameof(Factions.SharedMapFactionArrival.LegacyCreateFactionOnMap)).SetVersion(1);
             SyncMethod.Register(typeof(Factions.FactionLetterDismiss), nameof(Factions.FactionLetterDismiss.Dismiss)).SetVersion(2);
+            SyncMethod.Register(typeof(Factions.SharedMapFactionArrival), nameof(Factions.SharedMapFactionArrival.CreateFactionOnMap)).SetVersion(3);
+            SyncMethod.Register(typeof(Factions.PlayerRelations), nameof(Factions.PlayerRelations.Respond)).SetVersion(3);
             SyncTimetable = Sync.Field(typeof(Pawn), nameof(Pawn.timetable), nameof(Pawn_TimetableTracker.times));
 
             SyncMethod.Register(typeof(Pawn_DraftController), nameof(Pawn_DraftController.Drafted));

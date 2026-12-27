@@ -108,8 +108,9 @@ Check(!Find.LetterStack.letters.Contains(oldDismissed), "Legacy archives must ne
 
 var publicHost = new Letter(20);
 var publicGuest = new Letter(21);
-Receive(host, publicHost);
-Receive(guest, publicGuest);
+FactionLetterStack.Deliver([guest, host], null, () =>
+    Receive(Faction.OfPlayer, Faction.OfPlayer == guest ? publicGuest : publicHost));
+Check(publicHost.received == 1 && publicGuest.received == 1, "Each player receives one relation announcement.");
 Check(!Find.LetterStack.letters.Contains(publicGuest), "Temporary guest simulation must not leak its stack into host presentation.");
 Check(FactionLetterStack.TryArchivedOnly(publicGuest, out var guestArchived) && !guestArchived,
     "Hidden pending letters must not become archive-cullable.");
@@ -130,7 +131,14 @@ Check(DataHistory(host).archive.Contains(publicHost) && DataHistory(guest).archi
     "Independent dismissals must leave both native archived copies intact.");
 
 var automatic = new Letter(30) { read = true, arrivalTick = 500 };
-Receive(guest, automatic);
+FactionLetterStack.Deliver([guest, host], guest, () => Receive(Faction.OfPlayer, automatic));
+Check(!DataHistory(host).archive.Contains(automatic) && automatic.received == 1, "Only the offer recipient receives the letter.");
+var restore = FactionLetterStack.Snapshot(DataHistory(guest));
+var rolledBack = new Letter(31);
+FactionLetterStack.Deliver([host, guest], guest, () => Receive(Faction.OfPlayer, rolledBack));
+restore();
+Check(!DataHistory(guest).archive.Contains(rolledBack) && Find.LetterStack.letters.SequenceEqual([automatic]),
+    "Rollback restores both the live letter list and the native archive.");
 var guestSave = SaveHistory(DataHistory(guest));
 Check(guestSave.Element("mpPendingLetters")!.Elements("li").Single().Value == "Letter_30",
     "Pending save entries must use native Letter_ IDs and reference look mode.");

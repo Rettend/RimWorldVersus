@@ -147,6 +147,7 @@ Lord CreateIncident(IncidentWorker worker, Faction receiver)
     return created;
 }
 
+CreateIncident(new IncidentWorker_TraderCaravanArrival { def = IncidentDefOf.TraderCaravanArrival }, resident);
 var visitingLord = CreateIncident(visitorWorker, resident);
 var raidingLord = CreateIncident(raidWorker, owner);
 ResetContext();
@@ -389,6 +390,9 @@ ResetContext(resident, owner);
 var creationParms = new IncidentParms { target = map, faction = npc };
 using (SharedMapIncidentContext.EnterIncident(visitorWorker, creationParms))
 {
+    using (SharedMapIncidentContext.Suppress())
+        Check(SharedMapIncidentContext.ReceivingFaction(map) == null, "Nested quest signals cannot borrow the incident receiver.");
+    Context(resident);
     using (SharedMapIncidentContext.EnterLord(visitingLord)) map.lordManager.AddLord(executionCreated);
     using (SharedMapIncidentContext.EnterLord(untrackedLord)) map.lordManager.AddLord(suppressedCreated);
     Context(resident);

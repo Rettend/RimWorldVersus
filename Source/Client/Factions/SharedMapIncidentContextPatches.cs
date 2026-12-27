@@ -19,6 +19,7 @@ internal static class SharedMapIncidentContextWorkerPatch
         // the incoming storyteller's faction and map managers. This ordering
         // does not depend on equal-priority prefixes on the outer method.
         yield return AccessTools.DeclaredMethod(typeof(IncidentWorker_VisitorGroup), "TryExecuteWorker");
+        yield return AccessTools.DeclaredMethod(typeof(IncidentWorker_TraderCaravanArrival), "TryExecuteWorker");
         yield return AccessTools.DeclaredMethod(typeof(IncidentWorker_RaidEnemy), "TryExecuteWorker");
     }
 

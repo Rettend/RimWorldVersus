@@ -7,13 +7,13 @@ using Multiplayer.Common.Networking.Packet;
 
 namespace Multiplayer.Common;
 
-public readonly record struct ColonyOwner(string Name, ulong SteamId)
+public readonly record struct ColonyOwner(string Name, ulong SteamId, bool Retired = false)
 {
     public ColonyOwner(ServerPlayer player) : this(player.Username, player.steamId) { }
 
-    public bool Matches(ColonyOwner other) => SteamId != 0 && other.SteamId != 0
+    public bool Matches(ColonyOwner other) => !Retired && !other.Retired && (SteamId != 0 && other.SteamId != 0
         ? SteamId == other.SteamId
-        : Name.Length > 0 && Name == other.Name;
+        : !string.IsNullOrEmpty(Name) && Name == other.Name);
 
     public void Write(ByteWriter writer)
     {
@@ -28,6 +28,7 @@ public class FactionOwnership(MultiplayerServer server)
 {
     public readonly SortedDictionary<int, ColonyOwner> owners = new();
     readonly Dictionary<int, ColonyOwner> pending = new();
+    readonly Dictionary<int, int> restoredTransfers = new();
     private int Spectator => server.worldData.spectatorFactionId;
 
     public int Home(ServerPlayer player) => Home(new ColonyOwner(player));
@@ -37,6 +38,9 @@ public class FactionOwnership(MultiplayerServer server)
         return owners.Reverse().Where(pair => pair.Value.Matches(owner))
             .Select(pair => pair.Key).DefaultIfEmpty(Spectator).First();
     }
+
+    internal bool Controls(ServerPlayer player) => player.FactionId == Spectator ||
+        owners.TryGetValue(player.FactionId, out var owner) && owner.Matches(new ColonyOwner(player));
 
     internal void RestoreStandalone(byte[] save)
     {
@@ -55,7 +59,8 @@ public class FactionOwnership(MultiplayerServer server)
                 if (!int.TryParse(entry["factionId"]?.InnerText, out int id) || legacy && owners.ContainsKey(id))
                     continue;
                 ulong.TryParse(entry["steamId"]?.InnerText, out var steam);
-                owners[id] = new ColonyOwner(entry[legacy ? "creatorName" : "name"]?.InnerText ?? "", steam);
+                bool.TryParse(entry["retired"]?.InnerText, out var retired);
+                owners[id] = new ColonyOwner(entry[legacy ? "creatorName" : "name"]?.InnerText ?? "", steam, retired);
             }
         }
     }
@@ -66,7 +71,11 @@ public class FactionOwnership(MultiplayerServer server)
         if (cmd.type == CommandType.CreateFaction)
             pending[cmd.sequence] = ColonyOwner.Read(reader);
         else if (cmd.type == CommandType.TransferFaction)
-            owners[reader.ReadInt32()] = ColonyOwner.Read(reader);
+        {
+            int id = reader.ReadInt32();
+            owners[id] = ColonyOwner.Read(reader);
+            restoredTransfers[id] = cmd.sequence;
+        }
     }
 
     internal void Assign(int factionId, ColonyOwner target)
@@ -100,9 +109,18 @@ public class FactionOwnership(MultiplayerServer server)
         if (reporter != authority || !pending.TryGetValue(sequence, out var owner))
             return;
         pending.Remove(sequence);
-        if (factionId < 0 || factionId == Spectator || owners.ContainsKey(factionId))
+        // Standalone loads transfers before the first client replays and confirms earlier creations.
+        bool TransferredLater(int id) => restoredTransfers.TryGetValue(id, out int transfer) && transfer > sequence;
+        if (factionId < 0 || factionId == Spectator || owners.ContainsKey(factionId) && !TransferredLater(factionId))
             return;
 
+        foreach (var old in owners.Where(pair => pair.Value.Matches(owner) && !TransferredLater(pair.Key)).ToArray())
+        {
+            owners[old.Key] = old.Value with { Retired = true };
+            foreach (var occupant in server.playerManager.Players.Where(p => p.FactionId == old.Key))
+                Switch(occupant, Spectator);
+        }
+        if (TransferredLater(factionId)) return;
         owners.Add(factionId, owner);
         var player = server.playerManager.Players.FirstOrDefault(p => p.hasJoined && owner.Matches(new ColonyOwner(p)));
         if (player != null)
@@ -116,11 +134,13 @@ public class FactionOwnership(MultiplayerServer server)
 
         if (server.settings.multifaction && factionId != Spectator)
         {
-            if (!owners.TryGetValue(factionId, out var current))
+            if (!owners.TryGetValue(factionId, out var current) || current.Retired)
                 return false;
             var target = new ColonyOwner(player);
             if (transfer && sender.IsHost)
             {
+                if (pending.Values.Any(p => p.Matches(current) || p.Matches(target)))
+                    return false;
                 Assign(factionId, target);
                 foreach (var other in server.playerManager.Players.Where(p => p != player && p.FactionId == factionId))
                     Switch(other, Spectator);

@@ -10,6 +10,7 @@
   <ItemGroup>
     <Reference Include="Assembly-CSharp" HintPath="$(ManagedDir)\Assembly-CSharp.dll" Private="false" />
     <Reference Include="UnityStubs" HintPath="$(ManagedDir)\UnityStubs.dll" Private="false" />
+    <Compile Include="..\..\Source\Client\Factions\RelationOffers.cs" Link="RelationOffers.cs" />
     <Compile Include="..\..\Source\Client\Factions\SharedMapDoorDefaults.cs" Link="SharedMapDoorDefaults.cs" />
   </ItemGroup>
   <Target Name="WriteGameReferencePath" AfterTargets="Build">

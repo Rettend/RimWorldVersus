@@ -68,17 +68,15 @@ internal sealed class IncidentMapContext : IDisposable
         }
         catch
         {
-            if (scope.timeContext)
-                AsyncTimeComp.tickingMap = scope.previousTickingMap;
             try
             {
-                // A failed manager setter inside PushFaction may have pushed
-                // the faction before PreContext could finish entering time.
                 while (FactionContext.stack.Count > factionDepth)
                     FactionExtensions.PopFaction();
             }
             finally
             {
+                if (scope.timeContext)
+                    AsyncTimeComp.tickingMap = scope.previousTickingMap;
                 try { scope.managers?.Dispose(); }
                 finally { scope.Release(); }
             }

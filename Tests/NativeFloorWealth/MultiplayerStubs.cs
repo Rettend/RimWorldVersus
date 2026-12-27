@@ -21,11 +21,18 @@ namespace Multiplayer.Client
 
     internal sealed class GameComp { internal bool multifaction = true; }
 
+    internal sealed class FactionMapData
+    {
+        internal int factionId;
+        internal AreaManager areaManager;
+        internal HaulDestinationManager haulDestinationManager;
+    }
+
     internal sealed class MultiplayerMapComp(Map map)
     {
         internal Map map = map;
         internal TerrainOwnership terrainOwnership;
-        internal SortedDictionary<int, object> factionData = new();
+        internal SortedDictionary<int, FactionMapData> factionData = new();
         internal int selectedFaction;
         internal Dictionary<WealthWatcher, Faction> watchers = new();
     }
@@ -39,6 +46,11 @@ namespace Multiplayer.Client
 
 namespace Multiplayer.Client.Factions
 {
+    internal static class SharedMapIncidentContext
+    {
+        internal static bool IsSharedResident(Map map, Faction faction) => map.MpComp().factionData.Count > 1;
+    }
+
     internal static class NativeMapIncidentState
     {
         internal static Faction WealthFaction(WealthWatcher watcher) => watcher.map.MpComp()?.watchers.GetValueOrDefault(watcher);

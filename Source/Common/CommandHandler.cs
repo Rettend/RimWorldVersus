@@ -24,7 +24,13 @@ namespace Multiplayer.Common
             // policy
             if (sourcePlayer != null)
             {
-                if (cmdType is CommandType.CreateFaction or CommandType.TransferFaction)
+                if (server.settings.multifaction)
+                {
+                    if (!server.factions.Controls(sourcePlayer))
+                        return;
+                    factionId = sourcePlayer.FactionId;
+                }
+                if (cmdType is CommandType.CreateFaction or CommandType.TransferFaction or CommandType.InitPlayerData or CommandType.CreateJoinPoint)
                     return;
                 if (cmdType == CommandType.Sync && data.Length < sizeof(int))
                     return;

@@ -59,11 +59,15 @@ public static class SharedMapFactionArrival
         return null;
     }
 
-    // A Map argument makes this a map command. The old DTO and old new-map
-    // command retain their wire layout. No new ISyncSimple type is introduced.
-    public static void CreateFactionOnMap(Map map, string creatorName, FactionCreationData data, byte[] pawnDraft)
+    public static void LegacyCreateFactionOnMap(Map map, string creatorName, FactionCreationData data, byte[] pawnDraft)
     {
-        if (!Multiplayer.ExecutingCmds)
+        if (AsyncTimeComp.legacyCommand || ColonyCreation.Current != null)
+            CreateFactionOnMap(map, creatorName, data, pawnDraft, Array.Empty<int>());
+    }
+
+    public static void CreateFactionOnMap(Map map, string creatorName, FactionCreationData data, byte[] pawnDraft, int[] relations)
+    {
+        if (!Multiplayer.ExecutingCmds || ColonyCreation.Current == null && !AsyncTimeComp.legacyCommand)
             return;
         var creation = ColonyCreation.Current;
         if (creation != null)
@@ -74,7 +78,9 @@ public static class SharedMapFactionArrival
         }
 
         var scenario = creation == null ? data?.scenarioDef?.scenario : Find.Scenario;
-        if (data == null || scenario?.playerFaction?.factionDef == null || !ValidSettings(data) ||
+        var founder = creation?.Owner ?? new ColonyOwner(creatorName, 0);
+        if (data == null || scenario?.playerFaction?.factionDef == null || !ValidSettings(data, founder) ||
+            !PlayerRelations.ValidChoices(relations) ||
             data.generateMap != (map == null) || !data.startingTile.Valid ||
             data.startingTile.layerId >= 0 && !Find.WorldGrid.PlanetLayers.ContainsKey(data.startingTile.layerId) ||
             !Find.WorldGrid.InBounds(data.startingTile) || map != null && data.startingTile != map.Tile ||
@@ -93,7 +99,7 @@ public static class SharedMapFactionArrival
                 return;
             }
             if (ValidatePawns(pawnDraft, scenario) is { } xml)
-                FactionCreator.QueueNewMap(creation, data, xml);
+                FactionCreator.QueueNewMap(creation, data, xml, relations);
             return;
         }
 
@@ -152,81 +158,79 @@ public static class SharedMapFactionArrival
                 RestoreCommandFaction(); // FactionManager.Add recaches OfPlayer.
             }
 
+            using var creating = new FactionElimination.Creation(faction);
             map.PushFaction(faction, force: true);
             try
             {
-            Current.Game.Scenario = scenario;
-            Current.Game.InitData = new GameInitData
-            {
-                startingPawnCount = 3,
-                startingAndOptionalPawns = draft.pawns,
-                startingPossessions = draft.pawns.ToDictionary(p => p, _ => new List<ThingDefCount>()),
-                startingTile = map.Tile,
-                playerFaction = faction,
-                gameToLoad = FactionCreator.preventSpecialCalculationPathInGenTicksTicksAbs,
-                startedFromEntry = true
-            };
-            // New faction data starts with an empty allow-list. Restore the
-            // vanilla door default, not another player's allow/forbid choices.
-            SharedMapDoorDefaults.Initialize(map.listerThings.AllThings,
-                map.MpComp().GetCustomFactionData(faction).unforbidden);
-            PreparePawns(draft.pawns, faction);
-
-            foreach (var part in scenario.AllParts)
-            {
-                // Scatter belongs to map generation, not another arrival on an existing map.
-                foreach (var thing in part.PlayerStartingThings())
-                    rollback.Track(thing);
-                if (part is ScenPart_ScatterThingsNearPlayerStart near)
+                Current.Game.Scenario = scenario;
+                Current.Game.InitData = new GameInitData
                 {
-                    var thing = ThingMaker.MakeThing(near.thingDef, near.stuff);
-                    thing.stackCount = near.count;
-                    rollback.Track(thing);
-                }
-            }
-            foreach (var pawn in draft.pawns)
-            {
-                StartingPawnUtility.GeneratePossessions(pawn);
-                foreach (var possession in Current.Game.InitData.startingPossessions[pawn])
-                    rollback.Track(StartingPawnUtility.GenerateStartingPossession(possession));
-            }
+                    startingPawnCount = 3,
+                    startingAndOptionalPawns = draft.pawns,
+                    startingPossessions = draft.pawns.ToDictionary(p => p, _ => new List<ThingDefCount>()),
+                    startingTile = map.Tile,
+                    playerFaction = faction,
+                    gameToLoad = FactionCreator.preventSpecialCalculationPathInGenTicksTicksAbs,
+                    startedFromEntry = true
+                };
+                // New faction data starts with an empty allow-list. Restore the
+                // vanilla door default, not another player's allow/forbid choices.
+                SharedMapDoorDefaults.Initialize(map.listerThings.AllThings,
+                    map.MpComp().GetCustomFactionData(faction).unforbidden);
+                PreparePawns(draft.pawns, faction);
 
-            var stacks = new List<Thing>();
-            foreach (var thing in rollback.things.ToList())
-            {
-                while (thing.stackCount > thing.def.stackLimit)
+                foreach (var part in scenario.AllParts)
                 {
-                    var split = thing.SplitOff(thing.def.stackLimit);
-                    rollback.Track(split);
-                    stacks.Add(split);
+                    // Scatter belongs to map generation, not another arrival on an existing map.
+                    foreach (var thing in part.PlayerStartingThings())
+                        rollback.Track(thing);
+                    if (part is ScenPart_ScatterThingsNearPlayerStart near)
+                    {
+                        var thing = ThingMaker.MakeThing(near.thingDef, near.stuff);
+                        thing.stackCount = near.count;
+                        rollback.Track(thing);
+                    }
                 }
-                stacks.Add(thing);
-            }
-            if (stacks.Count > cells.Count)
-                throw new InvalidOperationException("The starting kit does not fit in the validated arrival area.");
+                foreach (var pawn in draft.pawns)
+                {
+                    StartingPawnUtility.GeneratePossessions(pawn);
+                    foreach (var possession in Current.Game.InitData.startingPossessions[pawn])
+                        rollback.Track(StartingPawnUtility.GenerateStartingPossession(possession));
+                }
 
-            for (int i = 0; i < stacks.Count; i++)
-            {
-                var thing = stacks[i];
-                if (thing.def.CanHaveFaction)
-                    thing.SetFactionDirect(faction);
-                GenSpawn.Spawn(thing, cells[i], map);
-                thing.SetForbidden(false, warnOnFail: false);
-            }
-            FloodFillerFog.FloodUnfog(center, map);
-            foreach (var arrival in scenario.AllParts.OfType<ScenPart_PlayerPawnsArriveMethod>())
-                arrival.PostMapGenerate(map); // Starting-pawn thoughts only; never regenerate the map.
-            FactionCreator.InitNewGame(scenario);
-            foreach (var other in Find.FactionManager.AllFactions.Where(f => f.IsPlayer))
-                map.attackTargetsCache.Notify_FactionHostilityChanged(faction, other);
+                var stacks = new List<Thing>();
+                foreach (var thing in rollback.things.ToList())
+                {
+                    while (thing.stackCount > thing.def.stackLimit)
+                    {
+                        var split = thing.SplitOff(thing.def.stackLimit);
+                        rollback.Track(split);
+                        stacks.Add(split);
+                    }
+                    stacks.Add(thing);
+                }
+                if (stacks.Count > cells.Count)
+                    throw new InvalidOperationException("The starting kit does not fit in the validated arrival area.");
 
-            Find.World.GetComponent<SharedMapFactionStarts>().starts.Add(new SharedMapFactionStart
-            {
-                creatorName = creatorName,
-                factionId = faction.loadID,
-                mapId = map.uniqueID,
-                center = center
-            });
+                for (int i = 0; i < stacks.Count; i++)
+                {
+                    var thing = stacks[i];
+                    if (thing.def.CanHaveFaction)
+                        thing.SetFactionDirect(faction);
+                    GenSpawn.Spawn(thing, cells[i], map);
+                    thing.SetForbidden(false, warnOnFail: false);
+                }
+                FloodFillerFog.FloodUnfog(center, map);
+                foreach (var arrival in scenario.AllParts.OfType<ScenPart_PlayerPawnsArriveMethod>())
+                    arrival.PostMapGenerate(map); // Starting-pawn thoughts only; never regenerate the map.
+                FactionCreator.InitNewGame(scenario);
+                Find.World.GetComponent<SharedMapFactionStarts>().starts.Add(new SharedMapFactionStart
+                {
+                    creatorName = creatorName,
+                    factionId = faction.loadID,
+                    mapId = map.uniqueID,
+                    center = center
+                });
             }
             finally
             {
@@ -234,6 +238,8 @@ public static class SharedMapFactionArrival
                 Current.Game.Scenario = previousScenario;
                 map.PopFaction();
             }
+            EstablishColony(faction, founder, relations);
+            creation?.Finish(faction);
         }
         catch (Exception exception)
         {
@@ -257,11 +263,6 @@ public static class SharedMapFactionArrival
             return;
         }
 
-        if (creation != null)
-            creation.Finish(faction);
-        else
-            ColonyOwnership.Instance.Set(faction.loadID, new ColonyOwner(creatorName, 0));
-
         if (TickPatch.currentExecutingCmdIssuedBySelf)
         {
             var session = Multiplayer.session;
@@ -284,6 +285,23 @@ public static class SharedMapFactionArrival
                 finally { Rand.PopState(); }
             });
         }
+    }
+
+    internal static void EstablishColony(Faction faction, ColonyOwner owner, int[] relations)
+    {
+        foreach (var loaded in Find.Maps)
+        {
+            var cache = loaded.attackTargetsCache;
+            cache.Notify_FactionAdded(faction);
+            var hostile = cache.TargetsHostileToFaction(faction);
+            hostile.Clear();
+            foreach (var target in cache.allTargets)
+                if (target.Thing.HostileTo(faction))
+                    hostile.Add(target);
+        }
+
+        var retired = ColonyOwnership.Instance.SetFounder(faction, owner);
+        PlayerRelations.Current.Establish(faction, retired, relations);
     }
 
     static System.Xml.XmlDocument ValidatePawns(byte[] draft, Scenario scenario)
@@ -353,10 +371,10 @@ public static class SharedMapFactionArrival
         return true;
     }
 
-    static bool ValidSettings(FactionCreationData data)
+    static bool ValidSettings(FactionCreationData data, ColonyOwner founder)
     {
         if (string.IsNullOrWhiteSpace(data.factionName) || data.factionName.Length > 40 ||
-            data.factionName.Any(char.IsControl) || Find.FactionManager.AllFactions.Any(f => f.Name == data.factionName))
+            data.factionName.Any(char.IsControl) || ColonyOwnership.Instance.NameTaken(data.factionName, founder))
             return false;
         for (int i = 0; i < 4; i++)
             if (!(data.factionColor[i] >= 0f && data.factionColor[i] <= 1f))

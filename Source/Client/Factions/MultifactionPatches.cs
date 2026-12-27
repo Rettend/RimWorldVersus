@@ -298,44 +298,16 @@ static class PawnChangeRelationGizmo
         foreach (var gizmo in gizmos)
             yield return gizmo;
 
-        if (Multiplayer.Client == null || Multiplayer.RealPlayerFaction == Multiplayer.WorldComp.spectatorFaction)
-            yield break;
-
-        if (__instance.Faction is { IsPlayer: true } && __instance.Faction != Faction.OfPlayer)
+        if (PlayerRelations.CanNegotiate(Faction.OfPlayer, __instance.Faction))
         {
             var otherFaction = __instance.Faction;
-
             yield return new Command_Action
             {
-                defaultLabel = "Change faction relation",
+                defaultLabel = "MpVersusRelations".Translate(),
                 icon = MultiplayerStatic.ChangeRelationIcon,
-                action = () =>
-                {
-                    List<FloatMenuOption> list = new List<FloatMenuOption>
-                    {
-                        new(FactionRelationKind.Hostile.ToString(), () =>
-                        {
-                            SetRelation(otherFaction, FactionRelationKind.Hostile);
-                        }),
-                        new(FactionRelationKind.Neutral.ToString(), () =>
-                        {
-                            SetRelation(otherFaction, FactionRelationKind.Neutral);
-                        })
-                    };
-
-                    Find.WindowStack.Add(new FloatMenu(list));
-                }
+                action = () => RelationMenu.Open(otherFaction)
             };
         }
-    }
-
-    [SyncMethod]
-    static void SetRelation(Faction other, FactionRelationKind kind)
-    {
-        Faction.OfPlayer.SetRelation(new FactionRelation(other, kind));
-
-        foreach (Map map in Find.Maps)
-            map.attackTargetsCache.Notify_FactionHostilityChanged(Faction.OfPlayer, other);
     }
 }
 
@@ -410,9 +382,11 @@ static class GetNaturalGoodwillPatch
 [HarmonyPatch(typeof(GoodwillSituationManager), nameof(GoodwillSituationManager.GetMaxGoodwill))]
 static class GetMaxGoodwillPatch
 {
-    static bool Prefix(Faction other)
+    static bool Prefix(Faction other, ref int __result)
     {
-        return other is not { IsPlayer: true };
+        if (other is not { IsPlayer: true }) return true;
+        if (PlayerRelations.Active) __result = 100;
+        return false;
     }
 }
 

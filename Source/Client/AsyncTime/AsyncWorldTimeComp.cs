@@ -178,20 +178,50 @@ public class AsyncWorldTimeComp : IExposable, ITickable
         LoggingByteReader data = new LoggingByteReader(cmd.data);
         data.Log.Node($"{cmdType} Global");
 
-        TickPatch.currentExecutingCmdIssuedBySelf = cmd.IsIssuedBySelf() && !TickPatch.Simulating;
-        TickPatch.currentExecutingCmdType = cmdType;
+        try
+        {
+            TickPatch.currentExecutingCmdIssuedBySelf = cmd.IsIssuedBySelf() && !TickPatch.Simulating;
+            TickPatch.currentExecutingCmdType = cmdType;
+            TickPatch.currentExecutingCmdFaction = cmd.GetFaction();
 
-        PreContext();
-        FactionExtensions.PushFaction(null, cmd.GetFaction());
+            PreContext();
+            int depth = FactionContext.stack.Count;
+            try
+            {
+                FactionExtensions.PushFaction(null, TickPatch.currentExecutingCmdFaction);
+                ExecuteInContext(cmd, cmdType, data);
+            }
+            finally
+            {
+                try
+                {
+                    while (FactionContext.stack.Count > depth)
+                        FactionExtensions.PopFaction();
+                }
+                finally { PostContext(); }
+            }
+        }
+        finally
+        {
+            TickPatch.currentExecutingCmdIssuedBySelf = false;
+            TickPatch.currentExecutingCmdType = null;
+            TickPatch.currentExecutingCmdFaction = null;
+        }
 
+        Multiplayer.game.sync.TryAddCommandRandomState(randState);
+        if (cmdType != CommandType.GlobalTimeSpeed)
+            Multiplayer.ReaderLog.AddCurrentNode(data);
+    }
+
+    private void ExecuteInContext(ScheduledCommand cmd, CommandType cmdType, LoggingByteReader data)
+    {
         bool prevDevMode = Prefs.data.devMode;
         var prevGodMode = DebugSettings.godMode;
-        Multiplayer.GameComp.playerData.GetValueOrDefault(cmd.playerId)?.SetContext();
-
         var randCalls1 = DeferredStackTracing.randCalls;
 
         try
         {
+            Multiplayer.GameComp.playerData.GetValueOrDefault(cmd.playerId)?.SetContext();
             if (cmdType == CommandType.CreateFaction)
                 ColonyCreation.Execute(cmd, data);
             if (cmdType == CommandType.TransferFaction)
@@ -270,16 +300,6 @@ public class AsyncWorldTimeComp : IExposable, ITickable
 
             MpLog.Debug($"rand calls {DeferredStackTracing.randCalls - randCalls1}");
             MpLog.Debug("rand state " + Rand.StateCompressed);
-
-            FactionExtensions.PopFaction();
-            PostContext();
-            TickPatch.currentExecutingCmdIssuedBySelf = false;
-            TickPatch.currentExecutingCmdType = null;
-
-            Multiplayer.game.sync.TryAddCommandRandomState(randState);
-
-            if (cmdType != CommandType.GlobalTimeSpeed)
-                Multiplayer.ReaderLog.AddCurrentNode(data);
         }
     }
 

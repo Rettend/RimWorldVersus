@@ -32,6 +32,7 @@ namespace RimWorld
     public class Archive
     {
         public List<Letter> letters = new();
+        public List<Letter> ArchivablesListForReading => letters;
         public bool Contains(Letter letter) => letters.Contains(letter);
     }
 }

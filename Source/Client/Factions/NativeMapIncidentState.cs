@@ -106,6 +106,7 @@ internal static class NativeMapIncidentState
         map.designationManager == data.designationManager && map.areaManager == data.areaManager &&
         map.zoneManager == data.zoneManager && map.planManager == data.planManager &&
         map.storyState == data.storyState && map.damageWatcher == data.damageWatcher && map.wealthWatcher == data.wealthWatcher &&
+        map.dangerWatcher == data.dangerWatcher &&
         map.haulDestinationManager == data.haulDestinationManager && map.listerHaulables == data.listerHaulables &&
         map.resourceCounter == data.resourceCounter && map.listerFilthInHomeArea == data.listerFilthInHomeArea &&
         map.listerMergeables == data.listerMergeables;

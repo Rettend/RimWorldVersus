@@ -84,8 +84,12 @@ public class StandalonePersistenceTest
         using (var gzip = new System.IO.Compression.GZipStream(buffer, System.IO.Compression.CompressionMode.Compress, true))
             gzip.Write("""
                 <savegame><game><world><components>
-                  <li><versusColonyOwners><li><factionId>10</factionId><name>original</name><steamId>5678</steamId></li></versusColonyOwners></li>
+                  <li><versusColonyOwners>
+                    <li><factionId>10</factionId><name>original</name><steamId>5678</steamId></li>
+                    <li><factionId>9</factionId><name>guest</name><retired>True</retired></li>
+                  </versusColonyOwners></li>
                   <li><sharedMapFactionStarts>
+                    <li><factionId>9</factionId><creatorName>guest</creatorName></li>
                     <li><factionId>10</factionId><creatorName>old name</creatorName></li>
                     <li><factionId>12</factionId><creatorName>guest</creatorName></li>
                   </sharedMapFactionStarts></li>
@@ -99,6 +103,7 @@ public class StandalonePersistenceTest
         persistence.WriteJoinPoint(server.worldData, 10);
         var loaded = MultiplayerServer.instance = new MultiplayerServer(server.settings) { IsStandaloneServer = true };
         persistence.LoadInto(loaded);
+        Assert.That(loaded.factions.owners[9].Retired, Is.True);
         Assert.That(loaded.factions.Home(new ColonyOwner("renamed", 5678)), Is.EqualTo(10));
         Assert.That(loaded.factions.Home(new ColonyOwner("new name", 0)), Is.EqualTo(12));
         Assert.That(loaded.factions.Home(new ColonyOwner("guest", 0)), Is.EqualTo(loaded.worldData.spectatorFactionId));

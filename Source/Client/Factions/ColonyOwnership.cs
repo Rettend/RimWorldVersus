@@ -23,7 +23,24 @@ public class ColonyOwnership(World world) : WorldComponent(world)
     internal void Set(int factionId, ColonyOwner owner)
     {
         owners.RemoveAll(entry => entry.factionId == factionId);
-        owners.Add(new SavedOwner { factionId = factionId, name = owner.Name, steamId = owner.SteamId });
+        owners.Add(new SavedOwner { factionId = factionId, name = owner.Name, steamId = owner.SteamId, retired = owner.Retired });
+    }
+
+    internal bool Retired(int factionId) => owners.Any(entry => entry.factionId == factionId && entry.retired);
+
+    internal System.Action Snapshot()
+    {
+        var before = owners.ToList();
+        return () => owners = before;
+    }
+
+    internal List<int> SetFounder(Faction faction, ColonyOwner owner)
+    {
+        var previous = owners.Where(e => e.Owner.Matches(owner)).OrderBy(e => e.factionId).ToList();
+        foreach (var entry in previous)
+            Set(entry.factionId, entry.Owner with { Retired = true });
+        Set(faction.loadID, owner);
+        return previous.Select(e => e.factionId).ToList();
     }
 
     internal void InitializeHost(MultiplayerServer server, ColonyOwner host)
@@ -43,13 +60,18 @@ public class ColonyOwnership(World world) : WorldComponent(world)
         }
     }
 
+    internal bool NameTaken(string name, ColonyOwner founder) =>
+        Find.FactionManager.AllFactions.Any(f => f.Name == name &&
+            (!FactionElimination.IsEliminated(f) || !owners.Any(e => e.factionId == f.loadID &&
+                (e.Owner with { Retired = false }).Matches(founder))));
+
     internal bool OwnsColonyOn(ColonyOwner owner, Map map) =>
         owners.Any(entry => entry.Owner.Matches(owner) && Find.FactionManager.GetById(entry.factionId) is { } faction &&
             SharedMapFactionArrival.IsFactionMap(faction, map));
 
     internal bool HasLivingColony(ColonyOwner owner) =>
-        owners.Any(entry => entry.Owner.Matches(owner) && PawnsFinder.AllMapsAndWorld_Alive.Any(p =>
-            p.Faction?.loadID == entry.factionId && p.RaceProps.Humanlike && !p.Dead));
+        owners.Any(entry => entry.Owner.Matches(owner) && Find.FactionManager.GetById(entry.factionId) is { } faction &&
+            !FactionElimination.IsEliminated(faction));
 
     internal static void ApplyLocalFaction()
     {
@@ -71,13 +93,15 @@ public class ColonyOwnership(World world) : WorldComponent(world)
         public int factionId;
         public string name;
         public ulong steamId;
-        public ColonyOwner Owner => new(name ?? "", steamId);
+        public bool retired;
+        public ColonyOwner Owner => new(name ?? "", steamId, retired);
 
         public void ExposeData()
         {
             Scribe_Values.Look(ref factionId, "factionId");
             Scribe_Values.Look(ref name, "name");
             Scribe_Custom.LookULong(ref steamId, "steamId");
+            Scribe_Values.Look(ref retired, "retired");
         }
     }
 }
@@ -104,9 +128,8 @@ sealed class ColonyCreation(ScheduledCommand command, ColonyOwner owner)
 
     internal void Finish(Faction faction)
     {
+        if (complete) return;
         complete = true;
-        if (faction != null)
-            ColonyOwnership.Instance.Set(faction.loadID, Owner);
 
         if (Multiplayer.IsReplay)
             return;

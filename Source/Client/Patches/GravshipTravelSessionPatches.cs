@@ -181,9 +181,9 @@ namespace Multiplayer.Client.Patches
             yield return AccessTools.Method(typeof(WorldComponent_GravshipController), nameof(WorldComponent_GravshipController.InitiateLanding));
         }
 
-        static void Postfix()
+        static void Postfix(bool __runOriginal)
         {
-            if (Multiplayer.Client == null) return;
+            if (Multiplayer.Client == null || !__runOriginal) return;
 
             GravshipTravelUtils.StartFreeze();
         }

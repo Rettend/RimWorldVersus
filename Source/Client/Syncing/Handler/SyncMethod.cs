@@ -179,6 +179,8 @@ namespace Multiplayer.Client
             if (context.HasFlag(SyncContext.WorldSelected) && cancelIfNoSelectedWorldObjects && Find.WorldSelector.selected.Count == 0)
                 return;
 
+            if (!Factions.CommandOwnership.Method(method, target, args, context.HasFlag(SyncContext.MapSelected))) return;
+
             beforeCall?.Invoke(target, args);
 
             MpLog.Debug($"Invoked {method} on {target} with {args.Length} params {args.ToStringSafeEnumerable()}");

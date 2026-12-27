@@ -1,10 +1,25 @@
 using System.Linq;
 using HarmonyLib;
+using Multiplayer.Client.Factions;
 using RimWorld;
 using Verse;
 
 namespace Multiplayer.Client
 {
+    [HarmonyPatch(typeof(Building_Door), nameof(Building_Door.PawnCanOpen))]
+    static class AlliedDoors
+    {
+        internal static bool Allowed(Building_Door door, Faction faction) =>
+            faction.RelationKindWith(door.Faction) == FactionRelationKind.Ally &&
+            (door.compForbiddable == null || door.Map.MpComp().GetCustomFactionData(door.Faction).unforbidden.Contains(door));
+
+        static void Postfix(Building_Door __instance, Pawn p, ref bool __result)
+        {
+            if (__result && __instance.Spawned && PlayerRelations.Pair(__instance.Faction, p.Faction))
+                __result = Allowed(__instance, p.Faction);
+        }
+    }
+
     // todo handle conversion to singleplayer and PostSplitOff
 
     [HarmonyPatch(typeof(ForbidUtility), nameof(ForbidUtility.IsForbidden),
@@ -31,6 +46,12 @@ namespace Multiplayer.Client
             if(!t.Spawned)
             {
                 __result = false;
+                return false;
+            }
+
+            if (t is Building_Door door && PlayerRelations.Pair(door.Faction, faction))
+            {
+                __result = !AlliedDoors.Allowed(door, faction);
                 return false;
             }
 

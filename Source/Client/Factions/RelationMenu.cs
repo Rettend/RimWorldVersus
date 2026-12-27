@@ -1,0 +1,73 @@
+using System.Collections.Generic;
+using System.Linq;
+using RimWorld;
+using UnityEngine;
+using Verse;
+using Response = Multiplayer.Client.Factions.RelationOffers.Action;
+
+namespace Multiplayer.Client.Factions;
+
+static class RelationMenu
+{
+    static readonly FactionRelationKind[] kinds = { FactionRelationKind.Ally, FactionRelationKind.Neutral, FactionRelationKind.Hostile };
+
+    static string Label(FactionRelationKind kind) => kind.GetLabelCap().Colorize(kind.GetColor());
+
+    static string Choice(FactionRelationKind kind, FactionRelationKind current) => kind switch
+    {
+        FactionRelationKind.Ally => "MpVersusOfferAlliance",
+        FactionRelationKind.Hostile => "MpVersusDeclareWar",
+        _ => current == FactionRelationKind.Hostile ? "MpVersusOfferPeace" : "MpVersusEndAlliance"
+    };
+
+    public static void Draw(Rect rect, Faction other)
+    {
+        var actor = Faction.OfPlayer;
+        var incoming = PlayerRelations.Current.offers.Pending(other, actor);
+        var outgoing = PlayerRelations.Current.offers.Pending(actor, other);
+        var label = Label(actor.RelationKindWith(other));
+        if (incoming != null)
+            label += "   " + (incoming.kind == FactionRelationKind.Ally ? "MpVersusAllianceOffer" : "MpVersusPeaceOffer").Translate();
+        if (outgoing != null)
+            label += "   " + (outgoing.kind == FactionRelationKind.Ally ? "MpVersusAllianceSent" : "MpVersusPeaceSent").Translate();
+        if (Widgets.ButtonText(rect, label)) Open(other);
+    }
+
+    public static void Open(Faction other)
+    {
+        var actor = Faction.OfPlayer;
+        if (!PlayerRelations.CanNegotiate(actor, other)) return;
+        var options = new List<FloatMenuOption>();
+        var incoming = PlayerRelations.Current.offers.Pending(other, actor);
+        var outgoing = PlayerRelations.Current.offers.Pending(actor, other);
+        void Add(string key, FactionRelationKind kind, Response action)
+        {
+            options.Add(new FloatMenuOption(action is Response.Choose or Response.Accept
+                    ? key.Translate().ToString().Colorize(kind.GetColor()) : key.Translate().ToString(),
+                () => PlayerRelations.Respond(other, kind, action)));
+        }
+        if (incoming != null)
+        {
+            Add(incoming.kind == FactionRelationKind.Ally ? "MpVersusAcceptAlliance" : "MpVersusAcceptPeace", incoming.kind, Response.Accept);
+            Add("MpVersusDecline", incoming.kind, Response.Decline);
+        }
+        if (outgoing != null) Add("MpVersusWithdraw", outgoing.kind, Response.Withdraw);
+        var current = actor.RelationKindWith(other);
+        foreach (var kind in kinds)
+            if (kind != current && kind != incoming?.kind && kind != outgoing?.kind)
+                Add(Choice(kind, current), kind, Response.Choose);
+        Find.WindowStack.Add(new FloatMenu(options));
+    }
+
+    public static void Setup(Rect rect, Faction[] players, int[] choices)
+    {
+        if (!Widgets.ButtonText(new Rect(rect.center.x - 75f, rect.y, 170f, 32f), "MpVersusRelations".Translate())) return;
+        var options = players.Select((player, index) => new FloatMenuOption(
+            player.Name + ": " + Label((FactionRelationKind)choices[index]),
+            () => Find.WindowStack.Add(new FloatMenu(kinds.Select(kind => new FloatMenuOption(
+                kind == FactionRelationKind.Neutral ? Label(kind) :
+                    Choice(kind, FactionRelationKind.Neutral).Translate().ToString().Colorize(kind.GetColor()),
+                () => choices[index] = (int)kind)).ToList())))).ToList();
+        if (options.Count > 0) Find.WindowStack.Add(new FloatMenu(options));
+    }
+}

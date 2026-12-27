@@ -17,6 +17,7 @@ namespace Multiplayer.Client
     {
         public static Map tickingMap;
         public static Map executingCmdMap;
+        internal static bool legacyCommand;
 
         public float TickRateMultiplier(TimeSpeed speed)
         {
@@ -111,13 +112,13 @@ namespace Multiplayer.Client
 
         public void Tick()
         {
+            var previous = tickingMap;
             tickingMap = map;
-            PreContext();
-
-            //SimpleProfiler.Start();
-
+            bool entered = false;
             try
             {
+                PreContext();
+                entered = true;
                 map.MapPreTick();
                 mapTicks++;
                 Find.TickManager.ticksGameInt = mapTicks;
@@ -135,7 +136,8 @@ namespace Multiplayer.Client
                 TickMapSessions();
 
                 Find.Storyteller.StorytellerTick();
-                Find.StoryWatcher.StoryWatcherTick();
+                if (!Multiplayer.GameComp.multifaction)
+                    Find.StoryWatcher.StoryWatcherTick();
 
                 QuestManagerTickAsyncTime();
 
@@ -149,12 +151,16 @@ namespace Multiplayer.Client
             }
             finally
             {
-                PostContext();
-                Multiplayer.game.sync.TryAddMapRandomState(map.uniqueID, randState);
-                eventCount++;
-                tickingMap = null;
-
-                //SimpleProfiler.Pause();
+                try
+                {
+                    if (entered)
+                    {
+                        PostContext();
+                        Multiplayer.game.sync.TryAddMapRandomState(map.uniqueID, randState);
+                        eventCount++;
+                    }
+                }
+                finally { tickingMap = previous; }
             }
         }
 
@@ -175,33 +181,62 @@ namespace Multiplayer.Client
             map.glowGrid.GlowGridUpdate_First();
         }
 
-        private readonly Stack<TimeSnapshot?> prevTimes = new();
+        private readonly Stack<TimeSnapshot> prevTimes = new();
+        internal bool InContext => prevTimes.Count != 0;
 
         public void PreContext(Faction receivingFaction = null)
         {
-            map.PushFaction(
-                receivingFaction ?? (!Multiplayer.GameComp.multifaction || map.ParentFaction is { IsPlayer: true }
-                    ? map.ParentFaction
-                    : Multiplayer.WorldComp.spectatorFaction),
-                force: true);
+            int depth = FactionContext.stack.Count;
+            var previous = TimeSnapshot.Current();
+            bool randomPushed = false;
+            try
+            {
+                map.PushFaction(
+                    receivingFaction ?? (!Multiplayer.GameComp.multifaction || map.ParentFaction is { IsPlayer: true }
+                        ? map.ParentFaction
+                        : Multiplayer.WorldComp.spectatorFaction),
+                    force: true);
 
-            prevTimes.Push(TimeSnapshot.GetAndSetFromMap(map));
-
-            Rand.PushState();
-            Rand.StateCompressed = randState;
-
-            // Reset the effects of SkyManager.SkyManagerUpdate
-            map.skyManager.curSkyGlowInt = map.skyManager.CurrentSkyTarget().glow;
+                TimeSnapshot.GetAndSetFromMap(map);
+                Rand.PushState();
+                randomPushed = true;
+                Rand.StateCompressed = randState;
+                map.skyManager.curSkyGlowInt = map.skyManager.CurrentSkyTarget().glow;
+                prevTimes.Push(previous);
+            }
+            catch
+            {
+                try
+                {
+                    if (randomPushed)
+                        Rand.PopState();
+                }
+                finally
+                {
+                    try { previous.Set(); }
+                    finally
+                    {
+                        while (FactionContext.stack.Count > depth)
+                            map.PopFaction();
+                    }
+                }
+                throw;
+            }
         }
 
         public void PostContext()
         {
-            prevTimes.Pop()?.Set();
-
-            randState = Rand.StateCompressed;
-            Rand.PopState();
-
-            map.PopFaction();
+            var previous = prevTimes.Pop();
+            try
+            {
+                try { randState = Rand.StateCompressed; }
+                finally { Rand.PopState(); }
+            }
+            finally
+            {
+                try { previous.Set(); }
+                finally { map.PopFaction(); }
+            }
         }
 
         public void ExposeData()
@@ -241,9 +276,52 @@ namespace Multiplayer.Client
             TickPatch.currentExecutingCmdIssuedBySelf = cmd.IsIssuedBySelf() && !TickPatch.Simulating;
             TickPatch.currentExecutingCmdType = cmdType;
 
-            PreContext();
-            map.PushFaction(cmd.GetFaction(), force: true);
+            bool entered = false;
+            int depth = FactionContext.stack.Count;
+            try
+            {
+                legacyCommand = cmd.sequence == 0;
+                TickPatch.currentExecutingCmdFaction = cmd.GetFaction();
+                PreContext();
+                entered = true;
+                map.PushFaction(TickPatch.currentExecutingCmdFaction, force: true);
+                ExecuteInContext(cmd, cmdType, data, context);
+            }
+            finally
+            {
+                try
+                {
+                    if (entered)
+                    {
+                        try
+                        {
+                            while (FactionContext.stack.Count > depth + 1)
+                                map.PopFaction();
+                        }
+                        finally { PostContext(); }
+                    }
+                }
+                finally
+                {
+                    TickPatch.currentExecutingCmdIssuedBySelf = false;
+                    TickPatch.currentExecutingCmdType = null;
+                    TickPatch.currentExecutingCmdFaction = null;
+                    legacyCommand = false;
+                    executingCmdMap = null;
+                    if (!keepTheMap)
+                        TrySetCurrentMap(prevMap);
+                    keepTheMap = false;
+                }
+            }
 
+            Multiplayer.game.sync.TryAddCommandRandomState(randState);
+            eventCount++;
+            if (cmdType != CommandType.MapTimeSpeed)
+                Multiplayer.ReaderLog.AddCurrentNode(data);
+        }
+
+        private void ExecuteInContext(ScheduledCommand cmd, CommandType cmdType, LoggingByteReader data, MpContext context)
+        {
             context.map = map;
 
             prevSelected = Find.Selector.selected;
@@ -253,10 +331,9 @@ namespace Multiplayer.Client
 
             bool prevDevMode = Prefs.data.devMode;
             bool prevGodMode = DebugSettings.godMode;
-            Multiplayer.GameComp.playerData.GetValueOrDefault(cmd.playerId)?.SetContext();
-
             try
             {
+                Multiplayer.GameComp.playerData.GetValueOrDefault(cmd.playerId)?.SetContext();
                 if (cmdType == CommandType.CreateFaction)
                     ColonyCreation.Execute(cmd, data);
 
@@ -303,25 +380,6 @@ namespace Multiplayer.Client
                 prevSelected = null;
 
                 Find.MainButtonsRoot.tabs.Notify_SelectedObjectDespawned();
-
-                map.PopFaction();
-                PostContext();
-
-                TickPatch.currentExecutingCmdIssuedBySelf = false;
-                TickPatch.currentExecutingCmdType = null;
-                executingCmdMap = null;
-
-                if (!keepTheMap)
-                    TrySetCurrentMap(prevMap);
-
-                keepTheMap = false;
-
-                Multiplayer.game.sync.TryAddCommandRandomState(randState);
-
-                eventCount++;
-
-                if (cmdType != CommandType.MapTimeSpeed)
-                    Multiplayer.ReaderLog.AddCurrentNode(data);
             }
         }
 
@@ -447,17 +505,45 @@ namespace Multiplayer.Client
 
         private void CacheNothingHappening()
         {
-            nothingHappeningCached = true;
+            nothingHappeningCached = NothingHappening();
+        }
+
+        private bool NothingHappening()
+        {
+            if (!Multiplayer.GameComp.multifaction)
+                return QuietForCurrentFaction();
+
+            foreach (var id in map.MpComp().factionData.Keys)
+            {
+                if (id == Multiplayer.WorldComp.spectatorFaction.loadID)
+                    continue;
+                int depth = FactionContext.stack.Count;
+                try
+                {
+                    map.PushFaction(id);
+                    if (!QuietForCurrentFaction())
+                        return false;
+                }
+                finally
+                {
+                    while (FactionContext.stack.Count > depth)
+                        map.PopFaction();
+                }
+            }
+            return true;
+        }
+
+        private bool QuietForCurrentFaction()
+        {
             var list = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer);
 
             foreach (var pawn in list)
             {
                 if (pawn.HostFaction == null && pawn.RaceProps.Humanlike && pawn.Awake())
-                    nothingHappeningCached = false;
+                    return false;
             }
 
-            if (nothingHappeningCached && map.IsPlayerHome && map.dangerWatcher.DangerRating >= StoryDanger.Low)
-                nothingHappeningCached = false;
+            return !map.IsPlayerHome || map.dangerWatcher.DangerRating < StoryDanger.Low;
         }
 
         public override string ToString()

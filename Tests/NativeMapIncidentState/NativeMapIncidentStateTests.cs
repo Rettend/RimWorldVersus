@@ -24,6 +24,25 @@ foreach (var faction in new[] { owner, resident, visitor })
 Find.FactionManager.ofPlayer = owner;
 Mp.WorldComp.SetFaction(owner);
 
+var quest = new Quest();
+var settlement = new QuestTarget { HasWorldObject = true, WorldObject = new RimWorld.Planet.Settlement { Faction = owner } };
+quest.QuestLookTargets.Add(settlement);
+Check(quest.TryGetPlayerFaction(out var guessed) && guessed == owner, "Unrecorded quests fall back to the settlement.");
+quest.RecordOwner(resident);
+Scribe.mode = LoadSaveMode.Saving;
+quest.ExposeOwner();
+var restoredQuest = new Quest();
+restoredQuest.QuestLookTargets.Add(settlement);
+Scribe.mode = LoadSaveMode.LoadingVars;
+restoredQuest.ExposeOwner();
+Check(restoredQuest.TryGetPlayerFaction(out var recorded) && recorded == resident, "The saved receiver overrides the shared settlement.");
+Scribe.nodes.Clear();
+var oldQuest = new Quest();
+oldQuest.QuestLookTargets.Add(settlement);
+oldQuest.ExposeOwner();
+Check(oldQuest.TryGetPlayerFaction(out var fallback) && fallback == owner, "Missing quest owner fields preserve the legacy guess.");
+Scribe.mode = LoadSaveMode.Inactive;
+
 Map NewMap()
 {
     var map = new Map { ParentFaction = owner };
@@ -46,6 +65,7 @@ Check(captured.damageWatcher == ownerData.damageWatcher, "Capturing the owner pr
 Check(captured.wealthWatcher == ownerData.wealthWatcher, "Capturing the owner preserves its existing native wealth cache.");
 Check(residentData.storyState != ownerData.storyState && residentData.storyState.Target == map, "New factions have separate native story states with the real map target.");
 Check(residentData.damageWatcher != ownerData.damageWatcher, "New factions have separate native damage totals.");
+Check(residentData.dangerWatcher != ownerData.dangerWatcher, "Danger caches are separate for each resident.");
 Check(residentData.wealthWatcher != ownerData.wealthWatcher, "New factions have separate native wealth caches.");
 ownerData.storyState.lastFireTicks["raid"] = 456;
 Check(residentData.storyState.lastFireTicks.Count == 0, "The owner's native cooldown does not enter another faction's state.");
@@ -142,6 +162,7 @@ Check(NativeFactionDamageTaken.Prefix(removedData.damageWatcher, new Thing { Fac
 Mp.game.mapComps.Remove(replacedMap.comp);
 using (NativeMapIncidentState.EnterAllMapManagers(resident))
 {
+    Check(map.dangerWatcher == residentData.dangerWatcher, "A resident selects its own danger cache.");
     Check(map.storyState == residentData.storyState && map.wealthWatcher == residentData.wealthWatcher, "A resident storyteller selects its map's native history and wealth cache.");
     Check(second.zoneManager == second.comp.factionData[resident.loadID].zoneManager, "The same context is selected on other loaded maps for native global reads.");
     using (NativeMapIncidentState.EnterAllMapManagers(owner))

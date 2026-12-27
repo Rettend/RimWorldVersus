@@ -50,6 +50,7 @@ internal static class FloorChecks
         NativeFloorValuesReset.Postfix();
 
         NativeInstructions();
+        LooseItems();
         Lifecycle();
         NativeSetters();
         EntryPoints();
@@ -59,6 +60,43 @@ internal static class FloorChecks
         ZeroValues();
         MixedZeroValues();
         Console.WriteLine($"Passed {checks} floor ownership checks (real native value loop/IL/Scribe; game simulation still requires live verification).");
+    }
+
+    private static void LooseItems()
+    {
+        var comp = Map();
+        var map = comp.map;
+        comp.factionData[12] = new();
+        comp.factionData[15] = new();
+        foreach (var (id, data) in comp.factionData)
+        {
+            data.factionId = id;
+            data.haulDestinationManager = new HaulDestinationManager(map);
+            data.areaManager = New<AreaManager>();
+            data.areaManager.map = map;
+            var home = New<Area_Home>();
+            home.areaManager = data.areaManager;
+            home.innerGrid = new BoolGrid(map);
+            data.areaManager.areas = [home];
+        }
+
+        var residents = comp.factionData.Values.ToList();
+        int Receiver() => LooseItemWealth.Owner(Cell(2), residents);
+        Check(Receiver() == -1, "Unclaimed loose items add no colony wealth.");
+        residents[1].areaManager.Home.InnerGrid[2] = true;
+        Check(Receiver() == 12, "Loose items in a resident's home area belong to it.");
+        residents[0].areaManager.Home.InnerGrid[2] = true;
+        Check(Receiver() == 10, "Overlapping homes count once in stable faction order.");
+        var group = New<SlotGroup>();
+        group.parent = New<Zone_Stockpile>();
+        residents[2].haulDestinationManager.groupGrid[2, 0, 0] = group;
+        Check(Receiver() == 15, "A third colony's stockpile takes precedence over both home areas.");
+        var shelf = New<Building_Storage>();
+        shelf.factionInt = resident;
+        group.parent = shelf;
+        Check(Receiver() == 12, "Shelves use their actual building faction.");
+
+        harmony.CreateClassProcessor(typeof(LooseItemWealth)).Patch();
     }
 
     private static void NativeInstructions()

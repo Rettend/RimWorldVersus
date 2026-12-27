@@ -23,6 +23,7 @@ namespace Multiplayer.Client
         public static int workTicks;
         public static bool currentExecutingCmdIssuedBySelf;
         public static CommandType? currentExecutingCmdType;
+        public static RimWorld.Faction currentExecutingCmdFaction;
         public static bool serverFrozen;
         public static bool serverWaitingForPlayers;
         public static int frozenAt;

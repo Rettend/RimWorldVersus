@@ -58,6 +58,7 @@ public static class FactionCreator
                 creationData.chooseIdeoInfo
             );
 
+            using var creating = new FactionElimination.Creation(newFaction);
             if (creationData.generateMap)
                 using (MpScope.PushFaction(newFaction))
                 {
@@ -89,17 +90,22 @@ public static class FactionCreator
         }, "GeneratingMap", doAsynchronously: true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
     }
 
-    internal static void QueueNewMap(ColonyCreation creation, FactionCreationData data, System.Xml.XmlDocument xml)
+    internal static void QueueNewMap(ColonyCreation creation, FactionCreationData data, System.Xml.XmlDocument xml, int[] relations)
     {
         bool issuer = TickPatch.currentExecutingCmdIssuedBySelf;
+        var session = Multiplayer.session;
         LongEventHandler.QueueLongEvent(() =>
         {
             var scenario = Find.Scenario;
             var previousInit = Current.Game.InitData;
             var time = Multiplayer.AsyncWorldTime;
+            var previousSetup = MapSetup.SetupNextMapFromTickZero;
+            SharedMapCreationRollback rollback = null;
             time.PreContext();
+            int depth = FactionContext.stack.Count;
             try
             {
+                rollback = new SharedMapCreationRollback(null);
                 var placeholder = Find.FactionManager.AllFactions.First(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction);
                 FactionExtensions.PushFaction(null, placeholder, force: true);
                 List<Pawn> pawns;
@@ -107,10 +113,13 @@ public static class FactionCreator
                 try
                 {
                     pawns = SharedMapPawnDraft.Import(xml).pawns;
+                    foreach (var pawn in pawns) rollback.Track(pawn);
                     faction = NewFactionWithIdeo(data.factionName, data.factionColor, scenario.playerFaction.factionDef, data.chooseIdeoInfo);
                 }
                 finally { FactionExtensions.PopFaction(); }
 
+                using var creating = new FactionElimination.Creation(faction);
+                Map newMap;
                 FactionExtensions.PushFaction(null, faction, force: true);
                 try
                 {
@@ -125,29 +134,56 @@ public static class FactionCreator
                     SharedMapFactionArrival.PreparePawns(pawns, faction);
                     foreach (var pawn in pawns)
                         StartingPawnUtility.GeneratePossessions(pawn);
-                    var newMap = GenerateNewMap(data.startingTile, scenario, data.setupNextMapFromTickZero, prepared: true);
-                    foreach (var map in Find.Maps)
-                        foreach (var other in Find.FactionManager.AllFactions.Where(f => f.IsPlayer))
-                            map.attackTargetsCache.Notify_FactionHostilityChanged(other, faction);
+                    newMap = GenerateNewMap(data.startingTile, scenario, data.setupNextMapFromTickZero, prepared: true);
+                    if (newMap == null) throw new InvalidOperationException("Map generation failed.");
                     InitNewGame(scenario);
-                    creation.Finish(faction);
-                    if (issuer)
-                        OnMainThread.Enqueue(() =>
+                }
+                finally
+                {
+                    Current.Game.InitData = previousInit;
+                    FactionExtensions.PopFaction();
+                }
+
+                SharedMapFactionArrival.EstablishColony(faction, creation.Owner, relations);
+                creation.Finish(faction);
+                if (issuer)
+                    OnMainThread.Enqueue(() =>
+                    {
+                        if (session != Multiplayer.session || Multiplayer.IsReplay || !Find.Maps.Contains(newMap)) return;
+                        Rand.PushState();
+                        try
                         {
                             ClearPortraitCacheFromPawnConfigPage();
                             Current.Game.CurrentMap = newMap;
                             InitLocalVisuals(scenario, newMap);
-                        });
-                }
-                finally { FactionExtensions.PopFaction(); }
+                        }
+                        finally { Rand.PopState(); }
+                    });
             }
-            catch
+            catch (Exception error)
             {
-                creation.Finish(null);
-                throw;
+                try
+                {
+                    Current.Game.InitData = previousInit;
+                    while (FactionContext.stack.Count > depth)
+                        FactionExtensions.PopFaction();
+                    rollback?.Rollback();
+                    Log.Error($"Colony creation was rolled back: {error}");
+                    if (issuer)
+                        Messages.Message("MpVersusFactionSetupFailed".Translate(), MessageTypeDefOf.RejectInput, false);
+                }
+                catch (Exception cleanupError)
+                {
+                    SharedMapSetupLock.MarkUnsafeState();
+                    Log.Error($"Colony cleanup was incomplete: {new AggregateException(error, cleanupError)}");
+                    if (issuer)
+                        Messages.Message("MpVersusReloadPreviousSave".Translate(), MessageTypeDefOf.RejectInput, false);
+                }
+                finally { creation.Finish(null); }
             }
             finally
             {
+                MapSetup.SetupNextMapFromTickZero = previousSetup;
                 Current.Game.InitData = previousInit;
                 time.PostContext();
             }
@@ -312,7 +348,7 @@ public static class FactionCreator
 
         foreach (var f in Find.FactionManager.AllFactions.Where(f => f.IsPlayer))
             if (f != faction)
-                faction.SetRelation(new FactionRelation(f, FactionRelationKind.Neutral));
+                PlayerRelations.Initialize(faction, f);
 
         return faction;
     }

@@ -87,7 +87,8 @@ internal static class SharedMapIncidentContext
 
     internal static Scope EnterIncident(IncidentWorker worker, IncidentParms parms)
     {
-        if (worker.def != IncidentDefOf.VisitorGroup && worker.def != IncidentDefOf.RaidEnemy)
+        if (worker.def != IncidentDefOf.VisitorGroup && worker.def != IncidentDefOf.RaidEnemy &&
+            worker.def != IncidentDefOf.TraderCaravanArrival)
             return Suppress();
 
         var map = parms.target as Map;
@@ -133,7 +134,7 @@ internal static class SharedMapIncidentContext
     }
 
     // A nested untracked pawn/Lord must not borrow a different group's receiver.
-    private static Scope Suppress() => current == null ? default : Enter(null, null);
+    internal static Scope Suppress() => current == null ? default : Enter(null, null);
 
     internal static void ExposeReceiver(Lord lord)
     {
@@ -150,7 +151,7 @@ internal static class SharedMapIncidentContext
         Scribe_References.Look(ref receiver.faction, "mpSharedIncidentReceivingFaction");
     }
 
-    private static Scope Enter(Map map, Faction faction, IncidentParms incidentParms = null, Lord lord = null)
+    internal static Scope Enter(Map map, Faction faction, IncidentParms incidentParms = null, Lord lord = null)
     {
         var frame = available;
         if (frame == null)

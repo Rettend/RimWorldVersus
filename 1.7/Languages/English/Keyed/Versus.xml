@@ -3,31 +3,50 @@
   <MpVersusBillOwnerOnly>Only the owning faction can edit bills.</MpVersusBillOwnerOnly>
   <MpVersusFactionSettled>{0} has settled on this map.</MpVersusFactionSettled>
 
-  <MpVersusJoinGameBeforeFactionSetup>Join a Multiplayer game before creating a faction. Rejoin if the game is desynced.</MpVersusJoinGameBeforeFactionSetup>
-  <MpVersusFactionNameRequirement>Choose an unused faction name, 1–40 characters long.</MpVersusFactionNameRequirement>
+  <MpVersusJoinGameBeforeFactionSetup>Join a multiplayer game first. If you’re out of sync, rejoin.</MpVersusJoinGameBeforeFactionSetup>
+  <MpVersusFactionNameRequirement>Choose an available faction name (1–40 characters).</MpVersusFactionNameRequirement>
   <MpVersusEnableMultipleFactions>Enable multiple factions to settle on this map.</MpVersusEnableMultipleFactions>
-  <MpVersusSwitchToSpectator>Switch to spectator before creating a faction.</MpVersusSwitchToSpectator>
+  <MpVersusSwitchToSpectator>Switch to spectator mode first.</MpVersusSwitchToSpectator>
   <MpVersusSelectSurfaceColony>Select an existing player colony on the surface.</MpVersusSelectSurfaceColony>
-  <MpVersusValidUsernameRequired>Set a valid Multiplayer username before creating a faction.</MpVersusValidUsernameRequired>
-  <MpVersusFactionAlreadySettled>You have already settled a faction on an existing map.</MpVersusFactionAlreadySettled>
+  <MpVersusValidUsernameRequired>Choose a valid multiplayer username first.</MpVersusValidUsernameRequired>
+  <MpVersusFactionAlreadySettled>You already have a surviving colony.</MpVersusFactionAlreadySettled>
   <MpVersusPauseBeforeFactionSetup>Pause the world and this map before creating a faction.</MpVersusPauseBeforeFactionSetup>
   <MpVersusPlayerColonistRequired>This map must have at least one player colonist.</MpVersusPlayerColonistRequired>
-  <MpVersusThreeColonistScenarioRequired>Choose a scenario with three colonists and the standard player faction.</MpVersusThreeColonistScenarioRequired>
-  <MpVersusUnsupportedScenarioRule>This scenario rule is not supported on an existing map: {0}.</MpVersusUnsupportedScenarioRule>
-  <MpVersusUnsupportedStartingSupplies>This scenario's starting supplies cannot be used to settle on an existing map.</MpVersusUnsupportedStartingSupplies>
-  <MpVersusNoSafeColonySpace>There is no safe space for another colony on this map. Choose a larger or less crowded map.</MpVersusNoSafeColonySpace>
+  <MpVersusThreeColonistScenarioRequired>Existing maps require a scenario with three colonists and the standard player faction.</MpVersusThreeColonistScenarioRequired>
+  <MpVersusUnsupportedScenarioRule>Existing maps don’t support this rule: {0}.</MpVersusUnsupportedScenarioRule>
+  <MpVersusUnsupportedStartingSupplies>These starting supplies require a new map.</MpVersusUnsupportedStartingSupplies>
+  <MpVersusNoSafeColonySpace>No safe landing site. Choose a larger or less crowded map.</MpVersusNoSafeColonySpace>
 
   <MpVersusGiveColony>Give {0} to {1}?</MpVersusGiveColony>
   <MpVersusFactionOwned>Only the owner can join this faction.</MpVersusFactionOwned>
-  <MpVersusRetryColony>Retry with chosen colonists</MpVersusRetryColony>
+  <MpVersusRetryColony>Retry colony setup</MpVersusRetryColony>
   <MpVersusSettingUp>{0} is setting up a colony.</MpVersusSettingUp>
   <MpVersusCancelSetup>Cancel setup</MpVersusCancelSetup>
   <MpVersusSetupEnded>Colony setup ended.</MpVersusSetupEnded>
-  <MpVersusFactionSetupAlreadyOpen>Faction setup is already open.</MpVersusFactionSetupAlreadyOpen>
-  <MpVersusFactionSetupUnavailable>Faction setup is unavailable. Another player may be setting up.</MpVersusFactionSetupUnavailable>
-  <MpVersusFactionSetupSubmitFailed>Could not submit the faction setup. Check the log for details.</MpVersusFactionSetupSubmitFailed>
-  <MpVersusColonistSetupCancelled>Colonist setup failed and was cancelled. Check the log for details.</MpVersusColonistSetupCancelled>
-  <MpVersusStartingColonistsPrepareFailed>Could not prepare the starting colonists. Go back to cancel.</MpVersusStartingColonistsPrepareFailed>
-  <MpVersusFactionSetupFailed>Faction setup failed. No faction was created. Check the log for details.</MpVersusFactionSetupFailed>
-  <MpVersusReloadPreviousSave>Faction setup failed. Reload the previous save.</MpVersusReloadPreviousSave>
+  <MpVersusFactionSetupAlreadyOpen>Colony setup is already open.</MpVersusFactionSetupAlreadyOpen>
+  <MpVersusFactionSetupUnavailable>Colony setup is unavailable. Another player may be setting up.</MpVersusFactionSetupUnavailable>
+  <MpVersusFactionSetupSubmitFailed>Could not send colony settings. Check the log.</MpVersusFactionSetupSubmitFailed>
+  <MpVersusColonistSetupCancelled>Colonist setup failed. Check the log.</MpVersusColonistSetupCancelled>
+  <MpVersusStartingColonistsPrepareFailed>Could not prepare the starting colonists.</MpVersusStartingColonistsPrepareFailed>
+  <MpVersusFactionSetupFailed>Could not create the colony. Check the log.</MpVersusFactionSetupFailed>
+  <MpVersusReloadPreviousSave>Colony setup failed. Reload the previous save.</MpVersusReloadPreviousSave>
+  <MpVersusRelations>Faction relations</MpVersusRelations>
+  <MpVersusNowAllies>{0} and {1} are now allies.</MpVersusNowAllies>
+  <MpVersusNowNeutral>{0} and {1} are now neutral.</MpVersusNowNeutral>
+  <MpVersusNowAtWar>{0} and {1} are now at war.</MpVersusNowAtWar>
+  <MpVersusWantsAlliance>{0} offers an alliance.</MpVersusWantsAlliance>
+  <MpVersusWantsPeace>{0} offers peace.</MpVersusWantsPeace>
+  <MpVersusAllianceOffer>Alliance offer</MpVersusAllianceOffer>
+  <MpVersusPeaceOffer>Peace offer</MpVersusPeaceOffer>
+  <MpVersusAllianceSent>Alliance offer sent</MpVersusAllianceSent>
+  <MpVersusPeaceSent>Peace offer sent</MpVersusPeaceSent>
+  <MpVersusOfferAlliance>Offer alliance</MpVersusOfferAlliance>
+  <MpVersusOfferPeace>Offer peace</MpVersusOfferPeace>
+  <MpVersusDeclareWar>Declare war</MpVersusDeclareWar>
+  <MpVersusEndAlliance>End alliance</MpVersusEndAlliance>
+  <MpVersusAcceptAlliance>Accept alliance</MpVersusAcceptAlliance>
+  <MpVersusAcceptPeace>Accept peace</MpVersusAcceptPeace>
+  <MpVersusDecline>Decline</MpVersusDecline>
+  <MpVersusWithdraw>Withdraw offer</MpVersusWithdraw>
+  <MpVersusSharedMapInUse>Another player still uses this map.</MpVersusSharedMapInUse>
 </LanguageData>

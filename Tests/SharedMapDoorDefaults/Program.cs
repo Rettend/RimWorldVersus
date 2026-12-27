@@ -18,8 +18,6 @@ AssemblyLoadContext.Default.Resolving += (_, name) =>
 Assembly.GetExecutingAssembly().GetType(nameof(DoorDefaultsChecks))!.GetMethod(nameof(DoorDefaultsChecks.Run))!
     .Invoke(null, new object[] { args });
 
-// No game is initialized. Only managed object fields and the production
-// allow-list initializer are used; no maps, Unity calls or native hooks run.
 static class DoorDefaultsChecks
 {
     public static void Run(string[] saves)
@@ -62,6 +60,65 @@ static class DoorDefaultsChecks
         SharedMapDoorDefaults.Initialize(input.Reverse(), otherClient);
         Check(otherClient.SetEquals(newAllowed), "Input ordering must not change the resulting permissions.");
 
+        var third = (Faction)RuntimeHelpers.GetUninitializedObject(typeof(Faction));
+        var relations = typeof(Faction).GetField("relations", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var colonies = new[] { host, opponent, third };
+        for (int i = 0; i < colonies.Length; i++)
+        {
+            var faction = colonies[i];
+            faction.loadID = i + 1;
+            relations.SetValue(faction, colonies.Where(c => c != faction).Select(c =>
+                new FactionRelation(c, FactionRelationKind.Neutral) { baseGoodwill = 0 }).ToList());
+        }
+
+        var offers = new RelationOffers();
+        void Pair(Faction a, Faction b, FactionRelationKind kind, int goodwill)
+        {
+            Check(a.RelationKindWith(b) == kind && b.RelationKindWith(a) == kind &&
+                a.BaseGoodwillWith(b) == goodwill && b.BaseGoodwillWith(a) == goodwill,
+                $"Expected {a.loadID} and {b.loadID} to be {kind} in both directions.");
+        }
+
+        offers.Update(host, third, FactionRelationKind.Ally, RelationOffers.Action.Choose);
+        offers.Update(host, opponent, FactionRelationKind.Hostile, RelationOffers.Action.Choose);
+        Pair(host, opponent, FactionRelationKind.Hostile, -100);
+        offers.Update(host, opponent, FactionRelationKind.Neutral, RelationOffers.Action.Choose);
+        offers.Update(opponent, host, FactionRelationKind.Ally, RelationOffers.Action.Choose);
+        Pair(host, opponent, FactionRelationKind.Hostile, -100);
+        var saved = Scribe.saver.DebugOutputFor(offers);
+        offers = ReadOffers(saved);
+        Check(offers.Pending(host, opponent)?.kind == FactionRelationKind.Neutral &&
+            offers.Pending(opponent, host)?.kind == FactionRelationKind.Ally &&
+            offers.Pending(host, third)?.kind == FactionRelationKind.Ally, "All three proposals must survive a save.");
+        Check(Scribe.saver.DebugOutputFor(offers) == saved, "A reload must preserve proposal order.");
+        var rollback = offers.Snapshot();
+        offers.Retire(opponent.loadID);
+        Check(offers.Pending(host, opponent) == null && offers.Pending(opponent, host) == null &&
+            offers.Pending(host, third) != null, "Restart clears both directions without touching other offers.");
+        rollback();
+        Check(offers.Pending(host, opponent) != null && offers.Pending(opponent, host) != null &&
+            offers.Pending(host, third) != null, "Failed creation restores the previous offers.");
+        var legacy = ReadOffers("<saveable />");
+        Check(legacy.Pending(host, opponent) == null, "Old saves must start without proposals.");
+        offers.Update(host, opponent, FactionRelationKind.Ally, RelationOffers.Action.Decline);
+        Check(offers.Pending(opponent, host) == null && offers.Pending(host, opponent)?.kind == FactionRelationKind.Neutral,
+            "Declining a counteroffer must leave the original proposal intact.");
+        offers.Update(host, opponent, FactionRelationKind.Neutral, RelationOffers.Action.Withdraw);
+        offers.Update(opponent, host, FactionRelationKind.Neutral, RelationOffers.Action.Accept);
+        Pair(host, opponent, FactionRelationKind.Hostile, -100);
+        offers.Update(opponent, host, FactionRelationKind.Neutral, RelationOffers.Action.Choose);
+        offers.Update(host, opponent, FactionRelationKind.Neutral, RelationOffers.Action.Choose);
+        Pair(host, opponent, FactionRelationKind.Neutral, 0);
+        Pair(host, third, FactionRelationKind.Neutral, 0);
+        offers.Update(third, host, FactionRelationKind.Ally, RelationOffers.Action.Accept);
+        Pair(host, third, FactionRelationKind.Ally, 100);
+        offers.Update(third, host, FactionRelationKind.Neutral, RelationOffers.Action.Choose);
+        Pair(host, third, FactionRelationKind.Neutral, 0);
+        offers.Update(host, opponent, FactionRelationKind.Ally, RelationOffers.Action.Choose);
+        offers.Update(opponent, host, FactionRelationKind.Hostile, RelationOffers.Action.Choose);
+        Check(offers.Pending(host, opponent) == null, "Declaring hostility must clear previous proposals.");
+        Pair(opponent, third, FactionRelationKind.Neutral, 0);
+
         foreach (var save in saves)
         {
             using var zip = ZipFile.OpenRead(save);
@@ -88,7 +145,27 @@ static class DoorDefaultsChecks
             Check(hostSet.SetEquals(originalHost), "The fixture host allow-list must stay unchanged.");
             Console.WriteLine($"{Path.GetFileName(save)}: faction 12 doors 0 -> 16; {originalGuest.Count} existing permissions preserved; host unchanged.");
         }
-        Console.WriteLine($"Passed {checks} shared-map door-default checks.");
+        Console.WriteLine($"Passed {checks} door and diplomacy checks.");
+    }
+
+    static RelationOffers ReadOffers(string xml)
+    {
+        var document = new XmlDocument();
+        document.LoadXml(xml);
+        Scribe.mode = LoadSaveMode.LoadingVars;
+        Scribe.loader.curXmlParent = document.DocumentElement;
+        try
+        {
+            var offers = new RelationOffers();
+            offers.ExposeData();
+            return offers;
+        }
+        finally
+        {
+            Scribe.mode = LoadSaveMode.Inactive;
+            Scribe.loader.curXmlParent = null;
+            Scribe.loader.initer.Clear();
+        }
     }
 
     static T Thing<T>(int id, Faction? faction = null) where T : Verse.Thing

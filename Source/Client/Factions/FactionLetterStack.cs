@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
@@ -101,6 +102,31 @@ static class FactionLetterStack
             pending = ForHistory(history);
         }
         Find.LetterStack.letters = pending.letters;
+    }
+
+    internal static void Deliver(IEnumerable<Faction> players, Faction recipient, System.Action receive)
+    {
+        foreach (var faction in players.Where(f => recipient == null || f == recipient).OrderBy(f => f.loadID))
+        {
+            FactionExtensions.PushFaction(null, faction, force: true);
+            try { receive(); }
+            finally { FactionExtensions.PopFaction(); }
+        }
+    }
+
+    internal static System.Action Snapshot(History history)
+    {
+        var letters = ForHistory(history).letters;
+        var archive = history.archive.ArchivablesListForReading;
+        var pendingBefore = letters.ToArray();
+        var archiveBefore = archive.ToArray();
+        return () =>
+        {
+            letters.Clear();
+            letters.AddRange(pendingBefore);
+            archive.Clear();
+            archive.AddRange(archiveBefore);
+        };
     }
 
     internal static void BeforeReceive(LetterStack stack, Letter letter, int delayTicks, ref bool pushed)

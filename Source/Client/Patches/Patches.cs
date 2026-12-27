@@ -423,7 +423,8 @@ namespace Multiplayer.Client
         // Registered in SyncMethods.cs
         internal static void Choose(QuestPart_Choice part, int index)
         {
-            part.Choose(part.choices[index]);
+            if (part != null && Factions.QuestOwnership.CanAct(part.quest) && index >= 0 && index < part.choices.Count)
+                part.Choose(part.choices[index]);
         }
     }
 

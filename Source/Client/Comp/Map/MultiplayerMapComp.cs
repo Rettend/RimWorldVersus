@@ -114,10 +114,18 @@ namespace Multiplayer.Client
             {
                 foreach (var data in factionData)
                 {
-                    map.PushFaction(data.Key);
-                    data.Value.listerHaulables.ListerHaulablesTick();
-                    data.Value.resourceCounter.ResourceCounterTick();
-                    map.PopFaction();
+                    int depth = FactionContext.stack.Count;
+                    try
+                    {
+                        map.PushFaction(data.Key);
+                        data.Value.listerHaulables.ListerHaulablesTick();
+                        data.Value.resourceCounter.ResourceCounterTick();
+                    }
+                    finally
+                    {
+                        while (FactionContext.stack.Count > depth)
+                            map.PopFaction();
+                    }
                 }
             }
             finally
@@ -143,6 +151,7 @@ namespace Multiplayer.Client
             map.storyState = data.storyState;
             map.damageWatcher = data.damageWatcher;
             map.wealthWatcher = data.wealthWatcher;
+            map.dangerWatcher = data.dangerWatcher;
 
             map.haulDestinationManager = data.haulDestinationManager;
             map.listerHaulables = data.listerHaulables;

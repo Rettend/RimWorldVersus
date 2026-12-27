@@ -25,6 +25,7 @@ public class FactionMapData : IExposable
     public ListerFilthInHomeArea listerFilthInHomeArea;
     public ListerMergeables listerMergeables;
     public WealthWatcher wealthWatcher;
+    public DangerWatcher dangerWatcher;
 
     private FactionMapData() { }
 
@@ -39,6 +40,7 @@ public class FactionMapData : IExposable
         listerFilthInHomeArea = new ListerFilthInHomeArea(map);
         listerMergeables = new ListerMergeables(map);
         wealthWatcher = new WealthWatcher(map);
+        dangerWatcher = new DangerWatcher(map);
     }
 
     private FactionMapData(int factionId, Map map) : this(map)
@@ -105,6 +107,7 @@ public class FactionMapData : IExposable
             listerFilthInHomeArea = map.listerFilthInHomeArea,
             listerMergeables = map.listerMergeables,
             wealthWatcher = map.wealthWatcher,
+            dangerWatcher = map.dangerWatcher,
         };
         NativeMapIncidentState.RegisterManagers(data);
         return data;

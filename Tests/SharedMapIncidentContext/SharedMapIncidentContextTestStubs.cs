@@ -47,6 +47,7 @@ namespace RimWorld
     public static class IncidentDefOf
     {
         public static readonly IncidentDef VisitorGroup = new();
+        public static readonly IncidentDef TraderCaravanArrival = new();
         public static readonly IncidentDef RaidEnemy = new();
     }
     public sealed class IncidentParms { public object target; public Faction faction; }
@@ -58,6 +59,11 @@ namespace RimWorld
         protected virtual bool TryExecuteWorker(IncidentParms parms) => false;
     }
     public sealed class IncidentWorker_VisitorGroup : IncidentWorker
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        protected override bool TryExecuteWorker(IncidentParms parms) { Fixture.Incident?.Invoke(this, parms); return true; }
+    }
+    public sealed class IncidentWorker_TraderCaravanArrival : IncidentWorker
     {
         [MethodImpl(MethodImplOptions.NoInlining)]
         protected override bool TryExecuteWorker(IncidentParms parms) { Fixture.Incident?.Invoke(this, parms); return true; }

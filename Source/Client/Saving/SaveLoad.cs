@@ -136,10 +136,35 @@ namespace Multiplayer.Client
             Find.Root.Start();
             CancelRootPlayStartLongEvents.cancel = false;
 
-            // SaveCompression enabled in the patch
-            SavedGameLoaderNow.LoadGameFromSaveFileNow(null);
+            // A direct host reload has no long event to defer map callbacks until Scribe resolves references.
+            if (LongEventHandler.currentEvent == null && !LongEventHandler.executingToExecuteWhenFinished)
+                LoadWithDeferredCallbacks();
+            else
+                SavedGameLoaderNow.LoadGameFromSaveFileNow(null);
 
             DeepProfiler.End();
+        }
+
+        private static void LoadWithDeferredCallbacks()
+        {
+            var pending = LongEventHandler.toExecuteWhenFinished;
+            int start = pending.Count;
+            LongEventHandler.executingToExecuteWhenFinished = true;
+            try
+            {
+                SavedGameLoaderNow.LoadGameFromSaveFileNow(null);
+            }
+            catch
+            {
+                pending.RemoveRange(start, pending.Count - start);
+                throw;
+            }
+            finally
+            {
+                LongEventHandler.executingToExecuteWhenFinished = false;
+            }
+
+            LongEventHandler.ExecuteToExecuteWhenFinished();
         }
 
         private static void ClearState()

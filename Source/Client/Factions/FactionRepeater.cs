@@ -30,9 +30,10 @@ namespace Multiplayer.Client
                     // Even the current faction needs its managers applied: a
                     // map tick starts in the physical settlement owner's context.
                     var factionMap = allMaps ? null : map;
-                    factionMap.PushFaction(faction, force: true);
+                    int depth = FactionContext.stack.Count;
                     try
                     {
+                        factionMap.PushFaction(faction, force: true);
                         dataProcessor(data);
                     }
                     catch (Exception e)
@@ -41,7 +42,8 @@ namespace Multiplayer.Client
                     }
                     finally
                     {
-                        factionMap.PopFaction();
+                        while (FactionContext.stack.Count > depth)
+                            factionMap.PopFaction();
                     }
                 }
             }

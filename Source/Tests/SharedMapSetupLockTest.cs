@@ -57,6 +57,54 @@ public class SharedMapSetupLockTest
     }
 
     [Test]
+    public void CommandsUseTheCurrentServerAssignmentEvenAfterTransfer()
+    {
+        server.factions.owners.Add(10, new ColonyOwner(host));
+        void SendAs(ServerPlayer player, int claimedFaction) =>
+            server.commands.Send(CommandType.Designator, claimedFaction, 0, [1], player);
+        int LastFaction() => LastPacket<ServerCommandPacket>(host, Packets.Server_Command).factionId;
+
+        SendAs(host, 99);
+        Assert.That(LastFaction(), Is.EqualTo(10));
+        SendAs(spectator, 10);
+        Assert.That(LastFaction(), Is.EqualTo(11));
+        Assert.That(server.factions.Request(host, spectator, 10, true), Is.True);
+        SendAs(spectator, 11);
+        Assert.That(LastFaction(), Is.EqualTo(10));
+        int count = server.commands.SentCmds;
+        host.FactionId = 10;
+        SendAs(host, 10);
+        Assert.That(server.commands.SentCmds, Is.EqualTo(count));
+        server.commands.Send(CommandType.TimeSpeedVote, -1, -1, [], fauxSource: host);
+        Assert.That(LastFaction(), Is.EqualTo(ScheduledCommand.NoFaction));
+    }
+
+    [Test]
+    public void RestartRetiresTheOldAssignmentOnlyOnSuccess()
+    {
+        server.StartInitData().SetResult(new ServerInitData([], false, "test", [], [], default, [], 41, 42, 43));
+        server.factions.owners[8] = new ColonyOwner(spectator);
+        server.factions.owners[10] = new ColonyOwner(host);
+        spectator.hasJoined = true;
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        void Submit(int result)
+        {
+            server.commands.Send(CommandType.Sync, 11, 0, ByteWriter.GetBytes(41), spectator);
+            var cmd = LastPacket<ServerCommandPacket>(host, Packets.Server_Command);
+            Assert.That(cmd.factionId, Is.EqualTo(11));
+            Assert.That(server.factions.Request(host, host, 8, true), Is.False);
+            server.factions.Complete(host, cmd.sequence, result);
+        }
+        Submit(-1);
+        Assert.That(server.factions.Home(spectator), Is.EqualTo(8));
+        Submit(12);
+        Assert.That(server.factions.Home(spectator), Is.EqualTo(12));
+        Assert.That(server.factions.Request(spectator, spectator, 8, false), Is.False);
+        Assert.That(server.factions.Request(host, host, 8, true), Is.False);
+        Assert.That(server.factions.Home(host), Is.EqualTo(10));
+    }
+
+    [Test]
     public void CreationRequiresLockAndSurvivesDisconnectBeforeHostConfirmation()
     {
         server.StartInitData().SetResult(new ServerInitData([], false, "test", [], [], default, [], 41, 42, 43));
@@ -89,6 +137,29 @@ public class SharedMapSetupLockTest
         var different = AddPlayer(3, "spectator", 11);
         different.steamId = 456;
         Assert.That(server.factions.Home(different), Is.EqualTo(11));
+    }
+
+    [Test]
+    public void StandaloneRestartRespectsTransfersAfterCreation()
+    {
+        server.IsStandaloneServer = true;
+        server.factions.owners[8] = new ColonyOwner(spectator);
+        var creation = new ByteWriter();
+        new ColonyOwner(spectator).Write(creation);
+        server.factions.RestoreCommand(new ScheduledCommand(CommandType.CreateFaction, 0, 11, 0, 1, creation.ToArray(), 1));
+        void Transfer(int id, ServerPlayer player, int sequence)
+        {
+            var data = new ByteWriter();
+            data.WriteInt32(id);
+            new ColonyOwner(player).Write(data);
+            server.factions.RestoreCommand(new ScheduledCommand(CommandType.TransferFaction, 0, -1, -1, -1, data.ToArray(), sequence));
+        }
+        Transfer(12, host, 2);
+        Transfer(10, spectator, 3);
+        server.factions.Complete(host, 1, 12);
+        Assert.That(server.factions.owners[8].Retired, Is.True);
+        Assert.That(server.factions.Home(host), Is.EqualTo(12));
+        Assert.That(server.factions.Home(spectator), Is.EqualTo(10));
     }
 
     [Test]

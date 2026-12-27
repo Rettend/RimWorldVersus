@@ -1,7 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
+using Multiplayer.Client.Factions;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
@@ -36,6 +37,12 @@ public class StorytellerTargetsPatch
     {
         if (Multiplayer.Client == null) return;
 
+        if (StorytellerTickPatch.updating && Factions.FactionElimination.IsEliminated(Faction.OfPlayer))
+        {
+            __result.Clear();
+            return;
+        }
+
         if (Multiplayer.MapContext != null)
         {
             __result.Clear();
@@ -54,23 +61,22 @@ public class StorytellerTargetsPatch
     }
 }
 
-// The MP Mod's ticker calls Storyteller.StorytellerTick() on both the World and each Map, each tick
-// This patch aims to ensure each "spawn raid" Quest is only triggered once, to prevent 2x or 3x sized raids
-[HarmonyPatch(typeof(Quest), nameof(Quest.PartsListForReading), MethodType.Getter)]
-public class QuestPartsListForReadingPatch
+[HarmonyPatch(typeof(QuestPart_ThreatsGenerator), nameof(QuestPart_ThreatsGenerator.MakeIntervalIncidents))]
+internal static class QuestThreatsPatch
 {
-    static void Postfix(ref List<QuestPart> __result)
+    static bool Prefix(QuestPart_ThreatsGenerator __instance, ref IEnumerable<FiringIncident> __result)
     {
-        if (StorytellerTickPatch.updating)
-        {
-            __result = __result.Where(questPart => {
-                if (questPart is QuestPart_ThreatsGenerator questPartThreatsGenerator)
-                {
-                    return questPartThreatsGenerator.mapParent?.Map == Multiplayer.MapContext;
-                }
-                return true;
-            }).ToList();
-        }
+        if (Multiplayer.Client == null || !StorytellerTickPatch.updating)
+            return true;
+
+        var map = __instance.mapParent?.Map;
+        if (map == Multiplayer.MapContext && (!Multiplayer.GameComp.multifaction ||
+            (__instance.quest.TryGetPlayerFaction(out var owner) ? owner : map?.ParentFaction) == Faction.OfPlayer &&
+            !FactionElimination.IsEliminated(Faction.OfPlayer)))
+            return true;
+
+        __result = Enumerable.Empty<FiringIncident>();
+        return false;
     }
 }
 
@@ -88,9 +94,10 @@ static class MapContextIncidentParms
 [HarmonyPatch(typeof(IncidentWorker), nameof(IncidentWorker.TryExecute))]
 static class MapContextIncidentExecute
 {
-    static void Prefix(IncidentParms parms, ref IncidentMapContext __state)
+    static bool Prefix(IncidentParms parms, ref IncidentMapContext __state)
     {
         __state = IncidentMapContext.Enter(parms.target);
+        return Multiplayer.Client == null || !Factions.FactionElimination.IsEliminated(Faction.OfPlayer);
     }
 
     static void Finalizer(IncidentMapContext __state) => __state?.Dispose();
@@ -108,7 +115,11 @@ static class MapContextIncidentCanFire
 [HarmonyPatch(typeof(Storyteller), nameof(Storyteller.TryFire))]
 static class MapContextStorytellerTryFire
 {
-    static void Prefix(FiringIncident fi, ref IncidentMapContext __state) => __state = IncidentMapContext.Enter(fi.parms.target);
+    static bool Prefix(FiringIncident fi, ref IncidentMapContext __state)
+    {
+        __state = IncidentMapContext.Enter(fi.parms.target);
+        return Factions.IncidentPacing.Allow(fi);
+    }
 
     // Include the native StoryState.Notify_IncidentFired after TryExecute, not
     // just the worker call. This also gives queued world->map incidents the map

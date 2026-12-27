@@ -72,7 +72,7 @@ public class WorldData
         Server.SendChat("Creating a join point...");
 
         Server.commands.Send(CommandType.CreateJoinPoint, ScheduledCommand.NoFaction, ScheduledCommand.Global, Array.Empty<byte>(),
-            sourcePlayer: Server.IsStandaloneServer ? issuingPlayer : null);
+            fauxSource: Server.IsStandaloneServer ? issuingPlayer : null);
         tmpMapCmds = new Dictionary<int, List<byte[]>>();
         dataSource = new TaskCompletionSource<WorldData>();
 

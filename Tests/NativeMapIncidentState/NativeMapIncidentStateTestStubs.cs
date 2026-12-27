@@ -53,6 +53,7 @@ namespace RimWorld
         public void ExposeData() { }
     }
 
+    public sealed class DangerWatcher { public DangerWatcher(Verse.Map map) { } }
     public sealed class WealthWatcher(Verse.Map map)
     {
         public Verse.Map map = map;
@@ -128,6 +129,7 @@ namespace Verse
         public StoryState storyState;
         public DamageWatcher damageWatcher;
         public WealthWatcher wealthWatcher;
+        public DangerWatcher dangerWatcher;
         public HaulDestinationManager haulDestinationManager;
         public ListerHaulables listerHaulables;
         public ResourceCounter resourceCounter;
@@ -165,10 +167,10 @@ namespace Verse
     }
     public static class Scribe_Values
     {
-        public static void Look(ref int value, string name)
+        public static void Look(ref int value, string name, int defaultValue = 0)
         {
             if (Scribe.mode == LoadSaveMode.Saving) Scribe.nodes[name] = value;
-            if (Scribe.mode == LoadSaveMode.LoadingVars) value = (int)Scribe.nodes.GetValueOrDefault(name, 0);
+            if (Scribe.mode == LoadSaveMode.LoadingVars) value = (int)Scribe.nodes.GetValueOrDefault(name, defaultValue);
         }
     }
 }
@@ -244,6 +246,7 @@ namespace Multiplayer.Client
             map.storyState = data.storyState;
             map.damageWatcher = data.damageWatcher;
             map.wealthWatcher = data.wealthWatcher;
+            map.dangerWatcher = data.dangerWatcher;
             map.haulDestinationManager = data.haulDestinationManager;
             map.listerHaulables = data.listerHaulables;
             map.resourceCounter = data.resourceCounter;

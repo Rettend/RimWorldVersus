@@ -9,10 +9,10 @@ using Verse;
 
 namespace Multiplayer.Client.Factions;
 
-sealed record ColonyDraft(int mapId, FactionCreationData data, byte[] pawns)
+sealed record ColonyDraft(int mapId, FactionCreationData data, byte[] pawns, int[] relations)
 {
     internal void Submit(Map map) =>
-        SharedMapFactionArrival.CreateFactionOnMap(map, Multiplayer.username, data, pawns);
+        SharedMapFactionArrival.CreateFactionOnMap(map, Multiplayer.username, data, pawns, relations);
 
     internal void Retry(Map map, string name, Color color)
     {
@@ -40,7 +40,7 @@ static class SharedMapFactionPages
             map == null ? null : SharedMapFactionArrival.UnavailableReason(map, Multiplayer.username, LocalSteamId) ??
             SharedMapFactionArrival.UnsupportedScenarioReason(Find.Scenario);
         if (reason == null && (string.IsNullOrWhiteSpace(factionName) || factionName.Length > 40 ||
-            Find.FactionManager.AllFactions.Any(f => f.Name == factionName)))
+            ColonyOwnership.Instance.NameTaken(factionName, new ColonyOwner(Multiplayer.username, LocalSteamId))))
             reason = "MpVersusFactionNameRequirement".Translate();
         if (reason != null)
         {
@@ -166,7 +166,7 @@ static class SharedMapFactionPages
                     };
                     Current.programStateInt = ProgramState.Playing;
                     var session = Multiplayer.session;
-                    session.retryColony = new ColonyDraft(map?.uniqueID ?? ScheduledCommand.Global, data, pawnPage.draft);
+                    session.retryColony = new ColonyDraft(map?.uniqueID ?? ScheduledCommand.Global, data, pawnPage.draft, pawnPage.Relations());
                     session.retryColony.Submit(map);
                 }
                 catch (Exception exception)
@@ -232,9 +232,18 @@ static class SharedMapFactionPages
         public Action cancel;
         public Action<Action> draw;
         public byte[] draft;
+        readonly Faction[] players = Find.FactionManager.AllFactions.Where(PlayerRelations.Participating).OrderBy(f => f.loadID).ToArray();
+        int[] choices;
+
+        public int[] Relations() => players.SelectMany((p, i) => new[] { p.loadID, choices[i] }).ToArray();
         bool navigating;
 
-        public override void DoWindowContents(Rect rect) => draw(() => base.DoWindowContents(rect));
+        public override void DoWindowContents(Rect rect) => draw(() =>
+        {
+            choices ??= Enumerable.Repeat((int)FactionRelationKind.Neutral, players.Length).ToArray();
+            RelationMenu.Setup(rect, players, choices);
+            base.DoWindowContents(rect);
+        });
 
         public override void DoBack()
         {

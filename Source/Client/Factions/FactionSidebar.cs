@@ -60,7 +60,7 @@ namespace Multiplayer.Client
 
         private static void DrawFactionChooser(Rect inRect)
         {
-            var allPlayerFactions = Find.FactionManager.AllFactions.Where(f => f.IsPlayer).Where(f => f.name != "Spectator");
+            var allPlayerFactions = Find.FactionManager.AllFactions.Where(f => PlayerRelations.Player(f) && !ColonyOwnership.Instance.Retired(f.loadID)).ToList();
 
             // Join Faction Headline
             inRect.yMin += 5f;
@@ -79,7 +79,7 @@ namespace Multiplayer.Client
 
             // Faction List
             Rect outRect = new Rect(0, inRect.yMin + 10, inRect.width - 16, inRect.height - 20);
-            float height = allPlayerFactions.Count() * 40;
+            float height = allPlayerFactions.Sum(p => PlayerRelations.CanNegotiate(Faction.OfPlayer, p) ? 74 : 40);
             Rect viewRect = new Rect(0, 0, outRect.width - 16f, height);
             Widgets.BeginScrollView(outRect, ref joinFactionScroll, viewRect, true);
 
@@ -88,7 +88,7 @@ namespace Multiplayer.Client
 
             foreach (var playerFaction in allPlayerFactions)
             {
-                Rect entryRect = new Rect(16, y, viewRect.width, 40);
+                Rect entryRect = new Rect(16, y, viewRect.width - 16, 40);
                 if (i % 2 == 0)
                     Widgets.DrawAltRect(entryRect);
 
@@ -145,6 +145,11 @@ namespace Multiplayer.Client
                 TooltipHandler.TipRegion(locateButton, "MpLocateOnMap".Translate());
 
                 y += entryRect.height;
+                if (PlayerRelations.CanNegotiate(Faction.OfPlayer, playerFaction))
+                {
+                    RelationMenu.Draw(new Rect(entryRect.x, y, entryRect.width, 30f), playerFaction);
+                    y += 34;
+                }
                 i++;
             }
             Widgets.EndScrollView();
@@ -367,11 +372,6 @@ namespace Multiplayer.Client
             if (string.IsNullOrWhiteSpace(factionNameTextField))
             {
                 ShowRejectInputMessage("MpEmptyFactionName".Translate());
-                return false;
-            }
-            else if (Find.FactionManager.AllFactions.Any(f => f.Name == factionNameTextField))
-            {
-                ShowRejectInputMessage("MpTakenFactionName".Translate());
                 return false;
             }
             else if (tile < 0)
