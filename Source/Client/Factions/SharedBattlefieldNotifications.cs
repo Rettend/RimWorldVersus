@@ -47,6 +47,15 @@ static class SharedBattlefieldNotifications
         "DefoliatorShipPartCrash" or "PsychicEmanatorShipPartCrash" => def.workerClass == typeof(IncidentWorker_CrashedShipPart),
         "MechCluster" => def.workerClass == typeof(IncidentWorker_MechCluster),
         "Flashstorm" => def.workerClass == typeof(IncidentWorker_Flashstorm),
+        "WastepackInfestation" => def.workerClass == typeof(IncidentWorker_WastepackInfestation),
+        "ChimeraAssault" => def.workerClass == typeof(IncidentWorker_ChimeraAssault),
+        "OrbitalDebris" => def.workerClass == typeof(IncidentWorker_OrbitalDebris),
+        "ColdSnap" => def.workerClass == typeof(IncidentWorker_ColdSnap),
+        "HeatWave" => def.workerClass == typeof(IncidentWorker_HeatWave),
+        "CropBlight" => def.workerClass == typeof(IncidentWorker_CropBlight),
+        "PsychicDrone" => def.workerClass == typeof(IncidentWorker_PsychicDrone),
+        "ToxicFallout" or "VolcanicWinter" or "SolarFlare" or "Eclipse" =>
+            def.workerClass == typeof(IncidentWorker_MakeGameCondition),
         _ => false
     };
 

@@ -273,6 +273,14 @@ namespace RimWorld
     sealed class IncidentWorker_CrashedShipPart : IncidentWorker { }
     sealed class IncidentWorker_MechCluster : IncidentWorker { }
     sealed class IncidentWorker_Flashstorm : IncidentWorker { }
+    sealed class IncidentWorker_WastepackInfestation : IncidentWorker { }
+    sealed class IncidentWorker_ChimeraAssault : IncidentWorker { }
+    sealed class IncidentWorker_OrbitalDebris : IncidentWorker { }
+    sealed class IncidentWorker_HeatWave : IncidentWorker { }
+    sealed class IncidentWorker_ColdSnap : IncidentWorker { }
+    sealed class IncidentWorker_MakeGameCondition : IncidentWorker { }
+    sealed class IncidentWorker_CropBlight : IncidentWorker { }
+    sealed class IncidentWorker_PsychicDrone : IncidentWorker { }
     static class PawnRelationUtility { public static void Notify_PawnsSeenByPlayer_Letter() { } }
     static class ShortCircuitUtility
     {

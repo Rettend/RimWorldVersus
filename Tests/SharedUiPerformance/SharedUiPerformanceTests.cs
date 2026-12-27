@@ -42,6 +42,17 @@ foreach (var name in new[] { "VisitorGroup", "TraderCaravanArrival", "OrbitalTra
         $"{name} must not forward a private notification.");
 Check(SharedBattlefieldNotifications.IsPublicIncident(new IncidentDef { defName = "RaidEnemy", workerClass = typeof(IncidentWorker_RaidEnemy) }),
     "An enemy raid remains public.");
+foreach (var (name, type) in new[] {
+    ("WastepackInfestation", typeof(IncidentWorker_WastepackInfestation)),
+    ("ToxicFallout", typeof(IncidentWorker_MakeGameCondition)),
+    ("OrbitalDebris", typeof(IncidentWorker_OrbitalDebris)),
+    ("ChimeraAssault", typeof(IncidentWorker_ChimeraAssault)) })
+{
+    Check(SharedBattlefieldNotifications.IsPublicIncident(new IncidentDef { defName = name, workerClass = type }),
+        $"Broadcast {name} across the affected map.");
+    Check(!SharedBattlefieldNotifications.IsPublicIncident(new IncidentDef { defName = name, workerClass = typeof(IncidentWorker) }),
+        $"A different worker cannot make {name} public by name alone.");
+}
 Mp.Ticking = false;
 Check(SharedBattlefieldNotificationsShortCircuit.Receiver(console) == owner, "Outside simulation keep native routing.");
 var settlement = new Settlement { Faction = owner };
