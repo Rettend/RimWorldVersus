@@ -9,10 +9,14 @@ namespace Multiplayer.Common
 
         protected override void SendRaw(byte[] raw, bool reliable)
         {
-            if (peer.ConnectionState == ConnectionState.Connected)
+            var state = peer.ConnectionState;
+            // LiteNetLib can close a peer between PollEvents and the next keep-alive.
+            if (!reliable && state is ConnectionState.Disconnected or ConnectionState.ShutdownRequested)
+                return;
+            if (state == ConnectionState.Connected)
                 peer.Send(raw, reliable ? DeliveryMethod.ReliableOrdered : DeliveryMethod.Unreliable);
             else
-                ServerLog.Error($"SendRaw() called with invalid connection state ({peer}): {peer.ConnectionState}");
+                ServerLog.Error($"SendRaw() called with invalid connection state ({peer}): {state}");
         }
 
         protected override void OnClose(ServerDisconnectPacket? goodbye)

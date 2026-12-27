@@ -8,13 +8,20 @@ public class ServerTest
 {
     private List<Action> teardownActions = new();
 
+    private (bool detail, bool verbose, Action<string>? error) previousLog;
+
     [OneTimeSetUp]
     public void OneTimeSetUp()
     {
+        previousLog = (ServerLog.detailEnabled, ServerLog.verboseEnabled, ServerLog.error);
         ServerLog.detailEnabled = true;
         ServerLog.verboseEnabled = true;
         ServerLog.error = Assert.Fail;
     }
+
+    [OneTimeTearDown]
+    public void RestoreLogging() =>
+        (ServerLog.detailEnabled, ServerLog.verboseEnabled, ServerLog.error) = previousLog;
 
     [TearDown]
     public void TearDown()
@@ -143,7 +150,7 @@ public class ServerTest
         teardownActions.Add(() =>
         {
             server.running = false;
-            serverThread.Join(timeout: TimeSpan.FromSeconds(2));
+            Assert.That(serverThread.Join(timeout: TimeSpan.FromSeconds(2)), Is.True, "Server thread did not stop.");
         });
 
         return server;
