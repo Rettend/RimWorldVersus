@@ -478,7 +478,7 @@ namespace Multiplayer.Client
 
                     if (designator is Designator_MoveGravship move)
                     {
-                        if (move.map != map || !cell.InBounds(map)) return;
+                        if (!Patches.LandingOrders.Placeable(move, map, cell)) return;
                         move.marker.GravshipRotation = move.deselectedRotation;
                     }
                     designator.DesignateSingleCell(cell);

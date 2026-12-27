@@ -39,6 +39,11 @@ static class LandingOrders
     {
         if (Multiplayer.Client == null) return;
         var marker = Find.GravshipController.landingMarker;
+        __instance.marker = PreviewMarker(marker, marker.GravshipRotation);
+    }
+
+    static GravshipLandingMarker PreviewMarker(GravshipLandingMarker marker, Rot4 rotation)
+    {
         var ship = marker.gravship;
         // Only source geometry is shared. Rotation and rotated placement caches belong to the preview.
         var preview = new GravshipLandingMarker
@@ -46,12 +51,25 @@ static class LandingOrders
             thingIDNumber = marker.thingIDNumber,
             gravship = new Gravship
             {
-                rotation = ship.rotation, bounds = ship.bounds, foundations = ship.foundations,
+                rotation = rotation, bounds = ship.bounds, foundations = ship.foundations,
                 thrusters = ship.thrusters, exteriorDoors = ship.exteriorDoors
             }
         };
         preview.CacheCells();
-        __instance.marker = preview;
+        return preview;
+    }
+
+    internal static bool Placeable(Designator_MoveGravship move, Map map, IntVec3 cell)
+    {
+        if (map != Find.CurrentMap || move.map != map || !cell.InBounds(map) ||
+            move.marker.Spawned && move.marker.Map != map) return false;
+        var marker = move.marker;
+        try
+        {
+            move.marker = PreviewMarker(marker, move.deselectedRotation);
+            return move.CanDesignateCell(cell);
+        }
+        finally { move.marker = marker; }
     }
 
     [MpPrefix(typeof(WorldComponent_GravshipController), nameof(WorldComponent_GravshipController.MoveDesignator))]
