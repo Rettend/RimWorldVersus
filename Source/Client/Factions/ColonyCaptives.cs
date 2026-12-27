@@ -25,6 +25,8 @@ static class Captivity
             return false;
         if (pawn.wasLeftBehindStartingPawn || pawn.Dead || pawn.Destroyed || !pawn.RaceProps.Humanlike)
             return false;
+        if (forRestart && (pawn.DevelopmentalStage & (DevelopmentalStage.Newborn | DevelopmentalStage.Baby)) != 0)
+            return false;
         return !forRestart || ((!pawn.IsPrisoner || pawn.HostFaction == faction) && !PawnUtility.IsKidnappedPawn(pawn));
     }
 }
