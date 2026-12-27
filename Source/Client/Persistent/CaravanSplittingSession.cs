@@ -35,11 +35,6 @@ namespace Multiplayer.Client.Persistent
         }
         private Caravan caravan;
 
-        /// <summary>
-        /// Reference to the dialog that is being displayed.
-        /// </summary>
-        public CaravanSplittingProxy dialog;
-
         public override bool IsSessionValid => Caravan != null;
 
         // Used when saving and loading
@@ -61,15 +56,9 @@ namespace Multiplayer.Client.Persistent
 
         private void AddItems()
         {
-            CaravanSplittingProxy.CreatingProxy = true;
-            dialog = new CaravanSplittingProxy(Caravan) {
-                session = this
-            };
-            CaravanSplittingProxy.CreatingProxy = false;
+            var dialog = PrepareDialogProxy();
             dialog.CalculateAndRecacheTransferables();
             transferables = dialog.transferables;
-
-            Find.WindowStack.Add(dialog);
         }
 
         /// <summary>
@@ -80,7 +69,7 @@ namespace Multiplayer.Client.Persistent
         public void OpenWindow(bool sound = true)
         {
             if (Factions.PlayerRelations.Active && !Factions.CommandTarget.Allowed(Caravan, Multiplayer.RealPlayerFaction)) return;
-            dialog = PrepareDialogProxy();
+            var dialog = PrepareDialogProxy();
             if (!sound)
                 dialog.soundAppear = null;
 
@@ -104,14 +93,11 @@ namespace Multiplayer.Client.Persistent
         private CaravanSplittingProxy PrepareDialogProxy()
         {
             CaravanSplittingProxy.CreatingProxy = true;
-            var newProxy = new CaravanSplittingProxy(Caravan)
+            try
             {
-                transferables = transferables,
-                session = this
-            };
-            CaravanSplittingProxy.CreatingProxy = false;
-
-            return newProxy;
+                return new CaravanSplittingProxy(Caravan) { transferables = transferables, session = this };
+            }
+            finally { CaravanSplittingProxy.CreatingProxy = false; }
         }
 
         public override void ExposeData()
@@ -143,7 +129,6 @@ namespace Multiplayer.Client.Persistent
         /// </summary>
         [SyncMethod]
         public void CancelSplittingSession() {
-            dialog.Close();
             Multiplayer.WorldComp.sessionManager.RemoveSession(this);
         }
 
@@ -164,11 +149,11 @@ namespace Multiplayer.Client.Persistent
         [SyncMethod]
         public void AcceptSplitSession()
         {
-            if (dialog.TrySplitCaravan())
+            if (PrepareDialogProxy().TrySplitCaravan())
             {
-                SoundDefOf.Tick_High.PlayOneShotOnCamera();
-                dialog.Close(false);
                 Multiplayer.WorldComp.sessionManager.RemoveSession(this);
+                if (TickPatch.currentExecutingCmdIssuedBySelf)
+                    SoundDefOf.Tick_High.PlayOneShotOnCamera();
             }
         }
 

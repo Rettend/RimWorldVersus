@@ -64,7 +64,9 @@ namespace Multiplayer.Client.Persistent
         [SyncMethod]
         public static void CreateSplittingSession(Caravan caravan)
         {
-            Multiplayer.WorldComp.sessionManager.AddSession(CaravanSplittingSession.Of(caravan));
+            var session = CaravanSplittingSession.Of(caravan);
+            if (Multiplayer.WorldComp.sessionManager.AddSession(session) && TickPatch.currentExecutingCmdIssuedBySelf)
+                session.OpenWindow();
         }
     }
 }

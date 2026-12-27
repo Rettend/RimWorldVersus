@@ -49,9 +49,10 @@ namespace Multiplayer.Client.Persistent
 
             try
             {
-                if (session == null)
+                if (session == null || Multiplayer.WorldComp.sessionManager.GetFirstWithId(session.SessionId) != session)
                 {
-                    Close();
+                    Close(false);
+                    return;
                 }
                 else if (session.uiDirty)
                 {
