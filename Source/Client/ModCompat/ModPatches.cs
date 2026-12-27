@@ -14,6 +14,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
     {
         Install("dhultgren.smarterconstruction", "Smarter Construction", "SmarterConstruction", Construction.Resolve);
         Install("mlie.smarterdeconstructionandmining", "Smarter Deconstruction and Mining", "SmartDeconstruct", Deconstruction.Resolve);
+        Install("avilmask.commonsense", "Common Sense", "CommonSense", CommonSense.Resolve);
     }
 
     private static void Install(string package, string name, string dll, Func<Assembly, ModPatches> resolve)
@@ -31,6 +32,13 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
             foreach (var target in plan.targets.Where(t => t.reads.Length > 0))
                 Rewrite(target, PatchProcessor.GetOriginalInstructions(target.method));
 
+            if (plan.sync != null)
+            {
+                if (Sync.methodBaseToInternalId.ContainsKey(plan.sync))
+                    throw new InvalidOperationException($"{plan.sync.Name} is already synchronized");
+                new SyncMethod(plan.sync.DeclaringType, null, plan.sync, null).Validate();
+            }
+
             foreach (var target in plan.targets)
             {
                 if (target.reads.Length > 0) replacements.Add(target.method, target);
@@ -38,6 +46,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
                     target.reads.Length > 0 ? new HarmonyMethod(typeof(ModPatches), nameof(Transpile)) : null,
                     Patch(target.finalizer));
             }
+            if (plan.sync != null) Sync.RegisterSyncMethod(plan.sync);
         }
         catch (Exception e)
         {
@@ -54,6 +63,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal record Read(FieldInfo field, int count, MethodInfo filter);
     internal record Target(MethodInfo method, MethodInfo prefix, MethodInfo postfix, MethodInfo finalizer, Read[] reads);
+    internal MethodInfo sync;
     internal readonly List<Target> targets = new();
     private static readonly Dictionary<MethodBase, Target> replacements = new();
 
