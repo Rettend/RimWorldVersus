@@ -90,6 +90,16 @@ static class CommandOwnership
         if (method.DeclaringType == typeof(CaravanMergeUtility) || method.DeclaringType == typeof(WITab_Caravan_Gear))
             return Find.WorldSelector.selected.All(s => CommandTarget.Allowed(s, actor)) &&
                    args.All(arg => arg is not Pawn || CommandTarget.Allowed(arg, actor));
+        if (target is ITargetingSource source && method.Name == nameof(ITargetingSource.OrderForceTarget) &&
+            (source.Caster == null || !CommandTarget.Allowed(source.Caster, actor))) return false;
+        if (target is CompAssignableToPawn_Bed bed && args.FirstOrDefault() is Pawn candidate)
+        {
+            if (bed.parent?.Faction != actor || CommandTarget.Owner(candidate) != actor) return false;
+            if (method.Name == nameof(CompAssignableToPawn.TryUnassignPawn))
+                return candidate.ownership?.OwnedBed == bed.parent && bed.assignedPawns.Contains(candidate);
+            if (method.Name == nameof(CompAssignableToPawn.TryAssignPawn))
+                return bed.parent.Spawned && candidate.Spawned && candidate.Map == bed.parent.Map && bed.CanAssignTo(candidate);
+        }
         if (target is CompForbiddable && method.Name == "set_Forbidden") return PlayerRelations.Player(actor);
         if (syncedSelection && target is Blueprint_Build && method.Name == nameof(Blueprint_Build.ChangeStyleOfAllSelected))
             return Find.Selector.selected.Count > 0;
@@ -99,6 +109,8 @@ static class CommandOwnership
             return CommandTarget.Allowed(StorageGroupUtility.tmpMembers, actor);
         if (method.DeclaringType == typeof(SyncMethods))
         {
+            if (method.Name == "SyncedSetBabyFoodAllowed")
+                return args[0] is Pawn_FoodRestrictionTracker food && CommandTarget.Owner(food.pawn) == actor;
             if (method.Name is "SyncDesiredGenepackState" or "CompPlantable_AddCell")
                 return CommandTarget.Allowed(args[1], actor);
             if (method.Name == "SyncTargeterInterruptingSelfCast")

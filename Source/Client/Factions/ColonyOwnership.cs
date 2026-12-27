@@ -85,7 +85,12 @@ public class ColonyOwnership(World world) : WorldComponent(world)
             return;
         session.pendingFactionChange = false;
         if (faction != Multiplayer.RealPlayerFaction)
+        {
+            if (Find.Targeter?.IsTargeting == true) Find.Targeter.StopTargeting();
+            if (Find.WorldTargeter?.IsTargeting == true) Find.WorldTargeter.StopTargeting();
+            Find.DesignatorManager?.Deselect();
             Multiplayer.game.ChangeRealPlayerFaction(faction);
+        }
     }
 
     public class SavedOwner : IExposable

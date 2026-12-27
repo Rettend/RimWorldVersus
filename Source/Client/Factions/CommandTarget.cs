@@ -81,6 +81,13 @@ internal static class CommandTarget
             case Command_BestowerCeremony ceremony: return Allowed(ceremony.forPawn, actor);
         }
 
+        // The caravan permit captures its own caller. The shared worker can still name an earlier map targeter.
+        if (target.GetType().DeclaringType == typeof(RoyalTitlePermitWorker_CallShuttle) &&
+            target.GetType().GetField("caravan")?.GetValue(target) is Caravan trip)
+            return trip.Faction == actor && trip.Spawned &&
+                target.GetType().GetField("caller")?.GetValue(target) is Pawn caller &&
+                Owner(caller) == actor && trip.pawns.Contains(caller);
+
         // A compiler-generated closure can keep its receiver in an outer display class.
         var type = target.GetType();
         if (!fields.TryGetValue(type, out var links))
