@@ -237,7 +237,8 @@ namespace Multiplayer.Common
                 freeze.TryBeginSharedMapSetup(Player, packet.mapId, packet.requestId);
             if (granted)
                 Player.SendPacket(freeze.State);
-            Player.SendPacket(new ServerSharedMapSetupPacket(granted, packet.mapId, Server.gameTimer, packet.requestId));
+            bool unknownMap = packet.mapId != ScheduledCommand.Global && !Server.worldData.mapData.ContainsKey(packet.mapId);
+            Player.SendPacket(new ServerSharedMapSetupPacket(granted, packet.mapId, Server.gameTimer, packet.requestId, unknownMap));
         }
 
         [TypedPacketHandler]

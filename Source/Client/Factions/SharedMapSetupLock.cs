@@ -53,7 +53,7 @@ static class SharedMapSetupLock
         if (!packet.granted)
         {
             Cancel();
-            Messages.Message("MpVersusFactionSetupUnavailable".Translate(), MessageTypeDefOf.RejectInput, false);
+            Messages.Message((packet.unknownMap ? "MpVersusWaitForJoinPoint" : "MpVersusFactionSetupUnavailable").Translate(), MessageTypeDefOf.RejectInput, false);
             return;
         }
         frozenAt = packet.gameTimer;

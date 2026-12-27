@@ -20,9 +20,10 @@ public record struct ClientSharedMapSetupPacket(bool begin, int mapId, int reque
 }
 
 [PacketDefinition(Packets.Server_SharedMapSetup)]
-public record struct ServerSharedMapSetupPacket(bool granted, int mapId, int gameTimer, int requestId = 0) : IPacket
+public record struct ServerSharedMapSetupPacket(bool granted, int mapId, int gameTimer, int requestId = 0, bool unknownMap = false) : IPacket
 {
     public bool granted = granted;
+    public bool unknownMap = unknownMap;
     public int mapId = mapId;
     public int gameTimer = gameTimer;
     public int requestId = requestId;
@@ -30,6 +31,7 @@ public record struct ServerSharedMapSetupPacket(bool granted, int mapId, int gam
     public void Bind(PacketBuffer buf)
     {
         buf.Bind(ref granted);
+        buf.Bind(ref unknownMap);
         buf.Bind(ref mapId);
         buf.Bind(ref gameTimer);
         buf.Bind(ref requestId);

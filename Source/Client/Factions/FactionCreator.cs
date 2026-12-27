@@ -33,7 +33,8 @@ public static class FactionCreator
     [SyncMethod]
     public static void ChangeFactionColor(Faction faction, Color color)
     {
-        if (faction is not { IsPlayer: true })
+        if (faction is not { IsPlayer: true } || PlayerRelations.Active &&
+            (faction != TickPatch.currentExecutingCmdFaction || !PlayerRelations.Player(faction)))
             return;
 
         faction.color = color;
@@ -134,8 +135,18 @@ public static class FactionCreator
                     SharedMapFactionArrival.PreparePawns(pawns, faction);
                     foreach (var pawn in pawns)
                         StartingPawnUtility.GeneratePossessions(pawn);
-                    newMap = GenerateNewMap(data.startingTile, scenario, data.setupNextMapFromTickZero, prepared: true);
-                    if (newMap == null) throw new InvalidOperationException("Map generation failed.");
+                    var chosen = pawns.ToArray();
+                    int randomDepth = Rand.stateStack.Count;
+                    try
+                    {
+                        newMap = GenerateNewMap(data.startingTile, scenario, data.setupNextMapFromTickZero, prepared: true);
+                    }
+                    finally
+                    {
+                        while (Rand.stateStack.Count > randomDepth) Rand.PopState();
+                    }
+                    if (newMap == null || chosen.Any(p => p.Dead || p.Destroyed || p.MapHeld != newMap))
+                        throw new InvalidOperationException("Starting colonists did not arrive on the generated map.");
                     InitNewGame(scenario);
                 }
                 finally
@@ -154,8 +165,9 @@ public static class FactionCreator
                         try
                         {
                             ClearPortraitCacheFromPawnConfigPage();
+                            Find.World.renderer.wantedMode = WorldRenderMode.None;
                             Current.Game.CurrentMap = newMap;
-                            InitLocalVisuals(scenario, newMap);
+                            CameraJumper.TryJump(MapGenerator.playerStartSpotInt, newMap);
                         }
                         finally { Rand.PopState(); }
                     });

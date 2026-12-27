@@ -178,6 +178,27 @@ public class SharedMapSetupLockTest
         Assert.That(spectator.FactionId, Is.EqualTo(12));
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void StandaloneAcceptsAnotherReportWhenFirstDisconnects(bool early)
+    {
+        server.IsStandaloneServer = true;
+        server.hostUsername = null;
+        server.StartInitData().SetResult(new ServerInitData([], false, "test", [], [], default, [], 41, 42, 43));
+        spectator.hasJoined = true;
+        var other = AddPlayer(2, "other", 11);
+        server.freezeManager.TryBeginSharedMapSetup(spectator, 0);
+        server.commands.Send(CommandType.Sync, 11, 0, ByteWriter.GetBytes(41), spectator);
+        var seq = LastPacket<ServerCommandPacket>(host, Packets.Server_Command).sequence;
+        if (early) server.factions.Complete(other, seq, 12);
+        Assert.That(spectator.FactionId, Is.EqualTo(11));
+        server.playerManager.SetDisconnected(host.conn, MpDisconnectReason.ClientLeft);
+        if (!early) server.factions.Complete(other, seq, 12);
+        Assert.That(spectator.FactionId, Is.EqualTo(12));
+        server.factions.Complete(spectator, seq, 13);
+        Assert.That(server.factions.owners.ContainsKey(13), Is.False);
+    }
+
     [Test]
     public void NewMapRequiresOneAuthorizedDraftAndRejectsLegacyPawnUploads()
     {
@@ -431,6 +452,19 @@ public class SharedMapSetupLockTest
         AssertFreezeOnBothClients(frozen: true, waiting: false);
         foreach (var player in new[] { host, spectator })
             Assert.That(((RecordingConnection)player.conn).packets.Count(p => p[0] == (byte)Packets.Server_Freeze), Is.EqualTo(3));
+    }
+
+    [Test]
+    public void UnknownMapWaitsForJoinPoint()
+    {
+        var state = (ServerPlayingState)spectator.conn.StateObj!;
+        state.HandleSharedMapSetup(new(true, 23, 8));
+        var packet = LastPacket<ServerSharedMapSetupPacket>(spectator, Packets.Server_SharedMapSetup);
+        Assert.That(packet.unknownMap && !packet.granted, Is.True);
+        server.worldData.mapData[23] = [];
+        state.HandleSharedMapSetup(new(true, 23, 9));
+        packet = LastPacket<ServerSharedMapSetupPacket>(spectator, Packets.Server_SharedMapSetup);
+        Assert.That(packet.granted && !packet.unknownMap && server.freezeManager.Frozen, Is.True);
     }
 
     [Test]

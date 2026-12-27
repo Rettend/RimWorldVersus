@@ -29,6 +29,8 @@ public class FactionOwnership(MultiplayerServer server)
     public readonly SortedDictionary<int, ColonyOwner> owners = new();
     readonly Dictionary<int, ColonyOwner> pending = new();
     readonly Dictionary<int, int> restoredTransfers = new();
+    readonly Dictionary<int, ServerPlayer> reporters = new();
+    readonly Dictionary<(int sequence, ServerPlayer player), int> backups = new();
     private int Spectator => server.worldData.spectatorFactionId;
 
     public int Home(ServerPlayer player) => Home(new ColonyOwner(player));
@@ -100,15 +102,41 @@ public class FactionOwnership(MultiplayerServer server)
         writer.WriteRaw(data);
         data = writer.ToArray();
         pending.Add(sequence, owner);
+        if (server.IsStandaloneServer && server.PlayingPlayers.FirstOrDefault() is { } first)
+            reporters[sequence] = first;
         return true;
+    }
+
+    internal void Disconnected(ServerPlayer player)
+    {
+        foreach (var key in backups.Keys.Where(k => k.player == player).ToArray())
+            backups.Remove(key);
+        foreach (int sequence in reporters.Where(p => p.Value == player).Select(p => p.Key).ToArray())
+        {
+            reporters.Remove(sequence);
+            foreach (var other in server.PlayingPlayers)
+                if (backups.TryGetValue((sequence, other), out var result))
+                {
+                    Complete(other, sequence, result);
+                    break;
+                }
+        }
     }
 
     public void Complete(ServerPlayer reporter, int sequence, int factionId)
     {
-        var authority = server.IsStandaloneServer ? server.PlayingPlayers.FirstOrDefault() : server.PlayingPlayers.FirstOrDefault(p => p.IsHost);
-        if (reporter != authority || !pending.TryGetValue(sequence, out var owner))
+        if (!pending.TryGetValue(sequence, out var owner) || !server.PlayingPlayers.Contains(reporter) ||
+            !server.IsStandaloneServer && !reporter.IsHost)
             return;
+        if (reporters.TryGetValue(sequence, out var first) && first != reporter && server.PlayingPlayers.Contains(first))
+        {
+            backups.TryAdd((sequence, reporter), factionId);
+            return;
+        }
         pending.Remove(sequence);
+        reporters.Remove(sequence);
+        foreach (var key in backups.Keys.Where(k => k.sequence == sequence).ToArray())
+            backups.Remove(key);
         // Standalone loads transfers before the first client replays and confirms earlier creations.
         bool TransferredLater(int id) => restoredTransfers.TryGetValue(id, out int transfer) && transfer > sequence;
         if (factionId < 0 || factionId == Spectator || owners.ContainsKey(factionId) && !TransferredLater(factionId))

@@ -19,11 +19,10 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
     internal static bool CanNegotiate(Faction a, Faction b) => Pair(a, b) && Participating(a) && Participating(b);
     public static PlayerRelations Current => Find.World.GetComponent<PlayerRelations>();
 
-    public override void ExposeData() => offers.ExposeData();
-
-    public override void FinalizeInit(bool fromLoad)
+    public override void ExposeData()
     {
-        if (!Active) return;
+        offers.ExposeData();
+        if (Scribe.mode != LoadSaveMode.PostLoadInit || !Active) return;
         foreach (var (a, b) in Pairs())
             RelationOffers.Set(a, b, a.RelationKindWith(b));
     }

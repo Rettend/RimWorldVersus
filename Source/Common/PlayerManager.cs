@@ -93,6 +93,7 @@ namespace Multiplayer.Common
 
             ServerPlayer player = conn.serverPlayer;
             Players.Remove(player);
+            if (server.IsStandaloneServer) server.factions.Disconnected(player);
 
             if (server.worldData.CreatingJoinPoint && (player.IsHost || !Players.Any(p => p.hasJoined)))
             {

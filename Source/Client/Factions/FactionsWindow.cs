@@ -72,9 +72,10 @@ public class FactionsWindow : Window
                 var colorRect = Layouter.Rect(20f, 20f);
                 Widgets.DrawBoxSolid(colorRect.ContractedBy(2f), faction.Color);
                 Widgets.DrawBox(colorRect);
-                Widgets.DrawHighlightIfMouseover(colorRect);
+                bool editable = !PlayerRelations.Active || faction == Multiplayer.RealPlayerFaction && PlayerRelations.Player(faction);
+                if (editable) Widgets.DrawHighlightIfMouseover(colorRect);
 
-                if (Widgets.ButtonInvisible(colorRect))
+                if (editable && Widgets.ButtonInvisible(colorRect))
                 {
                     Find.WindowStack.Add(new Dialog_ChooseFactionColor(color =>
                     {
@@ -82,7 +83,7 @@ public class FactionsWindow : Window
                     }, faction.Color));
                 }
 
-                TooltipHandler.TipRegion(colorRect, "MpChangeFactionColor".Translate());
+                if (editable) TooltipHandler.TipRegion(colorRect, "MpChangeFactionColor".Translate());
             }
             Layouter.EndHorizontal();
 

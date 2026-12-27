@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Threading;
 using Multiplayer.Common;
 using Multiplayer.Common.Util;

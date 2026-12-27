@@ -35,8 +35,6 @@ public static class SharedMapFactionArrival
         var owner = new ColonyOwner(creatorName, steamId);
         if (ColonyOwnership.Instance.HasLivingColony(owner))
             return "MpVersusFactionAlreadySettled".Translate();
-        if (Multiplayer.AsyncWorldTime.DesiredTimeSpeed != TimeSpeed.Paused || map.AsyncTime().DesiredTimeSpeed != TimeSpeed.Paused)
-            return "MpVersusPauseBeforeFactionSetup".Translate();
         if (!map.mapPawns.AllPawnsSpawned.Any(p => p.Faction?.IsPlayer == true && p.RaceProps.Humanlike) &&
             !ColonyOwnership.Instance.OwnsColonyOn(owner, map))
             return "MpVersusPlayerColonistRequired".Translate();
