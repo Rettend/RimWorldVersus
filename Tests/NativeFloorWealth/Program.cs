@@ -76,6 +76,18 @@ internal static class FloorChecks
         var firstCaller = callers[0];
         BossCallerOrder.Candidates(callers).Reverse();
         Check(callers[0] == firstCaller, "Cancelling a boss call cannot reorder other callers.");
+        var firstQuest = New<Quest>();
+        firstQuest.id = 1;
+        var secondQuest = New<Quest>();
+        secondQuest.id = 10;
+        FactionExtensions.owners[firstQuest] = host;
+        FactionExtensions.owners[secondQuest] = resident;
+        List<string> tags = ["Quest1.askerFaction", "Quest10.bestowingFaction", "Global", "QuestX.bad"];
+        var filtered = FactionQuestSignals.ForPlayer(tags, host, [firstQuest, secondQuest]);
+        Check(filtered.SequenceEqual(new[] { tags[0], tags[2], tags[3] }) && tags.Count == 4,
+            "Hostility affects the actor's quests and leaves other players' tags registered.");
+        Check(FactionQuestSignals.ForPlayer(tags, resident, [firstQuest, secondQuest])[0] == tags[1],
+            "A different player can later receive the signal for their own quest.");
         LifeStages();
         Console.WriteLine($"Passed {checks} floor ownership checks (real native value loop/IL/Scribe; game simulation still requires live verification).");
     }

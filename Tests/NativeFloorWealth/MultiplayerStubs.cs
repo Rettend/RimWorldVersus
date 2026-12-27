@@ -89,6 +89,8 @@ namespace Multiplayer.Client.Factions
 
     internal static class FactionExtensions
     {
+        internal static Dictionary<Quest, Faction> owners = new();
+        internal static bool TryGetPlayerFaction(this Quest quest, out Faction faction) => owners.TryGetValue(quest, out faction);
         internal static Stack<Faction> stack = new();
 
         internal static void PushFaction(Map map, Faction faction, bool force)
