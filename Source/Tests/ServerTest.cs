@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using LiteNetLib;
+﻿using LiteNetLib;
 using Multiplayer.Common;
 
 namespace Tests;
@@ -29,19 +28,8 @@ public class ServerTest
     public void Test()
     {
         var server = MakeServer(out var port);
-        ConnectClient(port, typeof(TestJoiningState));
-
-        var timeoutWatch = Stopwatch.StartNew();
-        while (true)
-        {
-            if (server.InitDataState == InitDataState.Complete && server.playerManager.Players.Count == 0)
-                break; // Success
-
-            if (timeoutWatch.ElapsedMilliseconds > 2000)
-                Assert.Fail("Timeout");
-
-            Thread.Sleep(50);
-        }
+        ConnectClient(server, port);
+        Assert.That(server.InitDataState, Is.EqualTo(InitDataState.Complete));
     }
 
     [Test]
@@ -75,25 +63,8 @@ public class ServerTest
         var server = MakeServer(out var port);
         Assert.That(server.worldData.TryStartJoinPointCreation(true), Is.True);
 
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(200);
-            server.worldData.EndJoinPointCreation();
-        });
-
-        ConnectClient(port, typeof(TestLoadingKeepAliveState));
-
-        var timeoutWatch = Stopwatch.StartNew();
-        while (true)
-        {
-            if (server.playerManager.Players.Count == 0)
-                break;
-
-            if (timeoutWatch.ElapsedMilliseconds > 2000)
-                Assert.Fail("Timeout");
-
-            Thread.Sleep(50);
-        }
+        ConnectClient(server, port, keepAlive: true);
+        Assert.That(server.worldData.CreatingJoinPoint, Is.False);
     }
 
     [Test]
@@ -108,42 +79,36 @@ public class ServerTest
         existingConn.serverPlayer = existingPlayer;
         server.playerManager.Players.Add(existingPlayer);
 
-        ConnectClient(port, typeof(TestJoiningState));
-
-        var timeoutWatch = Stopwatch.StartNew();
-        while (true)
-        {
-            if (server.playerManager.Players.Count == 1)
-                break;
-
-            if (timeoutWatch.ElapsedMilliseconds > 2000)
-                Assert.Fail("Timeout");
-
-            Thread.Sleep(50);
-        }
-
+        ConnectClient(server, port);
         Assert.That(server.worldData.CreatingJoinPoint, Is.False);
     }
 
-    private void ConnectClient(int port, Type joiningStateType)
+    private static void ConnectClient(MultiplayerServer server, int port, bool keepAlive = false)
     {
-        var clientListener = new TestNetListener(joiningStateType);
-        var client = new NetManager(clientListener);
-        client.Start();
-        var peer = client.Connect("127.0.0.1", port, "");
-
-        teardownActions.Add(() => client.Stop());
-
-        Console.WriteLine($"Connected to {peer}");
-
-        new Thread(() =>
+        var listener = new TestNetListener(keepAlive);
+        var client = new NetManager(listener);
+        Assert.That(client.Start(), Is.True);
+        try
         {
-            while (client.IsRunning)
+            client.Connect("127.0.0.1", port, "");
+            var disconnected = new TaskCompletionSource();
+            Assert.That(SpinWait.SpinUntil(() =>
             {
                 client.PollEvents();
-                Thread.Sleep(50);
-            }
-        }) { IsBackground = true }.Start();
+                var received = listener.ReceivedWorld;
+                if (keepAlive || received)
+                    server.Enqueue(() =>
+                    {
+                        var player = server.GetPlayer("test1");
+                        if (player is { ticksBehind: 17 } && server.worldData.CreatingJoinPoint)
+                            server.worldData.EndJoinPointCreation();
+                        if (received && player == null)
+                            disconnected.TrySetResult();
+                    });
+                return disconnected.Task.IsCompleted;
+            }, TimeSpan.FromSeconds(5)), Is.True, "Client must receive the world and disconnect.");
+        }
+        finally { client.Stop(); }
     }
 
     private MultiplayerServer MakeServer(out int port)

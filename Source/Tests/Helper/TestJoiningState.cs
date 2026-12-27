@@ -3,12 +3,8 @@ using Multiplayer.Common.Networking.Packet;
 
 namespace Tests;
 
-public class TestJoiningState : AsyncConnectionState
+public class TestJoiningState(ConnectionBase connection, bool keepAlive, Action receivedWorld) : AsyncConnectionState(connection)
 {
-    public TestJoiningState(ConnectionBase connection) : base(connection)
-    {
-    }
-
     [TypedPacketHandler]
     public void HandleKeepAlive(ServerKeepAlivePacket packet) { }
 
@@ -44,11 +40,14 @@ public class TestJoiningState : AsyncConnectionState
         await TypedPacket<ServerJoinDataPacket>();
 
         connection.Send(Packets.Client_WorldRequest);
+        if (keepAlive)
+            connection.Send(new ClientKeepAlivePacket(0, 17, false, 0));
         p = await Packet(Packets.Server_WorldDataStart);
         p.Seek(p.Length);
         p = await Packet(Packets.Server_WorldData).Fragmented();
         p.Seek(p.Length);
 
+        receivedWorld();
         connection.Close(MpDisconnectReason.Generic);
         connection.ChangeState(ConnectionStateEnum.Disconnected);
     }

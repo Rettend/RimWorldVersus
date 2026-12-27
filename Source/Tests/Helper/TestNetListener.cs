@@ -5,18 +5,20 @@ using Multiplayer.Common;
 
 namespace Tests;
 
-public class TestNetListener(Type joiningStateType) : INetEventListener
+public class TestNetListener(bool keepAlive) : INetEventListener
 {
     public ConnectionBase? conn;
-    private readonly Type joiningStateType = joiningStateType;
+    public bool ReceivedWorld { get; private set; }
+
+    static TestNetListener() =>
+        MpConnectionState.SetImplementation(ConnectionStateEnum.ClientJoining, typeof(TestJoiningState));
 
     public void OnPeerConnected(NetPeer peer)
     {
         conn = new LiteNetConnection(peer);
         conn.username = "test1";
 
-        MpConnectionState.SetImplementation(ConnectionStateEnum.ClientJoining, joiningStateType);
-        conn.ChangeState(ConnectionStateEnum.ClientJoining);
+        conn.ChangeState(new TestJoiningState(conn, keepAlive, () => ReceivedWorld = true));
 
         Console.WriteLine("TestNetListener: OnPeerConnected");
     }
