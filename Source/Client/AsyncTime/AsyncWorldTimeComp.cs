@@ -120,7 +120,7 @@ public class AsyncWorldTimeComp : IExposable, ITickable
                 // Vanilla puts those into a separate try/catch blocks
                 try
                 {
-                    CompDissolutionEffect_Goodwill.WorldUpdate();
+                    WasteGoodwill.Update();
                 }
                 catch (Exception e)
                 {
