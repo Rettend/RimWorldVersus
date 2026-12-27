@@ -111,7 +111,6 @@ namespace Multiplayer.Client.Patches
         static void Finalizer() => CancelDesignatorDeselection.DisableCanceling();
     }
 
-    // TODO: Is there a better way to synchronize this method?
     [HarmonyPatch(typeof(GravshipLandingMarker), nameof(GravshipLandingMarker.BeginLanding))]
     public static class PatchBeginLandingToSyncWithClients
     {
@@ -120,23 +119,20 @@ namespace Multiplayer.Client.Patches
             if (Multiplayer.Client == null) return true;
             if (Multiplayer.ExecutingCmds) return true;
 
-            SyncBeginLanding(__instance);
+            if (LandingOrders.Owned(__instance, Multiplayer.RealPlayerFaction))
+                SyncBeginLanding(__instance, __instance.Position, __instance.GravshipRotation);
 
             return false;
         }
 
         [SyncMethod]
-        public static void SyncBeginLanding(GravshipLandingMarker landingMarker)
+        public static void SyncBeginLanding(GravshipLandingMarker landingMarker, IntVec3 position, Rot4 rotation)
         {
             var gravshipController = Find.GravshipController;
+            if (!LandingOrders.Owned(landingMarker, TickPatch.currentExecutingCmdFaction) ||
+                landingMarker != gravshipController.landingMarker || !landingMarker.Spawned ||
+                landingMarker.Position != position || landingMarker.GravshipRotation != rotation) return;
 
-            if (landingMarker == null || landingMarker.Tile == null)
-            {
-                MpLog.Error($"[MP] SyncConfirmGravshipLanding: Marker [{landingMarker != null}] Tile [{landingMarker?.Tile != null}].");
-                return;
-            }
-
-            gravshipController.landingMarker = landingMarker;
             landingMarker.BeginLanding(gravshipController);
             gravshipController.landingMarker = null;
 
@@ -148,12 +144,17 @@ namespace Multiplayer.Client.Patches
     [HarmonyPatch(typeof(WorldComponent_GravshipController), nameof(WorldComponent_GravshipController.AbortLanding))]
     public static class PatchAbortLandingToCloseSession
     {
-        static void Prefix(WorldComponent_GravshipController __instance, ref bool __state)
+        static bool Prefix(WorldComponent_GravshipController __instance, out GravshipLandingMarker __state)
         {
-            if (Multiplayer.Client == null) return;
-            if (!Multiplayer.ExecutingCmds) return;
+            __state = __instance.landingMarker;
+            return Multiplayer.Client == null || !Multiplayer.ExecutingCmds ||
+                __instance.landingMap != null && LandingOrders.Owned(__state, TickPatch.currentExecutingCmdFaction);
+        }
 
-            GravshipTravelUtils.CloseSessionAt(__instance.landingTile);
+        static void Postfix(WorldComponent_GravshipController __instance, GravshipLandingMarker __state)
+        {
+            if (Multiplayer.Client != null && Multiplayer.ExecutingCmds && __state != null && __instance.landingMarker == null)
+                GravshipTravelUtils.CloseSessionAt(__instance.landingTile);
         }
     }
 

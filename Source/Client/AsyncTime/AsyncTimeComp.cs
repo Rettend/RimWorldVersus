@@ -470,12 +470,17 @@ namespace Multiplayer.Client
 
             try
             {
-                if (!SetState(designator)) return;
+                if (designator == null || !SetState(designator)) return;
 
                 if (mode == DesignatorMode.SingleCell)
                 {
                     IntVec3 cell = SyncSerialization.ReadSync<IntVec3>(data);
 
+                    if (designator is Designator_MoveGravship move)
+                    {
+                        if (move.map != map || !cell.InBounds(map)) return;
+                        move.marker.GravshipRotation = move.deselectedRotation;
+                    }
                     designator.DesignateSingleCell(cell);
                     designator.Finalize(true);
                 }

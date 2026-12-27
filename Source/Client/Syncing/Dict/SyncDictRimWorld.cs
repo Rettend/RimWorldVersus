@@ -669,20 +669,12 @@ namespace Multiplayer.Client
             {
                 (SyncWorker sync, ref Designator_MoveGravship moveGravship) => {
                     if (sync.isWriting)
-                        sync.Write(moveGravship.marker.GravshipRotation);
-                    else
                     {
-                        var rot = sync.Read<Rot4>();
-
-                        var gravController = Find.GravshipController;
-                        var marker = gravController.landingMarker;
-
-                        if (marker != null)
-                            marker.GravshipRotation = rot;
-
-                        moveGravship = gravController.moveDesignator;
-                        moveGravship.deselectedRotation = moveGravship.marker.GravshipRotation;
+                        sync.Write(moveGravship.marker.thingIDNumber);
+                        sync.Write(moveGravship.marker.GravshipRotation);
                     }
+                    else
+                        moveGravship = Patches.LandingOrders.ReadPlacement(sync.Read<int>(), sync.Read<Rot4>());
                 }, true, false
             },
             {
