@@ -27,7 +27,7 @@ internal static class Hauling
         return plan;
     }
 
-    private static readonly ConditionalWeakTable<Thing, List<WeakReference<HashSet<Thing>>>> tracking = new();
+    private static readonly ConditionalWeakTable<Thing, List<System.WeakReference<HashSet<Thing>>>> tracking = new();
 
     private static void Register(Thing __0, HashSet<Thing> ___takenToInventory)
     {
