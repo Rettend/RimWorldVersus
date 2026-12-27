@@ -1,3 +1,4 @@
+using System;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Multiplayer.Client.Factions;
@@ -13,6 +14,8 @@ static class JobSetup
     {
         internal int cleaning = -1;
         internal int roofs = -1;
+        internal int roofMap = -1;
+        internal int roofOwner = -1;
     }
 
     [ThreadStatic] internal static JobDriver current;
@@ -46,6 +49,13 @@ static class JobSetup
         else result = saved == 1;
     }
 
+    static void RoofOrigin(Choices saved)
+    {
+        if (saved.roofs != 1) return;
+        Scribe_Values.Look(ref saved.roofMap, "mpRoofMap", -1);
+        Scribe_Values.Look(ref saved.roofOwner, "mpRoofOwner", -1);
+    }
+
     internal static void Expose(JobDriver driver)
     {
         if (Multiplayer.Client == null) return;
@@ -58,11 +68,13 @@ static class JobSetup
             var loaded = For(driver);
             loaded.cleaning = cleaning;
             loaded.roofs = roofs;
+            RoofOrigin(loaded);
         }
         else if (Scribe.mode == LoadSaveMode.Saving && choices.TryGetValue(driver, out var saved))
         {
             Scribe_Values.Look(ref saved.cleaning, "mpCleaningDisabled", -1);
             Scribe_Values.Look(ref saved.roofs, "mpRoofCheck", -1);
+            RoofOrigin(saved);
         }
     }
 }
