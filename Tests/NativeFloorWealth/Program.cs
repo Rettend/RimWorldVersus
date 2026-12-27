@@ -53,6 +53,9 @@ internal static class FloorChecks
         NativeInstructions();
         harmony.Patch(AccessTools.Method(typeof(Log), nameof(Log.Error), [typeof(string)]),
             prefix: new HarmonyMethod(typeof(FloorChecks), nameof(FailNativeLog)));
+        foreach (var type in new[] { typeof(PreviewBossWave), typeof(PreviewBabyFood), typeof(PreviewPregnancyApproach), typeof(PreviewInventoryStock) })
+            harmony.CreateClassProcessor(type).Patch();
+        InterfaceReads();
         Captives();
         CommandTargets();
         LooseItems();
@@ -971,6 +974,50 @@ internal static class FloorChecks
         Scribe.loader.curXmlParent = null;
         Scribe.loader.initer.Clear();
         return ledger;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void InterfaceReads()
+    {
+        var manager = new GameComponent_Bossgroup(Current.Game);
+        var boss = New<BossgroupDef>();
+        var first = New<Pawn>();
+        var other = New<Pawn>();
+        first.def = other.def = New<ThingDef>();
+        first.thingIDNumber = 1;
+        other.thingIDNumber = 2;
+        first.relations = new Pawn_RelationsTracker(first);
+        other.relations = new Pawn_RelationsTracker(other);
+        var stock = new Pawn_InventoryStockTracker(first);
+        var food = New<ThingDef>();
+        var group = new InventoryStockGroupDef { min = 1, defaultThingDef = food };
+        var tracker = new Pawn_FoodRestrictionTracker(first);
+        ITab_Pawn_Feeding.babyConsumableFoods.Add(food);
+        Mp.InInterface = true;
+        try
+        {
+            Check(manager.NumTimesCalledBossgroup(boss) == 0 && manager.timesCalledBossgroups.Count == 0,
+                "Previewing the first wave does not save a zero.");
+            manager.timesCalledBossgroups[boss] = 3;
+            Check(manager.NumTimesCalledBossgroup(boss) == 3, "The preview respects an existing wave.");
+            manager.timesCalledBossgroups.Clear();
+            Check(first.relations.GetPregnancyApproachForPartner(other) == PregnancyApproach.Normal &&
+                first.relations.pregnancyApproaches.Count == 0 && other.relations.pregnancyApproaches.Count == 0,
+                "The social card leaves both partners untouched.");
+            other.relations.pregnancyApproaches[first] = PregnancyApproach.AvoidPregnancy;
+            Check(first.relations.GetPregnancyApproachForPartner(other) == PregnancyApproach.AvoidPregnancy &&
+                first.relations.pregnancyApproaches.Count == 0, "A one-sided approach can be read without copying it.");
+            Check(tracker.BabyFoodAllowed(food) && tracker.allowedBabyFoodTypes == null, "Feeding defaults need no saved dictionary.");
+            Check(stock.GetDesiredCountForGroup(group) == 1 && stock.GetDesiredThingForGroup(group) == food &&
+                stock.stockEntries.Count == 0, "Opening the carry column leaves stock calculations unchanged.");
+        }
+        finally
+        {
+            Mp.InInterface = false;
+            ITab_Pawn_Feeding.babyConsumableFoods.Remove(food);
+        }
+        Check(manager.NumTimesCalledBossgroup(boss) == 0 && manager.timesCalledBossgroups.ContainsKey(boss),
+            "Native job execution still prepares the first wave before Notify_BossgroupCalled.");
     }
 
     private static MultiplayerMapComp Map()

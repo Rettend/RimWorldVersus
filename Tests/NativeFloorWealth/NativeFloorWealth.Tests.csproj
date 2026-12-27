@@ -32,6 +32,7 @@
     <Compile Include="..\..\Source\Client\Factions\NativeFloorRebuild.cs" Link="NativeFloorRebuild.cs" />
     <Compile Include="..\..\Source\Client\Patches\PawnLifeStage.cs" Link="PawnLifeStage.cs" />
     <Compile Include="..\..\Source\Client\Patches\BossCallerOrder.cs" Link="BossCallerOrder.cs" />
+    <Compile Include="..\..\Source\Client\Patches\InterfaceReads.cs" Link="InterfaceReads.cs" />
     <Compile Include="..\..\Source\Client\Factions\CommandTarget.cs" Link="CommandTarget.cs" />
     <Compile Include="..\..\Source\Client\Factions\FactionQuestSignals.cs" Link="FactionQuestSignals.cs" />
     <Compile Include="..\..\Source\Client\Factions\ColonyGoodwill.cs" Link="ColonyGoodwill.cs" />

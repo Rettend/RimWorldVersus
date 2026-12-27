@@ -735,8 +735,7 @@ namespace Multiplayer.Client
             if (!ITab_Pawn_Feeding.BabyConsumableFoods.Contains(food))
                 return false;
 
-            // Sync the call if the method would do anything: allowed baby foods not set up, the def is not in the dictionary, or the value is changed
-            if (__instance.allowedBabyFoodTypes == null || !__instance.allowedBabyFoodTypes.TryGetValue(food, out var current) || current != allowed)
+            if (__instance.BabyFoodAllowed(food) != allowed)
                 SyncedSetBabyFoodAllowed(__instance, food, allowed);
 
             // Don't let the method run, as we'll call it through synced method - also ignore setting the value if it wasn't changed at all

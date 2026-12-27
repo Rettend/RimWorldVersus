@@ -22,7 +22,7 @@ namespace Multiplayer.Client
         internal static object Client = new();
         internal static GameState game = new();
         internal static bool ExecutingCmds = true;
-        internal static bool InInterface => false;
+        internal static bool InInterface;
         internal static Faction RealPlayerFaction => Faction.OfPlayer;
     }
 
