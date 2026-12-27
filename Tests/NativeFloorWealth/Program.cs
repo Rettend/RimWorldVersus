@@ -229,6 +229,15 @@ internal static class FloorChecks
         var selected = new List<object> { patient, pawn, patient };
         CommandTarget.FilterSelection(selected, host);
         Check(selected.Count == 1 && selected[0] == pawn, "A mixed selection keeps only the issuer's pawn.");
+        var forced = new List<Pawn> { patient, pawn, patient };
+        var drafts = new List<bool> { false, true, false };
+        Check(CommandOwnership.AchtungOrder("CancelDrafting", [forced, drafts], host) &&
+            forced.SequenceEqual([pawn]) && drafts.SequenceEqual([true]), "Achtung keeps matching draft states for mixed selections.");
+        forced = [pawn, patient];
+        Check(CommandOwnership.AchtungOrder("ForceWork", [forced], resident) && forced.SequenceEqual([patient]),
+            "Achtung forced work uses only the issuing colony's workers.");
+        Check(!CommandOwnership.AchtungOrder("OrderTo", [patient], host) &&
+            !CommandOwnership.AchtungOrder("StartThoroughWork", [forced], host), "Achtung rejects stale orders after a transfer.");
         var forbid = New<CompForbiddable>();
         forbid.parent = patient;
         TickPatch.currentExecutingCmdFaction = host;

@@ -69,10 +69,30 @@ static class CommandOwnership
         return Allowed(target, actor) && CommandTarget.Allowed(target, actor);
     }
 
+    internal static bool AchtungOrder(string method, object[] args, Faction actor)
+    {
+        if (!PlayerRelations.Player(actor)) return false;
+        bool Owned(Pawn pawn) => pawn?.Faction == actor && !pawn.IsPrisoner;
+        if (args[0] is Pawn single) return Owned(single);
+        if (args[0] is not List<Pawn> pawns) return false;
+
+        var statuses = method == "CancelDrafting" ? args[1] as List<bool> : null;
+        if (method == "CancelDrafting" && statuses?.Count != pawns.Count) return false;
+        for (int i = pawns.Count - 1; i >= 0; --i)
+        {
+            if (Owned(pawns[i])) continue;
+            pawns.RemoveAt(i);
+            statuses?.RemoveAt(i);
+        }
+        return pawns.Count > 0;
+    }
+
     internal static bool Method(MethodInfo method, object target, object[] args, bool syncedSelection)
     {
         if (!PlayerRelations.Active) return true;
         var actor = TickPatch.currentExecutingCmdFaction;
+        if (method.DeclaringType?.FullName == "AchtungMod.MultiplayerSupport" && method.Name != "ApplySettings")
+            return AchtungOrder(method.Name, args, actor);
         if (!Allowed(target, actor) || args.Any(arg => !Allowed(arg, actor))) return false;
         if (method.DeclaringType == typeof(HealthCardUtility) && method.Name == nameof(HealthCardUtility.CreateSurgeryBill))
             return args[0] is Pawn patient && Captivity.CanOperate(patient, actor);
