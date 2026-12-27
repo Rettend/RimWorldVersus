@@ -131,7 +131,8 @@ static class ShuttleCounts
         var owner = source is CompShuttle comp ? ShipOwnership.Owner(comp.shipParent) ?? comp.parent.Faction :
             Delivery.Recipient(((QuestPart)source).quest);
         return (!PlayerRelations.Player(owner) || pawn.Faction == owner) &&
-               RecacheColonistBelieverCountPatch.IsColonistAnyFaction(pawn) && !pawn.IsSubhuman &&
+               pawn.Faction?.IsPlayer == true && pawn.RaceProps.Humanlike &&
+               (!pawn.IsSlave || pawn.guest.SlaveIsSecure) && !pawn.IsSubhuman &&
                (!free || pawn.HostFaction == null);
     }
 }
