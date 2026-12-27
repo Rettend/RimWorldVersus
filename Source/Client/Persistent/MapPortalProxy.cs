@@ -1,4 +1,4 @@
-﻿using RimWorld;
+using RimWorld;
 using UnityEngine;
 
 namespace Multiplayer.Client.Persistent;
@@ -8,7 +8,9 @@ public class MapPortalProxy(MapPortal portal) : Dialog_EnterPortal(portal), ISwi
     public static MapPortalProxy drawing;
     public bool itemsReady = false;
 
-    public MapPortalSession Session => portal.Map.MpComp().sessionManager.GetFirstOfType<MapPortalSession>();
+    public int sessionId;
+    public MapPortalSession Session => portal.Map?.MpComp()?.sessionManager.GetFirstWithId<MapPortalSession>(sessionId)
+        is { Visible: true } session && session.portal == portal ? session : null;
 
     public override void DoWindowContents(Rect inRect)
     {
@@ -19,7 +21,10 @@ public class MapPortalProxy(MapPortal portal) : Dialog_EnterPortal(portal), ISwi
         try
         {
             if (session == null)
+            {
                 Close();
+                return;
+            }
 
             base.DoWindowContents(inRect);
         }

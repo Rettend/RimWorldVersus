@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using Multiplayer.API;
 using RimWorld;
@@ -9,11 +9,13 @@ namespace Multiplayer.Client.Persistent;
 public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISessionWithCreationRestrictions
 {
     public MapPortal portal;
+    public Faction owner;
+    internal bool Visible => !Factions.PlayerRelations.Active || owner == Multiplayer.RealPlayerFaction;
     public List<TransferableOneWay> transferables;
 
     public override Map Map => portal.Map;
 
-    public override bool IsSessionValid => portal != null;
+    public override bool IsSessionValid => portal?.Spawned == true && (owner != null || !Factions.PlayerRelations.Active);
 
     public MapPortalSession(Map _) : base(null)
     {
@@ -24,6 +26,7 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
     {
         var session = new MapPortalSession(null);
         session.portal = portal;
+        session.owner = TickPatch.currentExecutingCmdFaction ?? Faction.OfPlayer;
         session.AddItems();
         return session;
     }
@@ -42,7 +45,7 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
 
     public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
     {
-        if (entry.map != Map)
+        if (!Visible || entry.map != Map)
             return null;
 
         return new FloatMenuOption("MpMapPortalSession".Translate(portal?.Label), () =>
@@ -66,6 +69,8 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
     [SyncMethod]
     private static void CreateSession(MapPortal portal)
     {
+        if (portal?.Spawned != true || Factions.PlayerRelations.Active &&
+            !Factions.PlayerRelations.Player(TickPatch.currentExecutingCmdFaction)) return;
         var map = portal.Map;
         var manager = map.MpComp().sessionManager;
         var session = manager.GetOrAddSession(Of(portal));
@@ -94,6 +99,7 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
 
     public void OpenWindow(bool sound = true)
     {
+        if (!Visible) return;
         var dialog = PrepareDummyDialog();
         if (!sound)
             dialog.soundAppear = null;
@@ -106,6 +112,7 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
         return new MapPortalProxy(portal)
         {
             itemsReady = true,
+            sessionId = SessionId,
             transferables = transferables,
         };
     }
@@ -116,6 +123,7 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
 
         Scribe_Collections.Look(ref transferables, "transferables", LookMode.Deep);
         Scribe_References.Look(ref portal, "portal");
+        Scribe_References.Look(ref owner, "owner");
     }
 
     public Transferable GetTransferableByThingId(int thingId)

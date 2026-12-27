@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -77,7 +77,7 @@ static class CancelMapPortalAddItems
         {
             // Sets the transferables list back to the session list
             // as it gets reset in CalculateAndRecacheTransferables
-            mp.transferables = mp.Session.transferables;
+            if (mp.Session is { } session) mp.transferables = session.transferables;
             return false;
         }
 

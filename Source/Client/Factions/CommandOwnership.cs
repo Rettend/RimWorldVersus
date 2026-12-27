@@ -50,7 +50,7 @@ static class CommandOwnership
         CaravanFormingSession forming => CommandTarget.Allowed(forming.faction, actor),
         CaravanSplittingSession splitting => CommandTarget.Allowed(splitting.Caravan, actor),
         IColonyCommand command => command.Owner == actor,
-        MapPortalSession portal => CommandTarget.Allowed(portal.portal, actor),
+        MapPortalSession portal => portal.owner == actor && portal.portal?.Spawned == true && CommandTarget.Allowed(portal.portal, actor),
         MpTradeSession session => PlayerRelations.Player(actor) && session.NegotiatorFaction == actor,
         MpTransferableReference reference => Allowed(reference.session, actor),
         _ => true

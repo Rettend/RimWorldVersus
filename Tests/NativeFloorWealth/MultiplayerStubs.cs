@@ -79,7 +79,7 @@ namespace Multiplayer.Client.Persistent
     internal static class CancelDialogSplitCaravanCtor { }
     internal static class DialogFormCaravanCtorPatch { }
     internal sealed record CaravanSplittingSession(RimWorld.Planet.Caravan Caravan);
-    internal sealed record MapPortalSession(MapPortal portal);
+    internal sealed record MapPortalSession(MapPortal portal, Faction owner);
     internal sealed record GrowthMomentSession(Faction Owner)
     {
         internal static Faction Recipient(ChoiceLetter_GrowthMoment letter) => letter.pawn.Faction;
