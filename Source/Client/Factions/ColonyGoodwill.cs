@@ -98,8 +98,7 @@ internal sealed class WasteGoodwill(World world) : WorldComponent(world)
         if (PlayerRelations.Player(TickPatch.currentExecutingCmdFaction)) return TickPatch.currentExecutingCmdFaction;
         if (WasteSource.Owner(pack) is { } source) return source;
         if (PlayerRelations.Player(pack?.Faction)) return pack.Faction;
-        if (PlayerRelations.Player(Faction.OfPlayer)) return Faction.OfPlayer;
-        return pack?.MapHeld?.ParentFaction ?? WasteMapRemoval.owner;
+        return WasteMapRemoval.owner ?? pack?.MapHeld?.ParentFaction;
     }
 
     internal static void Capture(int before, Thing pack)
@@ -235,4 +234,24 @@ static class WasteOnWorld
 {
     static void Prefix(out int __state) => __state = Native.pendingGoodwillEvents.Count;
     static void Postfix(int __state) => WasteGoodwill.Capture(__state, WasteInTransit.pack);
+}
+
+[HarmonyPatch(typeof(ThingWithComps), nameof(ThingWithComps.CanStackWith))]
+static class WasteStack
+{
+    internal static void Postfix(ThingWithComps __instance, Thing other, ref bool __result)
+    {
+        if (__result && PlayerRelations.Active && __instance.def == ThingDefOf.Wastepack)
+            __result = WasteSource.Owner(__instance) == WasteSource.Owner(other);
+    }
+}
+
+[HarmonyPatch(typeof(ThingWithComps), nameof(ThingWithComps.SplitOff))]
+static class WasteSplit
+{
+    internal static void Postfix(ThingWithComps __instance, Thing __result)
+    {
+        if (PlayerRelations.Active && __instance.def == ThingDefOf.Wastepack && __result != __instance)
+            WasteSource.Record(__result, WasteSource.Owner(__instance));
+    }
 }

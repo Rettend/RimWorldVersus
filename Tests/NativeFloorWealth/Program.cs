@@ -104,6 +104,27 @@ internal static class FloorChecks
         a.baseGoodwill = -50;
         Check(NaturalGoodwill.Advance(a, 0) == 0 && NaturalGoodwill.Advance(b, 0) == -10,
             "An in-range reset leaves the other colony's cooldown intact.");
+        var wasteDef = ThingDefOf.Wastepack;
+        ThingDefOf.Wastepack = New<ThingDef>();
+        try
+        {
+            var aPack = New<ThingWithComps>();
+            var bPack = New<ThingWithComps>();
+            aPack.def = bPack.def = ThingDefOf.Wastepack;
+            WasteSource.Record(aPack, host);
+            WasteSource.Record(bPack, resident);
+            bool stacks = true;
+            WasteStack.Postfix(aPack, bPack, ref stacks);
+            Check(!stacks, "Waste from different colonies cannot merge.");
+            var piece = New<ThingWithComps>();
+            piece.def = aPack.def;
+            WasteSplit.Postfix(aPack, piece);
+            stacks = true;
+            WasteStack.Postfix(aPack, piece, ref stacks);
+            Check(stacks && WasteSource.Owner(piece) == host, "A split keeps the source colony and can rejoin its stack.");
+        }
+        finally { ThingDefOf.Wastepack = wasteDef; }
+
         var queue = new WasteGoodwill(Find.World);
         Find.World.components = [queue];
         foreach (var sender in new[] { host, resident })
