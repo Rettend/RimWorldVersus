@@ -61,7 +61,7 @@ static class DoorDefaultsChecks
         Check(otherClient.SetEquals(newAllowed), "Input ordering must not change the resulting permissions.");
 
         var third = (Faction)RuntimeHelpers.GetUninitializedObject(typeof(Faction));
-        var relations = typeof(Faction).GetField("relations", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var relations = typeof(Faction).GetField("relations", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
         var colonies = new[] { host, opponent, third };
         for (int i = 0; i < colonies.Length; i++)
         {
@@ -174,7 +174,7 @@ static class DoorDefaultsChecks
         thing.def = (ThingDef)RuntimeHelpers.GetUninitializedObject(typeof(ThingDef));
         thing.def.category = typeof(Building).IsAssignableFrom(typeof(T)) ? ThingCategory.Building : ThingCategory.Item;
         thing.thingIDNumber = id;
-        typeof(Verse.Thing).GetField("factionInt", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(thing, faction);
+        typeof(Verse.Thing).GetField("factionInt", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.SetValue(thing, faction);
         return thing;
     }
 }

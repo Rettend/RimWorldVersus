@@ -117,7 +117,7 @@ static class SpawnPlacementChecks
     }
 
     static IntVec3 Cell(int x, int z) => new(x, 0, z);
-    static ulong RandState => (ulong)typeof(Rand).GetProperty("StateCompressed", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+    static ulong RandState => (ulong)typeof(Rand).GetProperty("StateCompressed", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).GetValue(null);
     static int DistanceSquared(IntVec3 a, IntVec3 b) => (a - b).LengthHorizontalSquared;
     static bool InBand(IntVec3 center, IReadOnlyList<IntVec3> obstacles)
     {
