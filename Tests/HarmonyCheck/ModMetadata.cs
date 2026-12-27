@@ -17,6 +17,7 @@ internal static class ModMetadata
         using var metadata = new MetadataLoadContext(new PathAssemblyResolver(paths));
         CheckMod("Construction", "2202185773/v1.7/Assemblies/SmarterConstruction.dll");
         CheckMod("Deconstruction", "3261302741/1.7/Assemblies/SmartDeconstruct.dll");
+        CheckMod("MintMenus", "1446523594/1.7/Assemblies/DubsMintMenus.dll");
         CheckMod("Cleaning", "3586697885/1.6/Assemblies/CleaningAreaRelaunched.dll");
         CheckMod("Animals", "3245454244/v1.7/Assemblies/AnimalsAreFunContinued.dll");
         CheckMod("AlmostThere", "3515165298/1.6/Assemblies/AT1.6.dll");
