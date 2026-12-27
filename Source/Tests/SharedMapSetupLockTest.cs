@@ -1,4 +1,4 @@
-﻿using Multiplayer.Common;
+using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
 
 namespace Tests;
@@ -89,6 +89,19 @@ public class SharedMapSetupLockTest
         var different = AddPlayer(3, "spectator", 11);
         different.steamId = 456;
         Assert.That(server.factions.Home(different), Is.EqualTo(11));
+    }
+
+    [Test]
+    public void NewMapRequiresOneAuthorizedDraftAndRejectsLegacyPawnUploads()
+    {
+        server.StartInitData().SetResult(new ServerInitData([], false, "test", [], [], default, [], 41, 42, 43));
+        server.freezeManager.TryBeginSharedMapSetup(spectator, ScheduledCommand.Global);
+        server.commands.Send(CommandType.Sync, 11, -1, ByteWriter.GetBytes(43), spectator);
+        server.commands.Send(CommandType.Sync, 11, -1, ByteWriter.GetBytes(42), spectator);
+        server.commands.Send(CommandType.Sync, 11, 0, ByteWriter.GetBytes(41), spectator);
+        Assert.That(server.commands.SentCmds, Is.Zero);
+        server.commands.Send(CommandType.Sync, 11, -1, ByteWriter.GetBytes(41), spectator);
+        Assert.That(LastPacket<ServerCommandPacket>(host, Packets.Server_Command).type, Is.EqualTo(CommandType.CreateFaction));
     }
 
     [Test]

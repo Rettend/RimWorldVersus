@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Multiplayer.Client.Factions;
@@ -294,7 +294,8 @@ namespace Multiplayer.Client
             var sharedMap = Find.Maps.FirstOrDefault(m => m.Tile == tile && m.ParentFaction?.IsPlayer == true);
             var scenarioRect = new Rect(viewRect.x, viewRect.y, viewRect.width, 30f);
             var retry = Multiplayer.session.retryColony;
-            if (retry != null && retry.mapId == sharedMap?.uniqueID && SharedMapSetupLock.OwnerName == null)
+            if (retry != null && retry.data.startingTile == tile && retry.mapId == (sharedMap?.uniqueID ?? -1) &&
+                SharedMapSetupLock.OwnerName == null)
             {
                 if (Widgets.ButtonText(scenarioRect, "MpVersusRetryColony".Translate()))
                     retry.Retry(sharedMap, factionNameTextField, factionColor);

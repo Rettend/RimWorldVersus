@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using FluentAssertions;
 using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;

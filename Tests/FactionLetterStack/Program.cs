@@ -1,4 +1,4 @@
-﻿using System.Xml.Linq;
+using System.Xml.Linq;
 using System.Xml;
 using Multiplayer.Client;
 using Multiplayer.Client.Factions;
@@ -26,6 +26,7 @@ void Switch(Faction faction)
 {
     Mp.RealPlayerFaction = Faction.OfPlayer = faction;
     Find.History = DataHistory(faction);
+    FactionLetterStack.SetHistory(Find.History);
     FactionLetterStack.Restore();
 }
 void Receive(Faction faction, Letter letter, int delay = 0)

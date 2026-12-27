@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
 using RimWorld;

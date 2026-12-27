@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Multiplayer.Common;
@@ -32,11 +32,13 @@ public static class SharedMapFactionArrival
             return "MpVersusSelectSurfaceColony".Translate();
         if (string.IsNullOrWhiteSpace(creatorName) || creatorName.Length > 40)
             return "MpVersusValidUsernameRequired".Translate();
-        if (ColonyOwnership.Instance.HasLivingColony(new ColonyOwner(creatorName, steamId)))
+        var owner = new ColonyOwner(creatorName, steamId);
+        if (ColonyOwnership.Instance.HasLivingColony(owner))
             return "MpVersusFactionAlreadySettled".Translate();
         if (Multiplayer.AsyncWorldTime.DesiredTimeSpeed != TimeSpeed.Paused || map.AsyncTime().DesiredTimeSpeed != TimeSpeed.Paused)
             return "MpVersusPauseBeforeFactionSetup".Translate();
-        if (!map.mapPawns.AllPawnsSpawned.Any(p => p.Faction?.IsPlayer == true && p.RaceProps.Humanlike))
+        if (!map.mapPawns.AllPawnsSpawned.Any(p => p.Faction?.IsPlayer == true && p.RaceProps.Humanlike) &&
+            !ColonyOwnership.Instance.OwnsColonyOn(owner, map))
             return "MpVersusPlayerColonistRequired".Translate();
         return null;
     }
@@ -66,42 +68,53 @@ public static class SharedMapFactionArrival
         var creation = ColonyCreation.Current;
         if (creation != null)
         {
-            if (map == null || creation.MapId != map.uniqueID)
+            if (creation.MapId != (map?.uniqueID ?? ScheduledCommand.Global))
                 return;
             creatorName = creation.Owner.Name;
         }
 
         var scenario = creation == null ? data?.scenarioDef?.scenario : Find.Scenario;
-        if (data == null || map == null || data.startingTile != map.Tile || !ValidSettings(data) ||
+        if (data == null || scenario?.playerFaction?.factionDef == null || !ValidSettings(data) ||
+            data.generateMap != (map == null) || !data.startingTile.Valid ||
+            data.startingTile.layerId >= 0 && !Find.WorldGrid.PlanetLayers.ContainsKey(data.startingTile.layerId) ||
+            !Find.WorldGrid.InBounds(data.startingTile) || map != null && data.startingTile != map.Tile ||
             creation != null && (data.scenarioDef != null || data.startingPossessions?.Count > 0))
         {
             Reject("MpVersusFactionSetupFailed".Translate());
             return;
         }
 
-        var center = IntVec3.Invalid;
-        List<IntVec3> cells = null;
+        if (map == null)
+        {
+            if (creation == null || ColonyOwnership.Instance.HasLivingColony(creation.Owner) ||
+                !TileFinder.IsValidTileForNewSettlement(data.startingTile, new System.Text.StringBuilder()))
+            {
+                Reject("MpVersusFactionSetupFailed".Translate());
+                return;
+            }
+            if (ValidatePawns(pawnDraft, scenario) is { } xml)
+                FactionCreator.QueueNewMap(creation, data, xml);
+            return;
+        }
+
         string reason = UnavailableReason(map, creatorName, creation?.Owner.SteamId ?? 0) ?? UnsupportedScenarioReason(scenario);
-        if (reason == null && data.generateMap)
-            reason = "MpVersusFactionSetupFailed".Translate();
         if (reason == null && !KitFits(scenario))
             reason = "MpVersusUnsupportedStartingSupplies".Translate();
-        if (reason == null && !TryFindArrival(map, out center, out cells))
-            reason = "MpVersusNoSafeColonySpace".Translate();
         if (reason != null)
         {
             Reject(reason);
             return;
         }
 
-        System.Xml.XmlDocument validated;
-        try { validated = SharedMapPawnDraft.Validate(pawnDraft); }
-        catch (Exception exception)
+        var validated = ValidatePawns(pawnDraft, scenario);
+        if (validated == null)
+            return;
+        if (!TryFindArrival(map, out var center, out var cells))
         {
-            Log.Warning($"Rejected starting colonists: {exception.Message}");
-            Reject("MpVersusStartingColonistsPrepareFailed".Translate());
+            Reject("MpVersusNoSafeColonySpace".Translate());
             return;
         }
+
         var previousInit = Current.Game.InitData;
         var previousScenario = Current.Game.Scenario;
         var placeholder = Find.FactionManager.AllFactions.First(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction);
@@ -273,7 +286,18 @@ public static class SharedMapFactionArrival
         }
     }
 
-    static void PreparePawns(List<Pawn> pawns, Faction faction)
+    static System.Xml.XmlDocument ValidatePawns(byte[] draft, Scenario scenario)
+    {
+        try { return SharedMapPawnDraft.Validate(draft, scenario, ColonyCreation.Current == null); }
+        catch (Exception exception)
+        {
+            Log.Warning($"Rejected starting colonists: {exception.Message}");
+            Reject("MpVersusStartingColonistsPrepareFailed".Translate());
+            return null;
+        }
+    }
+
+    internal static void PreparePawns(List<Pawn> pawns, Faction faction)
     {
         foreach (var pawn in pawns)
         {
@@ -284,6 +308,8 @@ public static class SharedMapFactionArrival
             pawn.drugs.CurrentPolicy = Current.Game.drugPolicyDatabase.DefaultDrugPolicy();
             pawn.foodRestriction.CurrentFoodPolicy = Current.Game.foodRestrictionDatabase.DefaultFoodRestriction();
             pawn.needs.AddOrRemoveNeedsAsAppropriate();
+            PawnApparelGenerator.GenerateStartingApparelFor(pawn, new PawnGenerationRequest(
+                pawn.kindDef, faction, PawnGenerationContext.PlayerStarter, Find.GameInitData.startingTile));
             pawn.workSettings.DisableAll();
         }
         // Same initial work policy as GameInitData.PrepForMapGen, without
@@ -313,10 +339,12 @@ public static class SharedMapFactionArrival
             .Where(c => map.reachability.CanReach(candidate, c, PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly)));
 
         bool ValidCandidate(IntVec3 candidate) => SafeCell(candidate, map) &&
-            map.reachability.CanReach(colonists[0].Position, candidate, PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly)) &&
+            (colonists.Count == 0 || map.reachability.CanReach(colonists[0].Position, candidate, PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly))) &&
             AvailableCells(candidate).Take(RequiredCells).Count() == RequiredCells;
 
-        if (colonists.Count == 0 || !SharedMapSpawnPlacement.TryFind(map.Size, obstacles, ValidCandidate, out center))
+        if (obstacles.Count == 0)
+            obstacles.Add(map.Center);
+        if (!SharedMapSpawnPlacement.TryFind(map.Size, obstacles, ValidCandidate, out center))
             return false;
 
         var arrivalCenter = center;
@@ -325,7 +353,7 @@ public static class SharedMapFactionArrival
         return true;
     }
 
-    internal static bool ValidSettings(FactionCreationData data)
+    static bool ValidSettings(FactionCreationData data)
     {
         if (string.IsNullOrWhiteSpace(data.factionName) || data.factionName.Length > 40 ||
             data.factionName.Any(char.IsControl) || Find.FactionManager.AllFactions.Any(f => f.Name == data.factionName))
@@ -339,6 +367,8 @@ public static class SharedMapFactionArrival
         if (!ModsConfig.IdeologyActive || Find.IdeoManager.classicMode)
             return info.SelectedIdeo == null;
         return info.SelectedIdeo?.memes != null && info.SelectedStyles is { Count: > 0 and <= 3 } &&
+            !info.SelectedStyles.Any(s => s?.fixedIdeoOnly == true) &&
+            !info.SelectedStyles.Where(s => s != null).GroupBy(s => s).Any(group => group.Count() > 1) &&
             (info.SelectedStructure == null || info.SelectedStructure.category == MemeCategory.Structure &&
                 IdeoUtility.IsMemeAllowedFor(info.SelectedStructure, Find.Scenario.playerFaction.factionDef));
     }

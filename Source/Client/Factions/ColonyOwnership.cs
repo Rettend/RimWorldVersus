@@ -43,6 +43,10 @@ public class ColonyOwnership(World world) : WorldComponent(world)
         }
     }
 
+    internal bool OwnsColonyOn(ColonyOwner owner, Map map) =>
+        owners.Any(entry => entry.Owner.Matches(owner) && Find.FactionManager.GetById(entry.factionId) is { } faction &&
+            SharedMapFactionArrival.IsFactionMap(faction, map));
+
     internal bool HasLivingColony(ColonyOwner owner) =>
         owners.Any(entry => entry.Owner.Matches(owner) && PawnsFinder.AllMapsAndWorld_Alive.Any(p =>
             p.Faction?.loadID == entry.factionId && p.RaceProps.Humanlike && !p.Dead));
@@ -50,11 +54,15 @@ public class ColonyOwnership(World world) : WorldComponent(world)
     internal static void ApplyLocalFaction()
     {
         var session = Multiplayer.session;
-        if (Multiplayer.IsReplay || Current.ProgramState != ProgramState.Playing || Multiplayer.game == null ||
+        if (session?.client?.State != ConnectionStateEnum.ClientPlaying || Multiplayer.IsReplay ||
+            Current.ProgramState != ProgramState.Playing || Multiplayer.game == null ||
             LongEventHandler.currentEvent != null || Multiplayer.ExecutingCmds || TickPatch.Simulating)
             return;
         var faction = Find.FactionManager.GetById(session.myFactionId);
-        if (faction != null && faction != Multiplayer.RealPlayerFaction)
+        if (faction == null)
+            return;
+        session.pendingFactionChange = false;
+        if (faction != Multiplayer.RealPlayerFaction)
             Multiplayer.game.ChangeRealPlayerFaction(faction);
     }
 
@@ -78,7 +86,6 @@ sealed class ColonyCreation(ScheduledCommand command, ColonyOwner owner)
 {
     internal static ColonyCreation Current { get; private set; }
     internal readonly ColonyOwner Owner = owner;
-    internal readonly int PlayerId = command.playerId;
     internal readonly int MapId = command.mapId;
     internal bool deferred;
     bool complete;
@@ -113,7 +120,6 @@ sealed class ColonyCreation(ScheduledCommand command, ColonyOwner owner)
                 Multiplayer.Client.Send(new ClientFactionCreatedPacket(command.sequence, factionId));
             if (command.IsIssuedBySelf() && faction != null)
                 session.retryColony = null;
-            ColonyOwnership.ApplyLocalFaction();
         });
     }
 }

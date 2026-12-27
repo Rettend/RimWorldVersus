@@ -142,7 +142,7 @@ public class ClientLoadingState(ConnectionBase connection) : ClientBaseState(con
             toTickUntil: true,
             onFinish: () =>
             {
-                OnMainThread.Enqueue(Factions.ColonyOwnership.ApplyLocalFaction);
+                Session.pendingFactionChange = true;
                 Multiplayer.Client.Send(Packets.Client_WorldReady);
                 VTRSync.Start();
             },

@@ -23,6 +23,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <Compile Include="..\Client\Factions\PawnDraftXml.cs" Link="Client\PawnDraftXml.cs" />
       <Compile Include="..\Client\Settings\DesyncTracingMode.cs" Link="Client\DesyncTracingMode.cs" />
       <Compile Include="..\Client\Desyncs\DesyncTraceCapture.cs" Link="Client\DesyncTraceCapture.cs" />
       <Compile Include="..\Client\Util\DeterministicHash.cs" Link="Client\DeterministicHash.cs" />

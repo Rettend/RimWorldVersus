@@ -1,4 +1,4 @@
-﻿namespace Multiplayer.Common.Networking.Packet;
+namespace Multiplayer.Common.Networking.Packet;
 
 [PacketDefinition(Packets.Server_SetFaction)]
 public record struct ServerSetFactionPacket(int playerId, int factionId) : IPacket

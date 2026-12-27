@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
@@ -27,8 +27,6 @@ public static class FactionCreator
     [SyncMethod(exposeParameters = new[] { 1 })]
     public static void SendPawn(int playerId, Pawn p)
     {
-        if (SharedPauseOverlayCommand.Current is { } cmd && cmd.playerId != playerId)
-            return;
         pawnStore.GetOrAddNew(playerId).Add(p);
     }
 
@@ -45,30 +43,13 @@ public static class FactionCreator
     public static void CreateFaction(int playerId, FactionCreationData creationData)
     {
         var executingOnlyOnIssuer = TickPatch.currentExecutingCmdIssuedBySelf;
-        var creation = ColonyCreation.Current;
-        if (creation != null)
-        {
-            if (creation.PlayerId != playerId || creationData == null || !creationData.generateMap ||
-                !SharedMapFactionArrival.ValidSettings(creationData) || creationData.scenarioDef != null ||
-                creationData.startingPossessions?.Count > 0 || !creationData.startingTile.Valid ||
-                !TileFinder.IsValidTileForNewSettlement(creationData.startingTile, new System.Text.StringBuilder()) ||
-                !pawnStore.TryGetValue(playerId, out var pawns) ||
-                pawns.Count != GetStartingPawnsCountForScenario(Find.Scenario) ||
-                ColonyOwnership.Instance.HasLivingColony(creation.Owner))
-            {
-                pawnStore.Remove(creation.PlayerId);
-                return;
-            }
-            creation.deferred = true;
-        }
 
         LongEventHandler.QueueLongEvent(() =>
         {
-            var scenario = creation == null ? creationData.scenarioDef?.scenario ?? Current.Game.Scenario : Find.Scenario;
+            var scenario = creationData.scenarioDef?.scenario ?? Current.Game.Scenario;
             Map newMap = null;
 
-            PrepareGameInitData(playerId, scenario, creation == null && executingOnlyOnIssuer,
-                creation == null ? creationData.startingPossessions : null);
+            PrepareGameInitData(playerId, scenario, executingOnlyOnIssuer, creationData.startingPossessions);
 
             var newFaction = NewFactionWithIdeo(
                 creationData.factionName,
@@ -93,22 +74,85 @@ public static class FactionCreator
             using (MpScope.PushFaction(newFaction))
                 InitNewGame(scenario);
 
-            creation?.Finish(newFaction);
             if (executingOnlyOnIssuer)
             {
                 ClearPortraitCacheFromPawnConfigPage();
 
                 Current.Game.CurrentMap = newMap;
 
-                if (creation == null)
-                {
-                    Multiplayer.game.ChangeRealPlayerFaction(newFaction);
-                    Multiplayer.Client.Send(new ClientSetFactionPacket(Multiplayer.session.playerId, newFaction.loadID));
-                }
+                Multiplayer.game.ChangeRealPlayerFaction(newFaction);
 
                 InitLocalVisuals(scenario, newMap);
+
+                Multiplayer.Client.Send(new ClientSetFactionPacket(Multiplayer.session.playerId, newFaction.loadID));
             }
         }, "GeneratingMap", doAsynchronously: true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
+    }
+
+    internal static void QueueNewMap(ColonyCreation creation, FactionCreationData data, System.Xml.XmlDocument xml)
+    {
+        bool issuer = TickPatch.currentExecutingCmdIssuedBySelf;
+        LongEventHandler.QueueLongEvent(() =>
+        {
+            var scenario = Find.Scenario;
+            var previousInit = Current.Game.InitData;
+            var time = Multiplayer.AsyncWorldTime;
+            time.PreContext();
+            try
+            {
+                var placeholder = Find.FactionManager.AllFactions.First(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction);
+                FactionExtensions.PushFaction(null, placeholder, force: true);
+                List<Pawn> pawns;
+                Faction faction;
+                try
+                {
+                    pawns = SharedMapPawnDraft.Import(xml).pawns;
+                    faction = NewFactionWithIdeo(data.factionName, data.factionColor, scenario.playerFaction.factionDef, data.chooseIdeoInfo);
+                }
+                finally { FactionExtensions.PopFaction(); }
+
+                FactionExtensions.PushFaction(null, faction, force: true);
+                try
+                {
+                    Current.Game.InitData = new GameInitData
+                    {
+                        startingPawnCount = pawns.Count,
+                        startingAndOptionalPawns = pawns,
+                        startingPossessions = pawns.ToDictionary(p => p, _ => new List<ThingDefCount>()),
+                        startingTile = data.startingTile,
+                        gameToLoad = preventSpecialCalculationPathInGenTicksTicksAbs
+                    };
+                    SharedMapFactionArrival.PreparePawns(pawns, faction);
+                    foreach (var pawn in pawns)
+                        StartingPawnUtility.GeneratePossessions(pawn);
+                    var newMap = GenerateNewMap(data.startingTile, scenario, data.setupNextMapFromTickZero, prepared: true);
+                    foreach (var map in Find.Maps)
+                        foreach (var other in Find.FactionManager.AllFactions.Where(f => f.IsPlayer))
+                            map.attackTargetsCache.Notify_FactionHostilityChanged(other, faction);
+                    InitNewGame(scenario);
+                    creation.Finish(faction);
+                    if (issuer)
+                        OnMainThread.Enqueue(() =>
+                        {
+                            ClearPortraitCacheFromPawnConfigPage();
+                            Current.Game.CurrentMap = newMap;
+                            InitLocalVisuals(scenario, newMap);
+                        });
+                }
+                finally { FactionExtensions.PopFaction(); }
+            }
+            catch
+            {
+                creation.Finish(null);
+                throw;
+            }
+            finally
+            {
+                Current.Game.InitData = previousInit;
+                time.PostContext();
+            }
+        }, "GeneratingMap", doAsynchronously: false, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
+        creation.deferred = true;
     }
 
     private static void ClearPortraitCacheFromPawnConfigPage()
@@ -127,11 +171,12 @@ public static class FactionCreator
         CameraJumper.TryJump(MapGenerator.playerStartSpotInt, generatedMap);
     }
 
-    private static Map GenerateNewMap(PlanetTile tile, Scenario scenario, bool setupNextMapFromTickZero)
+    private static Map GenerateNewMap(PlanetTile tile, Scenario scenario, bool setupNextMapFromTickZero, bool prepared = false)
     {
         // This has to be null, otherwise, during map generation, Faction.OfPlayer returns it which breaks FactionContext
         Find.GameInitData.playerFaction = null;
-        Find.GameInitData.PrepForMapGen();
+        if (!prepared)
+            Find.GameInitData.PrepForMapGen();
 
         // ScenPart_PlayerFaction --> PreMapGenerate
 
@@ -222,11 +267,7 @@ public static class FactionCreator
                 gameInitData.startingPossessions[pawn] = new List<ThingDefCount>();
             }
 
-            if (startingPossessions == null)
-                foreach (var pawn in pawns)
-                    StartingPawnUtility.GeneratePossessions(pawn);
-            else
-                gameInitData.startingPossessions[firstPawn].AddRange(startingPossessions);
+            gameInitData.startingPossessions[firstPawn].AddRange(startingPossessions);
 
             pawnStore.Remove(sessionId);
         }

@@ -1,4 +1,4 @@
-﻿namespace Multiplayer.Common.Networking.Packet;
+namespace Multiplayer.Common.Networking.Packet;
 
 [PacketDefinition(Packets.Client_SharedMapSetup)]
 public record struct ClientSharedMapSetupPacket(bool begin, int mapId, int requestId = 0, bool renew = false, int cancelOwner = -1) : IPacket

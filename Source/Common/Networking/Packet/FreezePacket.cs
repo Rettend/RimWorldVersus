@@ -1,4 +1,4 @@
-﻿namespace Multiplayer.Common.Networking.Packet;
+namespace Multiplayer.Common.Networking.Packet;
 
 [PacketDefinition(Packets.Server_Freeze)]
 public record struct ServerFreezePacket(bool frozen, int gameTimer, bool waitingForPlayers, int setupOwner = -1, int setupRequest = 0) : IPacket

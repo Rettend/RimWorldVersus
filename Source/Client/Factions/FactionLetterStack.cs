@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
@@ -90,8 +90,17 @@ static class FactionLetterStack
 
     internal static void SetHistory(History history)
     {
-        if (Active && history != null && Scribe.mode == LoadSaveMode.Inactive)
-            Find.LetterStack.letters = ForHistory(history).letters;
+        if (!Active || history == null || Scribe.mode != LoadSaveMode.Inactive)
+            return;
+
+        if (!histories.TryGetValue(history, out var pending) || pending.letters == null)
+        {
+            // ChangeRealPlayerFaction switches history before its restore postfix.
+            foreach (var data in Multiplayer.WorldComp.factionData.Values)
+                ForHistory(data.history);
+            pending = ForHistory(history);
+        }
+        Find.LetterStack.letters = pending.letters;
     }
 
     internal static void BeforeReceive(LetterStack stack, Letter letter, int delayTicks, ref bool pushed)
@@ -146,10 +155,6 @@ static class FactionLetterStack
     {
         if (!Active)
             return;
-
-        // Migrate all histories before switching away from a legacy stack.
-        foreach (var data in Multiplayer.WorldComp.factionData.Values)
-            ForHistory(data.history);
 
         SetHistory(Find.History);
         Find.LetterStack.mouseoverLetterIndex = -1;

@@ -43,12 +43,12 @@ namespace Multiplayer.Common
                 {
                     var init = server.InitData!;
                     int id = BitConverter.ToInt32(data, 0);
-                    if (id == init.StartingPawn && (mapId != ScheduledCommand.Global || !server.freezeManager.HoldsSetup(sourcePlayer, mapId)))
+                    // The per-pawn and separate creation methods are only for old replays.
+                    if (id == init.StartingPawn || id == init.MapCreation)
                         return;
-                    if (id == init.SharedCreation || id == init.MapCreation)
+                    if (id == init.SharedCreation)
                     {
-                        if ((id == init.SharedCreation) != (mapId >= 0) ||
-                            !server.factions.Begin(sourcePlayer, mapId, lastSequence + 1, ref data))
+                        if (!server.factions.Begin(sourcePlayer, mapId, lastSequence + 1, ref data))
                         {
                             sourcePlayer.SendPacket(new ServerNotificationPacket("MpVersusFactionSetupUnavailable"));
                             return;

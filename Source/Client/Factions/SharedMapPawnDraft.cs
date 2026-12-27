@@ -1,11 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
-using System.Text.RegularExpressions;
 using System.Xml;
 using HarmonyLib;
 using RimWorld;
@@ -27,13 +26,12 @@ public class SharedMapPawnDraft : IExposable
 
     public static byte[] Export(List<Pawn> selectedPawns)
     {
-        if (selectedPawns.Count != 3 || selectedPawns.Any(p => p == null || p.Spawned || p.thingIDNumber >= 0))
-            throw new InvalidOperationException("Select three starting colonists.");
+        if (selectedPawns.Count is < 1 or > 10 || selectedPawns.Any(p => p == null || p.Spawned || p.thingIDNumber >= 0))
+            throw new InvalidOperationException("Select the starting colonists.");
 
         var doc = ScribeUtil.LoadDocument(ScribeUtil.WriteExposable(new SharedMapPawnDraft { pawns = selectedPawns }));
         var faction = Find.FactionManager.AllFactions.First(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction);
-        foreach (XmlNode list in doc.SelectNodes("/root/root/pawns/li/inventory/innerContainer/innerList | /root/root/pawns/li/equipment/equipment/innerList"))
-            list.RemoveAll();
+        PawnDraftXml.RemoveGear(doc);
         NormalizeTemporaryReferences(doc, faction.GetUniqueLoadID(), faction.ideos.PrimaryIdeo.GetUniqueLoadID());
         return Compress(ScribeUtil.XmlToByteArray(doc.DocumentElement));
     }
@@ -88,46 +86,29 @@ public class SharedMapPawnDraft : IExposable
         }
     }
 
-    internal static XmlDocument Validate(byte[] data)
+    internal static XmlDocument Validate(byte[] data, Scenario scenario, bool legacy)
     {
-        var xml = Decompress(data);
-        var doc = ScribeUtil.LoadDocument(xml);
-        var pawnNodes = doc.SelectNodes("/root/root/pawns/li");
-        if (pawnNodes.Count != 3)
-            throw new InvalidOperationException("The starting pawn draft must contain three colonists.");
-        var ids = doc.SelectNodes("//id").Cast<XmlNode>().Select(id => id.InnerText).ToList();
-        if (ids.Count < 3 || ids.Distinct(StringComparer.Ordinal).Count() != ids.Count)
-            throw new InvalidOperationException("The draft contains missing or duplicated Thing IDs.");
-        foreach (var id in ids)
-            if (!Regex.IsMatch(id, @"-[1-9]\d*$"))
-                throw new InvalidOperationException("The draft contains a live Thing ID, not a starting-pawn preview ID.");
-
-        var numbers = new HashSet<int>();
-        foreach (XmlNode pawn in pawnNodes)
+        var doc = ScribeUtil.LoadDocument(Decompress(data));
+        if (legacy)
+            PawnDraftXml.RemoveGear(doc);
+        var kind = scenario.playerFaction.factionDef.basicMemberKind;
+        foreach (var pawn in PawnDraftXml.Validate(doc, FactionCreator.GetStartingPawnsCountForScenario(scenario)))
         {
-            var def = pawn["def"]?.InnerText;
-            if (def.NullOrEmpty() || DefDatabase<ThingDef>.GetNamedSilentFail(def)?.race?.Humanlike != true ||
-                pawn["kindDef"] == null || DefDatabase<PawnKindDef>.GetNamedSilentFail(pawn["kindDef"].InnerText)?.race?.defName != def ||
-                pawn["id"] == null || pawn["map"] != null || pawn["ideo"]?["ideo"] == null ||
-                pawn.SelectSingleNode("inventory/innerContainer/innerList/li | equipment/equipment/innerList/li | carryTracker/innerContainer/innerList/li") != null)
-                throw new InvalidOperationException("Invalid starting pawn or unexpected equipment.");
-            foreach (var tracker in new[] { "name", "healthTracker", "needs", "story", "ageTracker", "skills", "workSettings", "apparel" })
-                if (pawn[tracker] is not { HasChildNodes: true })
-                    throw new InvalidOperationException($"Missing pawn data: {tracker}");
-        }
-        foreach (XmlNode id in doc.SelectNodes("//id"))
-        {
-            var def = id.ParentNode["def"]?.InnerText;
-            if (string.IsNullOrEmpty(def) || !id.InnerText.StartsWith(def, StringComparison.Ordinal) ||
-                !int.TryParse(id.InnerText.Substring(def.Length), System.Globalization.NumberStyles.AllowLeadingSign,
-                    System.Globalization.CultureInfo.InvariantCulture, out int number) || number >= 0 || !numbers.Add(number))
-                throw new InvalidOperationException("Invalid starting thing ID.");
-            if (id.ParentNode.ParentNode.Name == "innerList" &&
-                (DefDatabase<ThingDef>.GetNamedSilentFail(def)?.IsApparel != true ||
-                 id.ParentNode["stackCount"] is { InnerText: not "1" }))
-                throw new InvalidOperationException("Invalid starting apparel.");
+            if (kind?.race?.race?.Humanlike != true || pawn["def"].InnerText != kind.race.defName ||
+                pawn["kindDef"].InnerText != kind.defName)
+                throw new InvalidOperationException("Unexpected starting pawn kind.");
+            CheckDefs<NeedDef>(pawn, "needs/needs/li");
+            CheckDefs<HediffDef>(pawn, "healthTracker/hediffSet/hediffs/li");
+            CheckDefs<GeneDef>(pawn, "genes/xenogenes/li | genes/endogenes/li");
         }
         return doc;
+    }
+
+    static void CheckDefs<T>(XmlNode pawn, string path) where T : Def, new()
+    {
+        foreach (XmlNode node in pawn.SelectNodes(path))
+            if (node["def"] == null || DefDatabase<T>.GetNamedSilentFail(node["def"].InnerText) == null)
+                throw new InvalidOperationException($"Invalid starting {typeof(T).Name}.");
     }
 
     static SharedMapPawnDraft ImportCore(XmlDocument doc)
@@ -165,7 +146,7 @@ public class SharedMapPawnDraft : IExposable
             loading = false;
         }
 
-        if (draft?.pawns?.Count != 3)
+        if (draft?.pawns?.Count != pawnNodes.Count)
             throw new InvalidOperationException("The starting pawns could not be loaded.");
 
         for (int i = 0; i < draft.pawns.Count; i++)

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Multiplayer.Common;
@@ -16,7 +16,7 @@ sealed record ColonyDraft(int mapId, FactionCreationData data, byte[] pawns)
 
     internal void Retry(Map map, string name, Color color)
     {
-        SharedMapSetupLock.Acquire(map.uniqueID, () =>
+        SharedMapSetupLock.Acquire(mapId, () =>
         {
             try
             {
@@ -31,11 +31,13 @@ sealed record ColonyDraft(int mapId, FactionCreationData data, byte[] pawns)
 
 static class SharedMapFactionPages
 {
+    static ulong LocalSteamId => Multiplayer.session.GetPlayerInfo(Multiplayer.session.playerId)?.steamId ?? 0;
+
     public static void Open(Map map, string factionName, Color color, PlanetTile tile, bool fromTickZero)
     {
         string reason = Multiplayer.IsReplay || Multiplayer.Client?.State != ConnectionStateEnum.ClientPlaying || Multiplayer.session.desynced
             ? "MpVersusJoinGameBeforeFactionSetup".Translate() :
-            map == null ? null : SharedMapFactionArrival.UnavailableReason(map, Multiplayer.username) ??
+            map == null ? null : SharedMapFactionArrival.UnavailableReason(map, Multiplayer.username, LocalSteamId) ??
             SharedMapFactionArrival.UnsupportedScenarioReason(Find.Scenario);
         if (reason == null && (string.IsNullOrWhiteSpace(factionName) || factionName.Length > 40 ||
             Find.FactionManager.AllFactions.Any(f => f.Name == factionName)))
@@ -51,7 +53,7 @@ static class SharedMapFactionPages
 
     static void OpenLocked(Map map, string factionName, Color color, PlanetTile tile, bool fromTickZero)
     {
-        var reason = map == null ? null : SharedMapFactionArrival.UnavailableReason(map, Multiplayer.username);
+        var reason = map == null ? null : SharedMapFactionArrival.UnavailableReason(map, Multiplayer.username, LocalSteamId);
         if (reason != null)
         {
             SharedMapSetupLock.Release();
@@ -146,7 +148,6 @@ static class SharedMapFactionPages
         {
             cancel = Restore,
             draw = Draw,
-            shared = map != null,
             localPreviewOnly = true,
             nextAct = () =>
             {
@@ -165,17 +166,8 @@ static class SharedMapFactionPages
                     };
                     Current.programStateInt = ProgramState.Playing;
                     var session = Multiplayer.session;
-                    if (map != null)
-                    {
-                        session.retryColony = new ColonyDraft(map.uniqueID, data, pawnPage.draft);
-                        session.retryColony.Submit(map);
-                    }
-                    else
-                    {
-                        foreach (var pawn in init.startingAndOptionalPawns.Take(init.startingPawnCount))
-                            FactionCreator.SendPawn(session.playerId, pawn);
-                        FactionCreator.CreateFaction(session.playerId, data);
-                    }
+                    session.retryColony = new ColonyDraft(map?.uniqueID ?? ScheduledCommand.Global, data, pawnPage.draft);
+                    session.retryColony.Submit(map);
                 }
                 catch (Exception exception)
                 {
@@ -239,7 +231,6 @@ static class SharedMapFactionPages
     {
         public Action cancel;
         public Action<Action> draw;
-        public bool shared;
         public byte[] draft;
         bool navigating;
 
@@ -261,8 +252,7 @@ static class SharedMapFactionPages
             {
                 var init = Current.Game.InitData;
                 var selected = init.startingAndOptionalPawns.Take(init.startingPawnCount).ToList();
-                if (shared)
-                    draft = SharedMapPawnDraft.Export(selected);
+                draft = SharedMapPawnDraft.Export(selected);
             }
             catch (Exception exception)
             {

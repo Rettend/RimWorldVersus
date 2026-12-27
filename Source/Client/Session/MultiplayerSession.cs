@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Diagnostics;
 using LudeonTK;
 using Multiplayer.Client.Networking;
@@ -27,6 +27,7 @@ namespace Multiplayer.Client
         public PacketLogWindow readerLog = new(false);
         public int myFactionId;
         internal Factions.ColonyDraft retryColony;
+        internal bool pendingFactionChange;
         public int setupOwner = -1;
         public int setupRequest;
         public List<PlayerInfo> players = new();
@@ -146,6 +147,8 @@ namespace Multiplayer.Client
 
         public void Update()
         {
+            if (pendingFactionChange)
+                Factions.ColonyOwnership.ApplyLocalFaction();
             locationPings.UpdatePing();
         }
     }

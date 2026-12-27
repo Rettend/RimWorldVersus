@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using Multiplayer.Client.AsyncTime;
 using Multiplayer.Client.Util;
 using Multiplayer.Common;
