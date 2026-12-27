@@ -614,7 +614,7 @@ namespace Multiplayer.Client
 
                 if (relation.otherPawn == partner)
                 {
-                    SyncedSetPregnancyApproach(tracker.pawn, index, mode);
+                    SyncedSetPregnancyApproach(tracker.pawn, partner.thingIDNumber, mode);
                     return;
                 }
             }
@@ -623,12 +623,17 @@ namespace Multiplayer.Client
         }
 
         [SyncMethod]
-        static void SyncedSetPregnancyApproach(Pawn target, int index, PregnancyApproach mode)
+        static void SyncedSetPregnancyApproach(Pawn target, int partnerId, PregnancyApproach mode)
         {
-            if ((uint)index >= (uint)target.relations.DirectRelations.Count) return;
-            var partner = target.relations.DirectRelations[index].otherPawn;
-            if (CanChangeApproach(target, partner, TickPatch.currentExecutingCmdFaction))
-                target.relations.SetPregnancyApproach(partner, mode);
+            if (target?.relations == null) return;
+            foreach (var relation in target.relations.DirectRelations)
+            {
+                var partner = relation.otherPawn;
+                if (partner == null || partner.thingIDNumber != partnerId) continue;
+                if (CanChangeApproach(target, partner, TickPatch.currentExecutingCmdFaction))
+                    target.relations.SetPregnancyApproach(partner, mode);
+                return;
+            }
         }
 
         static bool CanChangeApproach(Pawn pawn, Pawn partner, Faction actor) =>
