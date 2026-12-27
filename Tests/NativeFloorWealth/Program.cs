@@ -53,7 +53,7 @@ internal static class FloorChecks
         NativeInstructions();
         harmony.Patch(AccessTools.Method(typeof(Log), nameof(Log.Error), [typeof(string)]),
             prefix: new HarmonyMethod(typeof(FloorChecks), nameof(FailNativeLog)));
-        foreach (var type in new[] { typeof(PreviewBossWave), typeof(PreviewBabyFood), typeof(PreviewPregnancyApproach), typeof(PreviewInventoryStock) })
+        foreach (var type in new[] { typeof(PreviewBossWave), typeof(PreviewBabyFood), typeof(PreviewPregnancyApproach), typeof(PreviewInventoryStock), typeof(PreviewCrop), typeof(InspectCrop) })
             harmony.CreateClassProcessor(type).Patch();
         InterfaceReads();
         harmony.CreateClassProcessor(typeof(GrowthChoices)).Patch();
@@ -232,9 +232,9 @@ internal static class FloorChecks
         var forced = new List<Pawn> { patient, pawn, patient };
         var drafts = new List<bool> { false, true, false };
         Check(CommandOwnership.AchtungOrder("CancelDrafting", [forced, drafts], host) &&
-            forced.SequenceEqual([pawn]) && drafts.SequenceEqual([true]), "Achtung keeps matching draft states for mixed selections.");
+            forced.Count == 1 && forced[0] == pawn && drafts.SequenceEqual([true]), "Achtung keeps matching draft states for mixed selections.");
         forced = [pawn, patient];
-        Check(CommandOwnership.AchtungOrder("ForceWork", [forced], resident) && forced.SequenceEqual([patient]),
+        Check(CommandOwnership.AchtungOrder("ForceWork", [forced], resident) && forced.Count == 1 && forced[0] == patient,
             "Achtung forced work uses only the issuing colony's workers.");
         Check(!CommandOwnership.AchtungOrder("OrderTo", [patient], host) &&
             !CommandOwnership.AchtungOrder("StartThoroughWork", [forced], host), "Achtung rejects stale orders after a transfer.");
@@ -1058,6 +1058,19 @@ internal static class FloorChecks
         Mp.InInterface = true;
         try
         {
+            var zone = New<Zone_Growing>();
+            zone.cells = [];
+            zone.cellsShuffled = true;
+            var oldCrop = ThingDefOf.Plant_Toxipotato;
+            try
+            {
+                ThingDefOf.Plant_Toxipotato = New<ThingDef>();
+                Check(InspectCrop.Read(zone) == ThingDefOf.Plant_Toxipotato && zone.PlantDefToGrow == InspectCrop.Read(zone)
+                    && zone.plantDefToGrow == null, "Inspecting before the crop gizmo reads a default without saving it.");
+                zone.plantDefToGrow = food;
+                Check(InspectCrop.Read(zone) == food && zone.PlantDefToGrow == food, "An explicit crop overrides the preview.");
+            }
+            finally { ThingDefOf.Plant_Toxipotato = oldCrop; }
             Check(manager.NumTimesCalledBossgroup(boss) == 0 && manager.timesCalledBossgroups.Count == 0,
                 "Previewing the first wave does not save a zero.");
             manager.timesCalledBossgroups[boss] = 3;

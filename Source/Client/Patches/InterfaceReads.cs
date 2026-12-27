@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using HarmonyLib;
 using RimWorld;
 using Verse;
@@ -50,4 +51,34 @@ static class PreviewInventoryStock
             __result = __instance.CreateDefaultEntryFor(group);
         return false;
     }
+}
+
+[HarmonyPatch(typeof(Zone_Growing), nameof(Zone_Growing.PlantDefToGrow), MethodType.Getter)]
+static class PreviewCrop
+{
+    static bool Prefix(Zone_Growing __instance, ref ThingDef __result)
+    {
+        if (!Multiplayer.InInterface || __instance.plantDefToGrow != null) return true;
+        __result = Default(__instance);
+        return false;
+    }
+
+    internal static ThingDef Default(Zone_Growing zone) =>
+        PollutionUtility.SettableEntirelyPolluted(zone) ? ThingDefOf.Plant_Toxipotato : ThingDefOf.Plant_Potato;
+}
+
+[HarmonyPatch(typeof(Zone_Growing), nameof(Zone_Growing.GetInspectString))]
+static class InspectCrop
+{
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    {
+        var crop = AccessTools.Field(typeof(Zone_Growing), nameof(Zone_Growing.plantDefToGrow));
+        foreach (var code in instructions)
+            yield return code.LoadsField(crop)
+                ? CodeInstruction.Call(typeof(InspectCrop), nameof(Read)).MoveLabelsFrom(code)
+                : code;
+    }
+
+    internal static ThingDef Read(Zone_Growing zone) =>
+        Multiplayer.Client != null && zone.plantDefToGrow == null ? PreviewCrop.Default(zone) : zone.plantDefToGrow;
 }
