@@ -6,6 +6,7 @@ using System.Xml;
 using HarmonyLib;
 using Multiplayer.Client;
 using Multiplayer.Client.Factions;
+using Multiplayer.Client.Patches;
 using RimWorld;
 using RimWorld.Planet;
 using Unity.Collections;
@@ -65,7 +66,78 @@ internal static class FloorChecks
         RebuildAndGravship();
         ZeroValues();
         MixedZeroValues();
+        LifeStages();
         Console.WriteLine($"Passed {checks} floor ownership checks (real native value loop/IL/Scribe; game simulation still requires live verification).");
+    }
+
+    private static bool SkipStageGraphics() => false;
+
+    private sealed class StageWorker : LifeStageWorker
+    {
+        public int starts;
+        public override void Notify_LifeStageStarted(Pawn pawn, LifeStageDef previousLifeStage) => starts++;
+    }
+
+    private static void LifeStages()
+    {
+        harmony.Patch(AccessTools.Method(typeof(ContentFinder<UnityEngine.Texture2D>), "Get"),
+            prefix: new HarmonyMethod(typeof(FloorChecks), nameof(SkipStageGraphics)));
+        harmony.Patch(AccessTools.Method(typeof(PawnRenderer), nameof(PawnRenderer.SetAllGraphicsDirty)),
+            prefix: new HarmonyMethod(typeof(FloorChecks), nameof(SkipStageGraphics)));
+        harmony.CreateClassProcessor(typeof(LoadedLifeStage)).Patch();
+        harmony.CreateClassProcessor(typeof(DeadPawnLifeStage)).Patch();
+        var pawn = New<Pawn>();
+        Spawned(pawn, null);
+        pawn.health = New<Pawn_HealthTracker>();
+        pawn.def = New<ThingDef>();
+        var race = pawn.def.race = New<RaceProperties>();
+        var worker = new StageWorker();
+        var stage = New<LifeStageDef>();
+        stage.workerInt = worker;
+        race.lifeStageAges = [new() { def = stage }, new() { def = stage, minAge = 3 }, new() { def = stage, minAge = 13 }];
+        var age = pawn.ageTracker = new Pawn_AgeTracker(pawn) { ageBiologicalTicksInt = 13 * 3600000, growth = 0.5f, growthPoints = 0f };
+
+        void Load()
+        {
+            Scribe.mode = LoadSaveMode.PostLoadInit;
+            try { age.ExposeData(); }
+            finally { Scribe.mode = LoadSaveMode.Inactive; }
+        }
+
+        pawn.health.healthState = PawnHealthState.Dead;
+        age.lifeStageChange = true;
+        Load();
+        var rand = Rand.StateCompressed;
+        Check(age.CurLifeStageIndex == 1 && !age.lifeStageChange && worker.starts == 0 && Rand.StateCompressed == rand,
+            "Inspecting a loaded dead animal uses growth without queuing a change or calling its worker.");
+        age.lifeStageChange = true;
+        age.RecalculateLifeStageIndex();
+        Check(!age.lifeStageChange, "Recalculating a dead pawn clears the pending health check.");
+        Current.Game.tickManager = New<TickManager>();
+        age.growth = -1f;
+        Load();
+        Check(age.Growth == 1f && age.nextGrowthCheckTick == Find.TickManager.TicksGame + 240 &&
+            age.CurLifeStageIndex == 2 && !age.lifeStageChange, "Missing growth is initialized during load.");
+        pawn.health.healthState = PawnHealthState.Mobile;
+        race.intelligence = Intelligence.Humanlike;
+        age.growth = 0.5f;
+        Load();
+        rand = Rand.StateCompressed;
+        Check(age.CurLifeStageIndex == 2 && !age.lifeStageChange && worker.starts == 0 && Rand.StateCompressed == rand,
+            "Inspecting a living world pawn at a stage boundary uses biological years without a birthday.");
+        race.intelligence = Intelligence.Animal;
+        pawn.drawer = New<Pawn_DrawTracker>();
+        pawn.drawer.renderer = New<PawnRenderer>();
+        age.LockCurrentLifeStageIndex(0);
+        Check(age.lifeStageChange && worker.starts == 1, "Real changes after resurrection still run the native worker.");
+        Load();
+        Check(age.CurLifeStageIndex == 0 && age.lifeStageChange && worker.starts == 1, "Load retains stage locks and pending changes.");
+        Mp.Client = null;
+        pawn.health.healthState = PawnHealthState.Dead;
+        Load();
+        Check(age.cachedLifeStageIndex == -1 && age.CurLifeStageIndex == 0 && age.lifeStageChange && worker.starts == 2,
+            "Single player retains native lazy initialization.");
+        Mp.Client = new();
     }
 
     private static void Captives()
