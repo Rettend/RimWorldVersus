@@ -14,6 +14,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
     {
         Install("dhultgren.smarterconstruction", "Smarter Construction", "SmarterConstruction", Construction.Resolve);
         Install("mlie.smarterdeconstructionandmining", "Smarter Deconstruction and Mining", "SmartDeconstruct", Deconstruction.Resolve);
+        Install("mehni.pickupandhaul", "Pick Up And Haul", "PickUpAndHaul", Hauling.Resolve);
         Install("avilmask.commonsense", "Common Sense", "CommonSense", CommonSense.Resolve);
     }
 
@@ -24,12 +25,13 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         if (mod == null) return;
 
         var harmony = new Harmony("rwmt.multiplayer." + package);
+        ModPatches plan = null;
         try
         {
             var assembly = mod.assemblies.loadedAssemblies.SingleOrDefault(a => a.GetName().Name == dll)
                 ?? throw new MissingMemberException(dll + ".dll");
-            var plan = resolve(assembly);
-            foreach (var target in plan.targets.Where(t => t.reads.Length > 0))
+            plan = resolve(assembly);
+            foreach (var target in plan.targets.Where(t => t.Transpiles))
                 Rewrite(target, PatchProcessor.GetOriginalInstructions(target.method));
 
             if (plan.sync != null)
@@ -41,16 +43,19 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
             foreach (var target in plan.targets)
             {
-                if (target.reads.Length > 0) replacements.Add(target.method, target);
+                if (target.Transpiles) replacements.Add(target.method, target);
                 harmony.Patch(target.method, Patch(target.prefix), Patch(target.postfix),
-                    target.reads.Length > 0 ? new HarmonyMethod(typeof(ModPatches), nameof(Transpile)) : null,
+                    target.Transpiles ? new HarmonyMethod(typeof(ModPatches), nameof(Transpile)) : null,
                     Patch(target.finalizer));
             }
+            plan.RefreshCallers(harmony);
             if (plan.sync != null) Sync.RegisterSyncMethod(plan.sync);
         }
         catch (Exception e)
         {
             harmony.UnpatchAll(harmony.Id);
+            if (plan != null)
+                foreach (var target in plan.targets) replacements.Remove(target.method);
             Multiplayer.loadingErrors = true;
             Log.Error($"Multiplayer: {name} compatibility disabled. {e.GetBaseException().Message}");
         }
@@ -58,11 +63,50 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         static HarmonyMethod Patch(MethodInfo method) => method == null ? null : new HarmonyMethod(method);
     }
 
+    // Rebuild callers that could have inlined a mod prefix/postfix before our late registration.
+    private void RefreshCallers(Harmony harmony)
+    {
+        var methods = targets.Select(t => t.method).ToHashSet();
+        foreach (var original in Harmony.GetAllPatchedMethods().ToArray())
+        {
+            var info = Harmony.GetPatchInfo(original);
+            if (info != null && info.Prefixes.Concat(info.Postfixes).Any(p => methods.Contains(p.PatchMethod)))
+                harmony.Patch(original, transpiler: new HarmonyMethod(typeof(ModPatches), nameof(Refresh)));
+        }
+    }
+
+    private static IEnumerable<CodeInstruction> Refresh(IEnumerable<CodeInstruction> instructions) => instructions;
+
+    internal static void Replace(List<CodeInstruction> il, OpCode opcode, string member, int expected,
+        MethodInfo replacement, bool addPawn = false)
+    {
+        int count = 0;
+        for (int i = 0; i < il.Count; i++)
+        {
+            var instruction = il[i];
+            if (instruction.opcode != opcode) continue;
+            var name = instruction.operand is MemberInfo m ? m.DeclaringType.FullName + "." + m.Name : instruction.operand as string;
+            if (member != name) continue;
+            if (addPawn)
+            {
+                il.Insert(i++, new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(instruction));
+            }
+            instruction.opcode = OpCodes.Call;
+            instruction.operand = replacement;
+            count++;
+        }
+        if (count != expected) throw new InvalidOperationException($"Expected {expected} {member ?? opcode.Name}, found {count}.");
+    }
+
     private const BindingFlags Declared = BindingFlags.Public | BindingFlags.NonPublic |
                                           BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
 
     internal record Read(FieldInfo field, int count, MethodInfo filter);
-    internal record Target(MethodInfo method, MethodInfo prefix, MethodInfo postfix, MethodInfo finalizer, Read[] reads);
+    internal record Target(MethodInfo method, MethodInfo prefix, MethodInfo postfix, MethodInfo finalizer, Read[] reads,
+        Action<List<CodeInstruction>> change)
+    {
+        internal bool Transpiles => reads.Length > 0 || change != null;
+    }
     internal MethodInfo sync;
     internal readonly List<Target> targets = new();
     private static readonly Dictionary<MethodBase, Target> replacements = new();
@@ -80,11 +124,11 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
     }
 
     internal void Add(string type, string name, string signature, string prefix = null, string postfix = null,
-        string finalizer = null, params Read[] reads)
+        string finalizer = null, Action<List<CodeInstruction>> change = null, params Read[] reads)
     {
         var method = assembly.GetType(type, true).GetMethods(Declared).SingleOrDefault(m =>
             m.Name == name && Signature(m) == signature) ?? throw new MissingMethodException(type, name + " " + signature);
-        targets.Add(new Target(method, Hook(prefix), Hook(postfix), Hook(finalizer), reads));
+        targets.Add(new Target(method, Hook(prefix), Hook(postfix), Hook(finalizer), reads, change));
 
         static string Signature(MethodInfo m) =>
             (m.IsStatic ? "static " : "") + m.ReturnType.Name + "(" +
@@ -114,6 +158,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
             if (counts[i] != target.reads[i].count)
                 throw new InvalidOperationException($"{target.method.Name}: expected {target.reads[i].count} reads of " +
                     $"{target.reads[i].field.Name}, found {counts[i]}.");
+        target.change?.Invoke(result);
         return result;
     }
 }
