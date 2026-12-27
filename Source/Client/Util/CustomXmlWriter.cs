@@ -1,5 +1,6 @@
 using System;
 using System.Xml;
+using System.Collections.Generic;
 
 namespace Multiplayer.Client
 {
@@ -8,6 +9,34 @@ namespace Multiplayer.Client
         public XmlDocument doc;
         public XmlNode current;
         public XmlAttribute attr;
+
+        readonly HashSet<string> thingIds = new();
+        readonly List<XmlNode> pawnRelations = new();
+
+        internal void FinishPawnRelations()
+        {
+            // Records precede world pawns and maps. Only the complete snapshot proves a target is missing.
+            foreach (var node in pawnRelations)
+            {
+                string id = node.InnerText;
+                if (thingIds.Contains(id.Substring("Thing_".Length))) continue;
+                var entry = node.Name == "otherPawn" ? node.ParentNode : node;
+                entry.ParentNode.RemoveChild(entry);
+                // The checker groups references by ID and tag, so retain any unrelated diagnostic.
+                var checks = Verse.Scribe.saver.loadIDsErrorsChecker.referenced;
+                var key = new Verse.DebugLoadIDsSavingErrorsChecker.ReferencedObject(id, node.Name);
+                if (checks.Contains(key) && !StillReferenced(node.Name, id))
+                    checks.Remove(key);
+            }
+        }
+
+        bool StillReferenced(string tag, string id)
+        {
+            foreach (XmlNode node in doc.GetElementsByTagName(tag))
+                if (node.FirstChild is XmlText text && text.Value == id)
+                    return true;
+            return false;
+        }
 
         public override WriteState WriteState => throw new NotImplementedException();
 
@@ -52,6 +81,13 @@ namespace Multiplayer.Client
                 attr.AppendChild(newChild);
             } else {
                 current.AppendChild(newChild);
+                if (current.Name == "id" && current.ParentNode?["def"] != null)
+                    thingIds.Add(str);
+                else if ((current.Name == "otherPawn" && current.ParentNode?.ParentNode?.Name == "directRelations" ||
+                          current.Name == "li" && current.ParentNode?.Name == "references" &&
+                          current.ParentNode.ParentNode?.ParentNode?.ParentNode?.ParentNode?.Name == "relationshipRecords") &&
+                         str.StartsWith("Thing_", StringComparison.Ordinal))
+                    pawnRelations.Add(current);
             }
         }
 

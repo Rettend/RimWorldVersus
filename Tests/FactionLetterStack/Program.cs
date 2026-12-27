@@ -38,7 +38,7 @@ void Receive(Faction faction, Letter letter, int delay = 0)
     bool pushed = false;
     try
     {
-        FactionLetterStack.BeforeReceive(Find.LetterStack, letter, delay, ref pushed);
+        if (!FactionLetterStack.BeforeReceive(Find.LetterStack, letter, delay, ref pushed)) return;
         if (delay > 0)
             Find.LetterStack.letterQueue.Add(letter);
         else
@@ -106,6 +106,16 @@ Check(Find.LetterStack.letters.SequenceEqual([visitor, gift, tantrum]), "The leg
 Check(gift.read && gift.received == 0 && gift.removed == 0, "Restoring must retain read state and not receive/remove letters again.");
 Check(!Find.LetterStack.letters.Contains(oldDismissed), "Legacy archives must never be replayed.");
 
+var local = new Letter(-25);
+Receive(host, local);
+Receive(host, local, 100);
+Check(!Find.LetterStack.letters.Contains(local) && !Find.LetterStack.letterQueue.Contains(local) &&
+    !Find.History.archive.Contains(local), "Local letters never enter authoritative collections.");
+Find.LetterStack.letters.AddRange([local, new Letter(49)]);
+Find.LetterStack.letterQueue.Add(local);
+FactionLetterStack.PrepareSave(Find.LetterStack);
+Check(Find.LetterStack.letters.SequenceEqual([visitor, gift, tantrum]) && Find.LetterStack.letterQueue.Count == 0,
+    "The native save cannot reference local or unarchived letters.");
 var publicHost = new Letter(20);
 var publicGuest = new Letter(21);
 FactionLetterStack.Deliver([guest, host], null, () =>

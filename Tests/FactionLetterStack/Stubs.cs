@@ -87,6 +87,7 @@ namespace Verse
         public int mouseoverLetterIndex;
         public List<Letter> LettersListForReading => letters;
         public void RemoveLetter(Letter letter) { letters.Remove(letter); letter.removed++; }
+        public void ExposeData() { }
         public void LetterStackUpdate() { }
         public void LetterStackTick() { }
     }

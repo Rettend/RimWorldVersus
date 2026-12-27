@@ -157,7 +157,7 @@ public class GrowthMomentWindow : Dialog_GrowthMomentChoices
         [typeof(Letter), typeof(string), typeof(int), typeof(bool)])]
     static void ReceiveLetterPatch(Letter let, int delayTicks)
     {
-        if (Multiplayer.Client == null || delayTicks != 0) return;
+        if (Multiplayer.Client == null || delayTicks != 0 || let.ID < 0) return;
         if (let is ChoiceLetter_GrowthMoment letterGrowth) GrowthMomentSession.TryAddSession(letterGrowth);
     }
 

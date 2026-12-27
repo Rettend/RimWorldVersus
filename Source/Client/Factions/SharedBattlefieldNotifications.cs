@@ -71,7 +71,7 @@ static class SharedBattlefieldNotifications
 
     internal static void Forward(LetterStack stack, Letter letter, string debugInfo, int delayTicks, bool playSound)
     {
-        if (!Active || forwarding || current == null || delayTicks != 0 ||
+        if (!Active || forwarding || current == null || delayTicks != 0 || letter.ID < 0 ||
             letter.GetType() != typeof(StandardLetter) || !letter.CanShowInLetterStack)
             return;
 

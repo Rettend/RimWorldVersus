@@ -29,7 +29,15 @@ public class SharedMapPawnDraft : IExposable
         if (selectedPawns.Count is < 1 or > 10 || selectedPawns.Any(p => p == null || p.Spawned || p.thingIDNumber >= 0))
             throw new InvalidOperationException("Select the starting colonists.");
 
-        var doc = ScribeUtil.LoadDocument(ScribeUtil.WriteExposable(new SharedMapPawnDraft { pawns = selectedPawns }));
+        // This fragment has external faction and ideology references until normalization.
+        var fragment = new XmlDocument();
+        fragment.LoadXml(Scribe.saver.DebugOutputFor(new SharedMapPawnDraft { pawns = selectedPawns }));
+        var doc = new XmlDocument();
+        var root = doc.AppendChild(doc.CreateElement("root")).AppendChild(doc.CreateElement("root"));
+        foreach (XmlAttribute attribute in fragment.DocumentElement.Attributes)
+            root.Attributes.Append((XmlAttribute)doc.ImportNode(attribute, true));
+        foreach (XmlNode child in fragment.DocumentElement.ChildNodes)
+            root.AppendChild(doc.ImportNode(child, true));
         var faction = Find.FactionManager.AllFactions.First(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction);
         PawnDraftXml.RemoveGear(doc);
         NormalizeTemporaryReferences(doc, faction.GetUniqueLoadID(), faction.ideos.PrimaryIdeo.GetUniqueLoadID());

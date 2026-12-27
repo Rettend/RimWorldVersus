@@ -614,10 +614,11 @@ static class TakeToBedGuestFactionPatch
 [HarmonyPatch(typeof(LetterStack), nameof(LetterStack.ReceiveLetter), typeof(Letter), typeof(string), typeof(int), typeof(bool))]
 static class LetterStackReceiveOnlyMyFaction
 {
-    static void Prefix(LetterStack __instance, Letter let, int delayTicks, out bool __state)
+    [HarmonyPriority(Priority.First)]
+    static bool Prefix(LetterStack __instance, Letter let, int delayTicks, out bool __state)
     {
         __state = false;
-        FactionLetterStack.BeforeReceive(__instance, let, delayTicks, ref __state);
+        return FactionLetterStack.BeforeReceive(__instance, let, delayTicks, ref __state);
     }
 
     static void Postfix(LetterStack __instance, Letter let) => FactionLetterStack.Received(__instance, let);

@@ -38,7 +38,7 @@ static class FactionLetterStack
             // that a letter was pending; never resurrect the rest of an archive.
             pending.letters = new List<Letter>();
             foreach (var letter in Find.LetterStack.LettersListForReading)
-                if (history.archive.Contains(letter))
+                if (letter is { ID: >= 0 } && history.archive.Contains(letter))
                     pending.letters.Add(letter);
             Track(pending);
         }
@@ -70,10 +70,12 @@ static class FactionLetterStack
         if (Scribe.mode != LoadSaveMode.Saving && !pending.hasSavedLetters)
             return;
 
+        if (Scribe.mode == LoadSaveMode.Saving)
+            Prune(pending.letters, history);
         Scribe_Collections.Look(ref pending.letters, "mpPendingLetters", LookMode.Reference);
         if (Scribe.mode == LoadSaveMode.PostLoadInit && pending.letters != null)
         {
-            pending.letters.RemoveAll(letter => letter == null);
+            Prune(pending.letters, history);
             Track(pending);
         }
     }
@@ -129,10 +131,20 @@ static class FactionLetterStack
         };
     }
 
-    internal static void BeforeReceive(LetterStack stack, Letter letter, int delayTicks, ref bool pushed)
+    static void Prune(List<Letter> letters, History history) =>
+        letters.RemoveAll(letter => letter == null || letter.ID < 0 || !history.archive.Contains(letter));
+
+    internal static void PrepareSave(LetterStack stack)
     {
-        if (!Active)
-            return;
+        if (Multiplayer.Client == null || Multiplayer.game == null) return;
+        Prune(stack.letters, Find.History);
+        stack.letterQueue.RemoveAll(letter => letter == null || letter.ID < 0);
+    }
+
+    internal static bool BeforeReceive(LetterStack stack, Letter letter, int delayTicks, ref bool pushed)
+    {
+        if (Multiplayer.Client != null && letter.ID < 0) return false;
+        if (!Active) return true;
 
         if (delayTicks <= 0 && stack.letterQueue.Contains(letter) &&
             receivers.TryGetValue(letter, out var queued) && queued.factionId >= 0 &&
@@ -145,11 +157,12 @@ static class FactionLetterStack
         var receiver = receivers.GetValue(letter, _ => new Receiver());
         receiver.factionId = Faction.OfPlayer.loadID;
         receiver.pending = ForHistory(Find.History);
+        return true;
     }
 
     internal static void Received(LetterStack stack, Letter letter)
     {
-        if (!Active || !stack.LettersListForReading.Contains(letter))
+        if (!Active || letter.ID < 0 || !stack.LettersListForReading.Contains(letter))
             return;
 
         var pending = ForHistory(Find.History);
@@ -192,6 +205,16 @@ static class FactionLetterStack
 
         SetHistory(Find.History);
         Find.LetterStack.mouseoverLetterIndex = -1;
+    }
+}
+
+[HarmonyPatch(typeof(LetterStack), nameof(LetterStack.ExposeData))]
+static class SavePendingLetters
+{
+    static void Prefix(LetterStack __instance)
+    {
+        if (Scribe.mode == LoadSaveMode.Saving)
+            FactionLetterStack.PrepareSave(__instance);
     }
 }
 

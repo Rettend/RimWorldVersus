@@ -61,7 +61,9 @@ namespace Multiplayer.Client
 
         public static XmlDocument FinishWritingToDoc()
         {
-            var doc = ((CustomXmlWriter)Scribe.saver.writer).doc;
+            var writer = (CustomXmlWriter)Scribe.saver.writer;
+            writer.FinishPawnRelations();
+            var doc = writer.doc;
             Scribe.saver.FinalizeSaving();
             return doc;
         }

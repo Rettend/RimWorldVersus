@@ -59,6 +59,7 @@ internal static class FloorChecks
         Persistence();
         FallingPod();
         LoadedRelations();
+        SavedPawnReferences();
         RebuildAndGravship();
         ZeroValues();
         MixedZeroValues();
@@ -418,6 +419,34 @@ internal static class FloorChecks
         var disabledLoaded = ReadLedger(xml);
         Check(Scribe.saver.DebugOutputFor(disabledLoaded) == xml, "Zero-value mods preserve already saved metadata losslessly.");
         NativeFloorWealth.UpdateValues([0, 3, 4, 8, 11]);
+    }
+
+    private static void SavedPawnReferences()
+    {
+        var writer = new CustomXmlWriter();
+        var source = new XmlDocument();
+        source.LoadXml("""
+            <game><relationshipRecords><records><values><li><references>
+            <li>Thing_Human9240</li><li>Thing_Human41876</li>
+            </references></li></values></records></relationshipRecords>
+            <directRelations><li><otherPawn>Thing_Human39465</otherPawn></li>
+            <li><otherPawn>Thing_Human9240</otherPawn></li></directRelations>
+            <maps><li><contents><li><def>Human</def><id>Human9240</id></li></contents></li></maps>
+            </game>
+            """);
+        using var reader = new XmlNodeReader(source);
+        while (reader.Read())
+        {
+            if (reader.NodeType == XmlNodeType.Element) writer.WriteStartElement(reader.Name);
+            if (reader.NodeType == XmlNodeType.Text) writer.WriteString(reader.Value);
+            if (reader.NodeType == XmlNodeType.EndElement) writer.WriteEndElement();
+        }
+        writer.FinishPawnRelations();
+        Check(writer.doc.SelectSingleNode("//references").InnerText == "Thing_Human9240",
+            "Drop orphan relationship references and preserve late-saved pawns.");
+        Check(writer.doc.SelectNodes("//directRelations/li").Count == 1 &&
+              writer.doc.SelectSingleNode("//otherPawn").InnerText == "Thing_Human9240",
+            "Unsaved direct relations leave no empty relation on load.");
     }
 
     private static void LoadedRelations()

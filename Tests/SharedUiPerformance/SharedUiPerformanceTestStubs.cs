@@ -218,7 +218,7 @@ namespace RimWorld
     sealed class Alert_FireInHomeArea { public Fire FireInHomeArea => null; }
     sealed class Quest { }
     sealed class LetterDef { }
-    class Letter { public bool CanShowInLetterStack = true; }
+    class Letter { public int ID; public bool CanShowInLetterStack = true; }
     class ChoiceLetter : Letter
     {
         public Quest quest;
