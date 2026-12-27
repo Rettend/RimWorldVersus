@@ -91,12 +91,21 @@ public class SharedMapPawnDraft : IExposable
         var doc = ScribeUtil.LoadDocument(Decompress(data));
         if (legacy)
             PawnDraftXml.RemoveGear(doc);
+        if (doc.SelectSingleNode("/root/root/@Class") is { } type &&
+            type.Value != GenTypes.GetTypeNameWithoutIgnoredNamespaces(typeof(SharedMapPawnDraft)))
+            throw new InvalidOperationException("Unexpected starting pawn draft type.");
+        var placeholder = Find.FactionManager.AllFactions.First(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction);
         var kind = scenario.playerFaction.factionDef.basicMemberKind;
         foreach (var pawn in PawnDraftXml.Validate(doc, FactionCreator.GetStartingPawnsCountForScenario(scenario)))
         {
             if (kind?.race?.race?.Humanlike != true || pawn["def"].InnerText != kind.race.defName ||
                 pawn["kindDef"].InnerText != kind.defName)
                 throw new InvalidOperationException("Unexpected starting pawn kind.");
+            if (pawn["faction"].InnerText != placeholder.GetUniqueLoadID() ||
+                pawn["ideo"]["ideo"].InnerText != placeholder.ideos.PrimaryIdeo.GetUniqueLoadID())
+                throw new InvalidOperationException("Unexpected starting faction or ideology.");
+            PawnDraftXml.ValidateSkills(pawn, DefDatabase<SkillDef>.AllDefs.Select(skill => skill.defName));
+            CheckDefs<TraitDef>(pawn, "story/traits/allTraits/li");
             CheckDefs<NeedDef>(pawn, "needs/needs/li");
             CheckDefs<HediffDef>(pawn, "healthTracker/hediffSet/hediffs/li");
             CheckDefs<GeneDef>(pawn, "genes/xenogenes/li | genes/endogenes/li");

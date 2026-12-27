@@ -11,9 +11,9 @@ public class PawnDraftXmlTest
         var doc = new XmlDocument();
         doc.LoadXml("""
             <root><root><pawns><li>
-              <def>Human</def><id>Human-2</id><kindDef>Colonist</kindDef>
+              <def>Human</def><id>Human-2</id><kindDef>Colonist</kindDef><faction>Faction_1</faction>
               <name><first>Ben</first></name><healthTracker><hediffSet /></healthTracker>
-              <needs><needs /></needs><story><traits /></story><ageTracker><ageBiologicalTicks>50</ageBiologicalTicks></ageTracker>
+              <needs><needs><li><def>Food</def></li></needs></needs><story><traits /></story><ageTracker><ageBiologicalTicks>50</ageBiologicalTicks></ageTracker>
               <skills><skills /></skills><workSettings><priorities /></workSettings><ideo><ideo>Ideo_1</ideo></ideo>
               <apparel><wornApparel><innerList /></wornApparel></apparel>
               <inventory><innerContainer><innerList /></innerContainer></inventory>
@@ -33,6 +33,33 @@ public class PawnDraftXmlTest
         Assert.Throws<InvalidOperationException>(() => PawnDraftXml.Validate(doc, 1));
         PawnDraftXml.RemoveGear(doc);
         Assert.That(PawnDraftXml.Validate(doc, 1).Single()["name"]!.InnerText, Is.EqualTo("Ben"));
+    }
+
+    [Test]
+    public void RejectsMissingDuplicateOrOutOfRangeSkills()
+    {
+        var pawn = Draft().SelectSingleNode("//pawns/li")!;
+        var skills = pawn["skills"]!["skills"]!;
+        string[] defs = ["Shooting", "Cooking"];
+        skills.InnerXml = "<li><def>Shooting</def><level>10</level></li>";
+        Assert.Throws<InvalidOperationException>(() => PawnDraftXml.ValidateSkills(pawn, defs));
+        skills.AppendChild(skills.FirstChild!.CloneNode(true));
+        Assert.Throws<InvalidOperationException>(() => PawnDraftXml.ValidateSkills(pawn, defs));
+        skills.LastChild!["def"]!.InnerText = "Cooking";
+        PawnDraftXml.ValidateSkills(pawn, defs);
+        skills.LastChild!["level"]!.InnerText = "21";
+        Assert.Throws<InvalidOperationException>(() => PawnDraftXml.ValidateSkills(pawn, defs));
+    }
+
+    [TestCase("<genes><endogenes><li><loadID>271</loadID></li></endogenes></genes>")]
+    [TestCase("<genes><endogenes><li><loadID>-4</loadID></li><li><loadID>-4</loadID></li></endogenes></genes>")]
+    [TestCase("<faction>Faction_2</faction>")]
+    [TestCase("<skills IsNull='True'/>")]
+    public void RejectsConflictingReferencesBeforeImport(string extra)
+    {
+        var doc = Draft();
+        doc.SelectSingleNode("//pawns/li")!.InnerXml += extra;
+        Assert.Throws<InvalidOperationException>(() => PawnDraftXml.Validate(doc, 1));
     }
 
     [Test]
