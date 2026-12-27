@@ -1,24 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <LangVersion>12</LangVersion>
     <!-- Keep exact allocation checks independent of Tier-0/OSR transitions. -->
     <TieredCompilation>false</TieredCompilation>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PublicizeAsReferenceAssemblies>false</PublicizeAsReferenceAssemblies>
     <RimWorldDir Condition="'$(RimWorldDir)' == ''">C:\GOG Games\RimWorld</RimWorldDir>
-    <ManagedDir>$(RimWorldDir)\RimWorldWin64_Data\Managed</ManagedDir>
+    <ManagedDir>$(RimWorldDir)</ManagedDir>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Krafs.Publicizer" Version="2.3.0" />
-    <PackageReference Include="Lib.Harmony" Version="2.4.2" />
+    <Reference Include="0Harmony" HintPath="$(HarmonyAssemblyPath)" />
     <Reference Include="Assembly-CSharp" HintPath="$(ManagedDir)\Assembly-CSharp.dll" Private="false" />
-    <Reference Include="UnityEngine.CoreModule" HintPath="$(ManagedDir)\UnityEngine.CoreModule.dll" Private="false" />
-    <Reference Include="Unity.Collections" HintPath="$(ManagedDir)\Unity.Collections.dll" Private="false" />
-    <Publicize Include="Assembly-CSharp;Unity.Collections" />
+    <Reference Include="UnityStubs" HintPath="$(ManagedDir)\UnityStubs.dll" Private="false" />
+    <Publicize Include="Assembly-CSharp" />
     <Compile Include="..\..\Source\Client\Factions\TerrainOwnership.cs" Link="TerrainOwnership.cs" />
     <Compile Include="..\..\Source\Client\Factions\NativeFloorWealth.cs" Link="NativeFloorWealth.cs" />
     <Compile Include="..\..\Source\Client\Factions\NativeFloorRebuild.cs" Link="NativeFloorRebuild.cs" />

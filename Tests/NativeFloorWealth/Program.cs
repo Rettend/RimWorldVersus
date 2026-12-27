@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
-using System.Runtime.InteropServices;
 using System.Xml;
 using HarmonyLib;
 using Multiplayer.Client;
@@ -10,7 +9,6 @@ using Multiplayer.Client.Factions;
 using RimWorld;
 using RimWorld.Planet;
 using Unity.Collections;
-using Unity.Collections.LowLevel.Unsafe;
 using Verse;
 using Mp = Multiplayer.Client.Multiplayer;
 
@@ -276,7 +274,7 @@ internal static class FloorChecks
         Check(comp.terrainOwnership == null, "Actual native grid reset clears the ledger.");
     }
 
-    private static unsafe void NativeWealthLoop()
+    private static void NativeWealthLoop()
     {
         var comp = Map();
         comp.factionData[12] = new();
@@ -527,27 +525,19 @@ internal static class FloorChecks
         return false;
     }
 
-    private sealed unsafe class Fog : IDisposable
+    private sealed class Fog : IDisposable
     {
-        private UnsafeBitArray* data;
-        private ulong* bits;
+        private NativeBitArray bits;
 
         internal Fog(Map map, ulong fogged)
         {
-            // Supply managed-test memory to the real read-only native fog API;
-            // Unity's allocator and game engine are never called.
-            bits = (ulong*)NativeMemory.Alloc((nuint)sizeof(ulong));
-            *bits = fogged;
-            data = (UnsafeBitArray*)NativeMemory.Alloc((nuint)sizeof(UnsafeBitArray));
-            *data = new UnsafeBitArray { Ptr = bits, Length = 16, Capacity = 64 };
+            bits = new NativeBitArray(16, Allocator.Persistent);
+            for (int i = 0; i < bits.Length; i++)
+                bits.Set(i, (fogged & (1UL << i)) != 0);
             map.fogGrid = New<FogGrid>();
-            map.fogGrid.fogGrid = new NativeBitArray { m_BitArray = data };
+            map.fogGrid.fogGrid = bits;
         }
 
-        public void Dispose()
-        {
-            NativeMemory.Free(data);
-            NativeMemory.Free(bits);
-        }
+        public void Dispose() => bits.Dispose();
     }
 }
