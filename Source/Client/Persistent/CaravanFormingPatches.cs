@@ -11,6 +11,17 @@ using System.Reflection;
 
 namespace Multiplayer.Client.Persistent
 {
+    [HarmonyPatch(typeof(Dialog_FormCaravan), nameof(Dialog_FormCaravan.SetToSendEverything))]
+    static class SelectAllCaravanFormingProxy
+    {
+        static bool Prefix(Dialog_FormCaravan __instance)
+        {
+            if (__instance is not CaravanFormingProxy proxy || proxy != CaravanFormingProxy.drawing) return true;
+            proxy.Session?.SelectEverything();
+            return false;
+        }
+    }
+
     [HarmonyPatch(typeof(Widgets), nameof(ButtonText), [typeof(Rect), typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(TextAnchor)])]
     static class MakeCancelFormingButtonRed
     {
@@ -59,6 +70,17 @@ namespace Multiplayer.Client.Persistent
         }
     }
 
+    [HarmonyPatch(typeof(Dialog_FormCaravan), nameof(Dialog_FormCaravan.Notify_TransferablesChanged))]
+    static class CaravanDisplayCounts
+    {
+        static bool Prefix(Dialog_FormCaravan __instance)
+        {
+            if (__instance is not CaravanFormingProxy proxy || proxy != CaravanFormingProxy.drawing) return true;
+            proxy.RefreshDisplay();
+            return false;
+        }
+    }
+
     [HarmonyPatch(typeof(Dialog_FormCaravan), nameof(Dialog_FormCaravan.DrawAutoSelectCheckbox))]
     static class DrawAutoSelectCheckboxPatch
     {
@@ -73,10 +95,10 @@ namespace Multiplayer.Client.Persistent
                 bool autoSelectFoodAndMedicine = dialog.autoSelectTravelSupplies;
                 dialog.travelSuppliesTransfer.readOnly = autoSelectFoodAndMedicine;
 
-                Widgets.CheckboxLabeled(rect, "AutomaticallySelectTravelSupplies".Translate(), ref dialog.autoSelectTravelSupplies, placeCheckboxNearText: true);
+                Widgets.CheckboxLabeled(rect, "AutomaticallySelectTravelSupplies".Translate(), ref autoSelectFoodAndMedicine, placeCheckboxNearText: true);
 
                 if (autoSelectFoodAndMedicine != dialog.autoSelectTravelSupplies)
-                    dialog.Session?.SetAutoSelectTravelSupplies(dialog.autoSelectTravelSupplies);
+                    dialog.Session?.SetAutoSelectTravelSupplies(autoSelectFoodAndMedicine);
 
                 return false;
             }

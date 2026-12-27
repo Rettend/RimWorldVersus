@@ -82,7 +82,6 @@ namespace Multiplayer.Client
                 mapAboutToBeRemoved
             );
 
-            dialog.Notify_TransferablesChanged();
             Find.WindowStack.Add(dialog);
 
             return dialog;
@@ -99,9 +98,6 @@ namespace Multiplayer.Client
                 autoSelectTravelSupplies = autoSelectTravelSupplies,
             };
 
-            if (autoSelectTravelSupplies)
-                dialog.SelectApproximateBestTravelSupplies();
-
             return dialog;
         }
 
@@ -109,12 +105,13 @@ namespace Multiplayer.Client
         public void ChooseRoute(PlanetTile destination)
         {
             var dialog = PrepareDummyDialog();
+            dialog.autoSelectTravelSupplies = false;
             dialog.Notify_ChoseRoute(destination);
 
             startingTile = dialog.startingTile;
             destinationTile = dialog.destinationTile;
 
-            uiDirty = true;
+            Recalculate();
         }
 
         [SyncMethod]
@@ -138,11 +135,18 @@ namespace Multiplayer.Client
                 Remove();
         }
 
+        [SyncMethod(debugOnly = true)]
+        public void SelectEverything()
+        {
+            foreach (var item in transferables) item.AdjustTo(item.GetMaximumToTransfer());
+            Notify_CountChanged(null);
+        }
+
         [SyncMethod]
         public void Reset()
         {
             transferables.ForEach(t => t.CountToTransfer = 0);
-            uiDirty = true;
+            Recalculate();
         }
 
         [SyncMethod]
@@ -165,7 +169,7 @@ namespace Multiplayer.Client
             if (autoSelectTravelSupplies != value)
             {
                 autoSelectTravelSupplies = value;
-                uiDirty = true;
+                Recalculate();
             }
         }
 
@@ -190,8 +194,15 @@ namespace Multiplayer.Client
             return transferables.Find(tr => tr.things.Any(t => t.thingIDNumber == thingId));
         }
 
-        public void Notify_CountChanged(Transferable tr)
+        public void Notify_CountChanged(Transferable tr) => Recalculate();
+
+        private void Recalculate()
         {
+            var dialog = PrepareDummyDialog();
+            dialog.autoSelectTravelSupplies = false;
+            dialog.Notify_TransferablesChanged();
+            if (autoSelectTravelSupplies)
+                dialog.SelectApproximateBestTravelSupplies();
             uiDirty = true;
         }
 

@@ -8,6 +8,17 @@ using static Verse.Widgets;
 
 namespace Multiplayer.Client.Persistent
 {
+    [HarmonyPatch(typeof(Dialog_LoadTransporters), nameof(Dialog_LoadTransporters.SetToLoadEverything))]
+    static class SelectAllTransporterLoadingProxy
+    {
+        static bool Prefix(Dialog_LoadTransporters __instance)
+        {
+            if (__instance is not TransporterLoadingProxy proxy || proxy != TransporterLoadingProxy.drawing) return true;
+            proxy.Session?.SelectEverything();
+            return false;
+        }
+    }
+
     [HarmonyPatch(typeof(Widgets), nameof(Widgets.ButtonTextWorker))]
     static class MakeCancelLoadingButtonRed
     {

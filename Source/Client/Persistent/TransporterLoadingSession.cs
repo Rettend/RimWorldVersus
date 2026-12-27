@@ -68,6 +68,13 @@ namespace Multiplayer.Client
                 Remove();
         }
 
+        [SyncMethod(debugOnly = true)]
+        public void SelectEverything()
+        {
+            foreach (var item in transferables) item.AdjustTo(item.GetMaximumToTransfer());
+            Notify_CountChanged(null);
+        }
+
         [SyncMethod]
         public void Reset()
         {

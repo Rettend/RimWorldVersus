@@ -1,4 +1,4 @@
-﻿using RimWorld;
+using RimWorld;
 using System;
 using UnityEngine;
 using Verse;
@@ -18,6 +18,12 @@ namespace Multiplayer.Client
             this.originalSessionId = originalSessionId;
         }
 
+        internal void RefreshDisplay()
+        {
+            massUsageDirty = massCapacityDirty = tilesPerDayDirty = daysWorthOfFoodDirty = true;
+            foragedFoodPerDayDirty = visibilityDirty = ticksToArriveDirty = true;
+        }
+
         public override void DoWindowContents(Rect inRect)
         {
             var session = Session;
@@ -29,15 +35,14 @@ namespace Multiplayer.Client
                 if (session == null)
                 {
                     Close();
+                    return;
                 }
                 else if (session.uiDirty)
                 {
-                    Notify_TransferablesChanged();
+                    RefreshDisplay();
                     startingTile = session.startingTile;
                     destinationTile = session.destinationTile;
                     autoSelectTravelSupplies = session.autoSelectTravelSupplies;
-                    if (autoSelectTravelSupplies)
-                        SelectApproximateBestTravelSupplies();
 
                     session.uiDirty = false;
                 }
