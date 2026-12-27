@@ -95,6 +95,7 @@ internal static class ModPolicies
                 Set(caravan, "factionInt", rival);
                 Require(!(bool)Call("AlmostThere", "Owned", control), "caravan changed owner");
                 Set(caravan, "factionInt", own);
+                DialogSessions.Check(game, mp, caravan, own, rival, harmony);
                 controls.Clear();
                 Require(!(bool)Call("AlmostThere", "Owned", control), "component removed");
 
