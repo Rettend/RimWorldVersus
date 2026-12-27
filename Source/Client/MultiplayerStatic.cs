@@ -89,6 +89,7 @@ namespace Multiplayer.Client
             ClientUtil.DoubleLongEvent(() =>
             {
                 MultiplayerData.CollectDefInfos();
+                ModCompat.ModPatches.Init();
                 Sync.PostInitHandlers();
             }, "Loading"); // Right before the events from HandleCommandLine
 
