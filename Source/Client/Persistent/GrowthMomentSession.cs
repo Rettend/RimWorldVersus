@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Multiplayer.API;
 using Multiplayer.Client.Factions;
+using Multiplayer.Client.Patches;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -62,7 +63,16 @@ public class GrowthMomentSession(Map location) : ExposableSession(location), ITi
     public void OpenWindow()
     {
         if (!Visible || !IsSessionValid) return;
-        letter.TrySetChoices();
+        if (!GrowthChoices.Ready(letter))
+        {
+            // A save from before eager generation can have a session but no options.
+            if (Multiplayer.InInterface)
+            {
+                GrowthMomentWindow.OpenSessionWindow(letter);
+                return;
+            }
+            letter.TrySetChoices();
+        }
         var window = new GrowthMomentWindow(letter.text, letter);
         Find.WindowStack.Add(window);
     }
@@ -70,7 +80,11 @@ public class GrowthMomentSession(Map location) : ExposableSession(location), ITi
     public void Tick()
     {
         if (!IsSessionValid) Manager(Map).RemoveSession(this);
-        else if (IsCurrentlyPausing(Map)) OpenWindow();
+        else
+        {
+            if (!Multiplayer.InInterface && !GrowthChoices.Ready(letter)) letter.TrySetChoices();
+            if (IsCurrentlyPausing(Map)) OpenWindow();
+        }
     }
 
     public override void ExposeData()
@@ -86,6 +100,7 @@ public class GrowthMomentSession(Map location) : ExposableSession(location), ITi
     public static GrowthMomentSession TryAddSession(ChoiceLetter_GrowthMoment letter)
     {
         if (letter.ArchiveView) return null;
+        letter.TrySetChoices();
         var pawn = letter.pawn;
         var sess = GetSessionFor(pawn);
         if (sess == null)
@@ -163,12 +178,13 @@ public class GrowthMomentWindow : Dialog_GrowthMomentChoices
 
     public override void PostClose() => Session?.Tick();
 
-    [MpPrefix(typeof(LetterStack), nameof(LetterStack.ReceiveLetter),
+    [MpPostfix(typeof(LetterStack), nameof(LetterStack.ReceiveLetter),
         [typeof(Letter), typeof(string), typeof(int), typeof(bool)])]
-    static void ReceiveLetterPatch(Letter let, int delayTicks)
+    static void ReceiveLetterPatch(LetterStack __instance, Letter let, int delayTicks)
     {
         if (Multiplayer.Client == null || delayTicks != 0 || let.ID < 0) return;
-        if (let is ChoiceLetter_GrowthMoment letterGrowth) GrowthMomentSession.TryAddSession(letterGrowth);
+        if (let is ChoiceLetter_GrowthMoment letterGrowth && __instance.LettersListForReading.Contains(let))
+            GrowthMomentSession.TryAddSession(letterGrowth);
     }
 
     [MpPrefix(typeof(WindowStack), nameof(WindowStack.Add), [typeof(Window)])]
@@ -197,7 +213,7 @@ public class GrowthMomentWindow : Dialog_GrowthMomentChoices
     }
 
     [SyncMethod]
-    static void OpenSessionWindow(ChoiceLetter_GrowthMoment letter)
+    internal static void OpenSessionWindow(ChoiceLetter_GrowthMoment letter)
     {
         var sess = GrowthMomentSession.TryAddSession(letter);
         if (Multiplayer.ExecutingCmds && TickPatch.currentExecutingCmdIssuedBySelf) sess?.OpenWindow();

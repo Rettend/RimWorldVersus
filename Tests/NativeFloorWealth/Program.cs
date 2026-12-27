@@ -56,6 +56,8 @@ internal static class FloorChecks
         foreach (var type in new[] { typeof(PreviewBossWave), typeof(PreviewBabyFood), typeof(PreviewPregnancyApproach), typeof(PreviewInventoryStock) })
             harmony.CreateClassProcessor(type).Patch();
         InterfaceReads();
+        harmony.CreateClassProcessor(typeof(GrowthChoices)).Patch();
+        GrowthOptions();
         Captives();
         CommandTargets();
         LooseItems();
@@ -1018,6 +1020,51 @@ internal static class FloorChecks
         }
         Check(manager.NumTimesCalledBossgroup(boss) == 0 && manager.timesCalledBossgroups.ContainsKey(boss),
             "Native job execution still prepares the first wave before Notify_BossgroupCalled.");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void GrowthOptions()
+    {
+        var pawn = New<Pawn>();
+        pawn.thingIDNumber = 141;
+        pawn.mapIndexOrState = -1;
+        pawn.skills = New<Pawn_SkillTracker>();
+        var skills = DefDatabase<SkillDef>.AllDefsListForReading;
+        var old = skills.ToArray();
+        skills.Clear();
+        try
+        {
+            for (int i = 0; i < 6; i++) skills.Add(New<SkillDef>());
+            pawn.skills.skills = skills.Select(s => new SkillRecord(pawn, s) { cachedPermanentlyDisabled = BoolUnknown.False }).ToList();
+            ChoiceLetter_GrowthMoment Letter()
+            {
+                var value = New<ChoiceLetter_GrowthMoment>();
+                value.pawn = pawn;
+                value.arrivalTick = 73581;
+                value.passionChoiceCount = 3;
+                return value;
+            }
+            var guest = Letter();
+            var host = Letter();
+            Mp.InInterface = true;
+            guest.TrySetChoices();
+            Check(guest.passionChoices == null, "Opening a letter cannot roll choices locally.");
+            Mp.InInterface = false;
+            using (Rand.Block(10))
+            {
+                var before = Rand.StateCompressed;
+                guest.TrySetChoices();
+                Check(Rand.StateCompressed == before && guest.passionChoices.Count == 3, "Growth rolls leave simulation RNG untouched.");
+            }
+            using (Rand.Block(20)) host.TrySetChoices();
+            Check(host.passionChoices.SequenceEqual(guest.passionChoices), "The same birthday offers identical options on both clients.");
+        }
+        finally
+        {
+            Mp.InInterface = false;
+            skills.Clear();
+            skills.AddRange(old);
+        }
     }
 
     private static MultiplayerMapComp Map()
