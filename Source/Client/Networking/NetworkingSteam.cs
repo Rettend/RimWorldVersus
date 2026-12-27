@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -131,6 +131,12 @@ namespace Multiplayer.Client.Networking
                 var playerManager = server.playerManager;
                 var player = playerManager.Players
                     .FirstOrDefault(p => p.conn is SteamBaseConn conn && conn.remoteId == packet.remote);
+
+                if (packet.joinPacket && player?.conn is SteamServerConn existing && existing.sendChannel != packet.channel)
+                {
+                    playerManager.SetDisconnected(existing, MpDisconnectReason.ClientLeft);
+                    player = null;
+                }
 
                 if (packet.joinPacket && player == null)
                 {

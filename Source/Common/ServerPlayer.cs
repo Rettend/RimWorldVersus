@@ -24,6 +24,7 @@ namespace Multiplayer.Common
 
         public int lastCursorTick = -1;
 
+        public int lastReceivedAt;
         public int keepAliveId;
         public int keepAliveAt;
 
@@ -55,6 +56,7 @@ namespace Multiplayer.Common
         {
             try
             {
+                lastReceivedAt = Server.NetTimer;
                 conn.HandleReceiveRaw(data, reliable);
             }
             catch (Exception e)

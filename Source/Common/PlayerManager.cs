@@ -37,7 +37,7 @@ namespace Multiplayer.Common
                 return null;
 
             if (server.settings.maxPlayers > 0 &&
-                Players.Count(p => !p.IsArbiter) >= server.settings.maxPlayers)
+                Players.Count(p => !p.IsArbiter) > server.settings.maxPlayers)
                 return MpDisconnectReason.ServerFull;
 
             if (lastConnection.TryGetValue(id, out var last) && clock.ElapsedMilliseconds - last < ThrottleMillis)
@@ -48,6 +48,29 @@ namespace Multiplayer.Common
             return null;
         }
 
+        public MpDisconnectReason? ReserveName(ServerPlayer incoming, string username)
+        {
+            var previous = GetPlayer(username);
+            if (previous != null && previous != incoming)
+            {
+                bool sameAddress = previous.conn is LiteNetConnection oldPeer && incoming.conn is LiteNetConnection newPeer &&
+                    oldPeer.peer.Address.Equals(newPeer.peer.Address);
+                bool sameSteam = previous.steamId != 0 && incoming.steamId == previous.steamId;
+                bool stale = server.NetTimer - previous.lastReceivedAt >= 6 * MultiplayerServer.NetTicksPerSecond;
+                if (previous.IsHost || previous.IsArbiter || (previous.steamId != 0 && !sameSteam) ||
+                    (!sameSteam && !sameAddress && !stale))
+                    return MpDisconnectReason.UsernameAlreadyOnline;
+                previous.Disconnect(MpDisconnectReason.ClientLeft);
+            }
+
+            if (!incoming.IsArbiter && server.settings.maxPlayers > 0 &&
+                Players.Count(p => p != incoming && !p.IsArbiter && p.Username != null) >= server.settings.maxPlayers)
+                return MpDisconnectReason.ServerFull;
+
+            incoming.conn.username = username;
+            return null;
+        }
+
         private int nextPlayerId;
 
         public ServerPlayer OnConnected(ConnectionBase conn)
@@ -55,7 +78,7 @@ namespace Multiplayer.Common
             if (conn.serverPlayer != null)
                 ServerLog.Error($"Connection {conn} already has a server player");
 
-            conn.serverPlayer = new ServerPlayer(nextPlayerId++, conn);
+            conn.serverPlayer = new ServerPlayer(nextPlayerId++, conn) { lastReceivedAt = server.NetTimer };
             Players.Add(conn.serverPlayer);
             ServerLog.Log($"New connection: {conn}");
 

@@ -35,6 +35,34 @@ public class SharedMapSetupLockTest
     public void TearDown() => MultiplayerServer.instance = null;
 
     [Test]
+    public void ReconnectReplacesSilentPlayerEvenAtCapacity()
+    {
+        server.settings.maxPlayers = 2;
+        var replacement = AddPlayer(2, "incoming", 11);
+        var manager = server.playerManager;
+        Assert.That(manager.ReserveName(replacement, "spectator"), Is.EqualTo(MpDisconnectReason.UsernameAlreadyOnline));
+        spectator.lastReceivedAt = -7 * MultiplayerServer.NetTicksPerSecond;
+        Assert.That(manager.ReserveName(replacement, "spectator"), Is.Null);
+        Assert.That(server.GetPlayer("spectator"), Is.SameAs(replacement));
+        Assert.That(spectator.conn.State, Is.EqualTo(ConnectionStateEnum.Disconnected));
+    }
+
+    [Test]
+    public void ReconnectHonorsSteamIdentityAndProtectsHost()
+    {
+        var replacement = AddPlayer(2, "incoming", 11);
+        spectator.steamId = 123;
+        replacement.steamId = 456;
+        spectator.lastReceivedAt = -30 * MultiplayerServer.NetTicksPerSecond;
+        var manager = server.playerManager;
+        Assert.That(manager.ReserveName(replacement, "spectator"), Is.EqualTo(MpDisconnectReason.UsernameAlreadyOnline));
+        replacement.steamId = spectator.steamId;
+        Assert.That(manager.ReserveName(replacement, "spectator"), Is.Null);
+        host.lastReceivedAt = spectator.lastReceivedAt;
+        Assert.That(manager.ReserveName(replacement, "host"), Is.EqualTo(MpDisconnectReason.UsernameAlreadyOnline));
+    }
+
+    [Test]
     public void LoadMergesReplayAndIncomingCommandsInServerOrder()
     {
         server.commands.Send(CommandType.Designator, 10, 0, [1]);

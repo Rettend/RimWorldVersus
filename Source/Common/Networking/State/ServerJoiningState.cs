@@ -16,6 +16,7 @@ public class ServerJoiningState : AsyncConnectionState
     {
         HandleProtocol(await TypedPacket<ClientProtocolPacket>());
         HandleUsername(await TypedPacket<ClientUsernamePacket>());
+        if (!alive) return;
 
         while (await Server.InitDataTask() is null && await EndIfDead())
             if (Server.InitDataState == InitDataState.Waiting)
@@ -87,13 +88,8 @@ public class ServerJoiningState : AsyncConnectionState
             return;
         }
 
-        if (Server.GetPlayer(username) != null)
-        {
-            Player.Disconnect(MpDisconnectReason.UsernameAlreadyOnline);
-            return;
-        }
-
-        connection.username = username;
+        if (Server.playerManager.ReserveName(Player, username) is { } reason)
+            Player.Disconnect(reason);
     }
 
     private async Task RequestInitData()
