@@ -17,6 +17,7 @@ internal static class ModMetadata
         using var metadata = new MetadataLoadContext(new PathAssemblyResolver(paths));
         CheckMod("Construction", "2202185773/v1.7/Assemblies/SmarterConstruction.dll");
         CheckMod("Deconstruction", "3261302741/1.7/Assemblies/SmartDeconstruct.dll");
+        CheckMod("Animals", "3245454244/v1.7/Assemblies/AnimalsAreFunContinued.dll");
         CheckMod("AlmostThere", "3515165298/1.6/Assemblies/AT1.6.dll");
         CheckMod("Hauling", "1279012058/1.6/Assemblies/PickUpAndHaul.dll");
         CheckMod("CommonSense", "1561769193/1.7/Assemblies/CommonSense.dll");
@@ -38,7 +39,7 @@ internal static class ModMetadata
                 var reads = (Array)target.GetType().GetProperty("reads").GetValue(target);
                 var fields = reads.Cast<object>().Select(r => (FieldInfo)r.GetType().GetProperty("field").GetValue(r))
                     .ToDictionary(f => f.MetadataToken);
-                var il = Instructions(method, fields, reader).ToList();
+                var il = method.Module.Assembly == mod ? Instructions(method, fields, reader).ToList() : [];
                 var original = il.Select(c => (c.opcode, c.operand)).ToArray();
                 var result = (List<CodeInstruction>)rewrite.Invoke(null, [target, il]);
                 Console.WriteLine($"COMPAT {name} {method.Name}: {result.Count - il.Count} insertions, {il.Where((c,i) => (c.opcode, c.operand) != original[i]).Count()} replacements");

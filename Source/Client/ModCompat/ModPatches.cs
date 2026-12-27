@@ -14,6 +14,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
     {
         Install("dhultgren.smarterconstruction", "Smarter Construction", "SmarterConstruction", Construction.Resolve);
         Install("mlie.smarterdeconstructionandmining", "Smarter Deconstruction and Mining", "SmartDeconstruct", Deconstruction.Resolve);
+        Install("colossalfossil.animalsarefuncontinued", "Animals are fun!", "AnimalsAreFunContinued", Animals.Resolve);
         Install("duz.almosttherefork", "Almost There!", "AT1.6", AlmostThere.Resolve);
         Install("mehni.pickupandhaul", "Pick Up And Haul", "PickUpAndHaul", Hauling.Resolve);
         Install("avilmask.commonsense", "Common Sense", "CommonSense", CommonSense.Resolve);
@@ -122,6 +123,12 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         if (field == null || field.FieldType.ToString() != filter.ReturnType.ToString())
             throw new MissingFieldException(type, name);
         return new Read(field, count, filter);
+    }
+
+    internal void Native(Type type, string name, string prefix = null, string postfix = null, string finalizer = null)
+    {
+        var method = type.GetMethods(Declared).Single(m => m.Name == name);
+        targets.Add(new Target(method, Hook(prefix), Hook(postfix), Hook(finalizer), [], null));
     }
 
     internal void Add(string type, string name, string signature, string prefix = null, string postfix = null,
