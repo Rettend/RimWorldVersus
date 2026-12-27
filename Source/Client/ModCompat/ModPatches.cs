@@ -4,12 +4,23 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
+using RimWorld;
 using Verse;
 
 namespace Multiplayer.Client.ModCompat;
 
 internal sealed class ModPatches(Assembly assembly, Type hooks)
 {
+    private static readonly List<string> failed = new();
+
+    internal static bool Ready()
+    {
+        if (failed.Count == 0) return true;
+        Messages.Message($"Can't host or join. Multiplayer compatibility failed for: {string.Join(", ", failed)}.",
+            MessageTypeDefOf.RejectInput, false);
+        return false;
+    }
+
     internal static void Init()
     {
         Install("dhultgren.smarterconstruction", "Smarter Construction", "SmarterConstruction", Construction.Resolve);
@@ -66,6 +77,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         }
         catch (Exception e)
         {
+            failed.Add(name);
             harmony.UnpatchAll(harmony.Id);
             if (handler != null && Sync.handlers.Remove(handler))
             {

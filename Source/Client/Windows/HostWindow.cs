@@ -483,6 +483,7 @@ namespace Multiplayer.Client
 
         static bool TryStartLocalServer(ServerSettings settings)
         {
+            if (!ModCompat.ModPatches.Ready()) return false;
             var localServer = new MultiplayerServer(settings);
             var success = true;
 
