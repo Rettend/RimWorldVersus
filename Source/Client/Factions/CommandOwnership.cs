@@ -39,7 +39,7 @@ static class CommandOwnership
             if (path.Contains("/guest/")) return OwnsCaptive(pawn, actor);
             if (path.EndsWith("/playerSettings/medCare")) return Captivity.CanTreat(pawn, actor);
         }
-        return Allowed(target, actor);
+        return Allowed(target, actor) && CommandTarget.Allowed(target, actor);
     }
 
     internal static bool Method(MethodInfo method, object target, object[] args, bool syncedSelection)
@@ -49,11 +49,19 @@ static class CommandOwnership
         if (!Allowed(target, actor) || args.Any(arg => !Allowed(arg, actor))) return false;
         if (method.DeclaringType == typeof(HealthCardUtility) && method.Name == nameof(HealthCardUtility.CreateSurgeryBill))
             return args[0] is Pawn patient && Captivity.CanTreat(patient, actor);
+        if (!CommandTarget.Allowed(target, actor)) return false;
+        if (method.DeclaringType == typeof(MechanitorUtility) || method.DeclaringType == typeof(PawnBanishUtility) ||
+            method.DeclaringType == typeof(InstallBlueprintUtility))
+            return CommandTarget.Allowed(args[0], actor);
         if (!syncedSelection) return true;
 
         // SyncUtil installed the selection serialized with this command.
         for (var type = method.DeclaringType; type != null; type = type.DeclaringType)
         {
+            if (type == typeof(Designator_MechControlGroup) || type == typeof(CompGlower) ||
+                type == typeof(Blueprint_Build) || type == typeof(ITab_Pawn_Gear) ||
+                type == typeof(ITab_ContentsTransporter) || type == typeof(ITab_ContentsBase))
+                return Find.Selector.selected.All(t => CommandTarget.Allowed(t, actor));
             if (type == typeof(ITab_Bills))
                 return Find.Selector.SingleSelectedThing is Building_WorkTable table && OwnsStack(table.billStack, actor);
             if (type == typeof(ITab_Pawn_Visitor))

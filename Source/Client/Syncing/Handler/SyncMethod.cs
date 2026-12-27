@@ -179,7 +179,7 @@ namespace Multiplayer.Client
             if (context.HasFlag(SyncContext.WorldSelected) && cancelIfNoSelectedWorldObjects && Find.WorldSelector.selected.Count == 0)
                 return;
 
-            if (!Factions.CommandOwnership.Method(method, target, args, context.HasFlag(SyncContext.MapSelected))) return;
+            if (!debugOnly && !hostOnly && !Factions.CommandOwnership.Method(method, target, args, context.HasFlag(SyncContext.MapSelected))) return;
 
             beforeCall?.Invoke(target, args);
 

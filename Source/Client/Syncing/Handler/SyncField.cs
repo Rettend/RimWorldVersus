@@ -95,7 +95,7 @@ namespace Multiplayer.Client
             if (indexType != null)
                 index = SyncSerialization.ReadSyncObject(data, indexType);
 
-            if (!Factions.CommandOwnership.Field(target, memberPath)) return;
+            if (!debugOnly && !hostOnly && !Factions.CommandOwnership.Field(target, memberPath)) return;
 
             preApply?.Invoke(target, value);
 

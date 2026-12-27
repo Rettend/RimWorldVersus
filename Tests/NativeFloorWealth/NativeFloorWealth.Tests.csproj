@@ -32,6 +32,7 @@
     <Compile Include="..\..\Source\Client\Factions\NativeFloorRebuild.cs" Link="NativeFloorRebuild.cs" />
     <Compile Include="..\..\Source\Client\Patches\PawnLifeStage.cs" Link="PawnLifeStage.cs" />
     <Compile Include="..\..\Source\Client\Patches\BossCallerOrder.cs" Link="BossCallerOrder.cs" />
+    <Compile Include="..\..\Source\Client\Factions\CommandTarget.cs" Link="CommandTarget.cs" />
     <Compile Include="..\..\Source\Client\Patches\EarlyPatchAttribute.cs" Link="EarlyPatchAttribute.cs" />
     <Compile Include="..\..\Source\Client\Saving\Scribe_Custom.cs" Link="Scribe_Custom.cs" />
   </ItemGroup>

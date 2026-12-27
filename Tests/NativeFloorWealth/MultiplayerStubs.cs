@@ -64,6 +64,7 @@ namespace Multiplayer.Client.Factions
     {
         internal static bool Active => Multiplayer.game.gameComp.multifaction;
         internal static bool Player(Faction faction) => faction?.IsPlayer == true;
+        internal static bool Participating(Faction faction) => Player(faction) && !faction.defeated;
         internal static bool Pair(Faction a, Faction b) => Active && a != b && Player(a) && Player(b);
     }
 

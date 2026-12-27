@@ -54,6 +54,7 @@ internal static class FloorChecks
         harmony.Patch(AccessTools.Method(typeof(Log), nameof(Log.Error), [typeof(string)]),
             prefix: new HarmonyMethod(typeof(FloorChecks), nameof(FailNativeLog)));
         Captives();
+        CommandTargets();
         LooseItems();
         Lifecycle();
         NativeSetters();
@@ -147,6 +148,52 @@ internal static class FloorChecks
         Check(age.cachedLifeStageIndex == -1 && age.CurLifeStageIndex == 0 && age.lifeStageChange && worker.starts == 2,
             "Single player retains native lazy initialization.");
         Mp.Client = new();
+    }
+
+    private sealed class TestOrders : ThingComp
+    {
+        public Func<bool> WithTarget(Pawn patient) => () => parent.Faction == patient.Faction;
+    }
+
+    private static void CommandTargets()
+    {
+        var pawn = New<Pawn>();
+        pawn.factionInt = host;
+        pawn.guest = New<Pawn_GuestTracker>();
+        pawn.guest.pawn = pawn;
+        var jobs = New<Verse.AI.Pawn_JobTracker>();
+        jobs.pawn = pawn;
+        var patient = New<Pawn>();
+        patient.factionInt = resident;
+        var orders = new TestOrders { parent = pawn };
+        var closure = orders.WithTarget(patient).Target;
+        var tracker = New<Pawn_MechanitorTracker>();
+        tracker.pawn = pawn;
+        var group = New<MechanitorControlGroup>();
+        group.tracker = tracker;
+        var ability = New<Ability>();
+        ability.pawn = pawn;
+        var gene = New<Gene>();
+        gene.pawn = pawn;
+        var condition = New<Hediff>();
+        condition.pawn = pawn;
+        foreach (var target in new object[] { pawn, jobs, orders, closure, tracker, group, gene, condition, ability })
+        {
+            Check(CommandTarget.Allowed(target, host), "Own receiver works with a foreign patient.");
+            Check(!CommandTarget.Allowed(target, resident), "Another colony cannot operate " + target.GetType().Name);
+        }
+        pawn.guest.guestStatusInt = GuestStatus.Prisoner;
+        pawn.guest.hostFactionInt = resident;
+        Check(!CommandTarget.Allowed(gene, host) && CommandTarget.Allowed(gene, resident), "Captors control prisoner genes.");
+        var building = New<Building>();
+        foreach (var owner in new[] { null, npc, host, resident })
+        {
+            building.factionInt = owner;
+            Check(CommandTarget.Allowed(building, host) == (owner != resident), "Only foreign player buildings are protected.");
+        }
+        resident.defeated = true;
+        Check(CommandTarget.Allowed(building, host), "Eliminated colonies do not lock buildings.");
+        resident.defeated = false;
     }
 
     private static void Captives()
