@@ -1,4 +1,5 @@
 ﻿using Multiplayer.Client.Util;
+using Multiplayer.Common;
 using RimWorld;
 using System.Collections.Generic;
 using System.IO;
@@ -199,7 +200,13 @@ public class SaveGameWindow : Window
     {
         if (curText.Length != 0)
         {
-            LongEventHandler.QueueLongEvent(() => Autosaving.SaveGameToFile_Overwrite(curText, currentReplay), "MpSaving", false, null);
+            LongEventHandler.QueueLongEvent(() =>
+            {
+                if (!Autosaving.SaveGameToFile_Overwrite(curText, currentReplay))
+                    return;
+
+                Autosaving.SendAutosavingRequest(JoinPointRequestReason.Save);
+            }, "MpSaving", false, null);
             Close();
         }
     }

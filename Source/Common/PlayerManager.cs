@@ -71,10 +71,10 @@ namespace Multiplayer.Common
             ServerPlayer player = conn.serverPlayer;
             Players.Remove(player);
 
-            if (player.IsHost && server.worldData.CreatingJoinPoint)
+            if (server.worldData.CreatingJoinPoint && (player.IsHost || !Players.Any(p => p.hasJoined)))
             {
                 server.worldData.AbortJoinPointCreation();
-                ServerLog.Log("Aborted join point creation because the host disconnected.");
+                ServerLog.Log("Aborted join point creation because no players remain.");
             }
 
             if (player.hasJoined)
@@ -136,7 +136,10 @@ namespace Multiplayer.Common
         public void OnJoin(ServerPlayer player)
         {
             player.hasJoined = true;
-            player.FactionId = player.id == 0 || !server.settings.multifaction ?
+            var standalonePrimaryPlayer = server.IsStandaloneServer &&
+                !server.JoinedPlayers.Any(p => p != player && !p.IsArbiter);
+
+            player.FactionId = standalonePrimaryPlayer || player.id == 0 || !server.settings.multifaction ?
                 server.worldData.hostFactionId :
                 server.worldData.spectatorFactionId;
 

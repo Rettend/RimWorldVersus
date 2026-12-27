@@ -3,22 +3,18 @@
   <packageId>rwmt.Multiplayer</packageId>
   <name>Versus</name>
   <supportedVersions>
-    <li>1.6</li>
+    <li>1.7</li>
   </supportedVersions>
   <author>RimWorld Multiplayer Team; Rettend</author>
   <url>https://github.com/rwmt/Multiplayer</url>
   <modVersion></modVersion> <!-- filled out by workshop_bundler.sh -->
   <description>Separate colonies on one map, with three customizable colonists and equal starting supplies for each faction. Includes Multiplayer for shared-map play and ordinary co-op.
 
-Requires RimWorld 1.6 and Prepatcher. Load after Core, expansions, Harmony and Prepatcher.
+Requires RimWorld 1.7 and Harmony 3. Load after Core, expansions and Harmony.
 
 Based on Multiplayer by the RimWorld Multiplayer Team.</description>
   <modDependencies>
-    <li>
-      <packageId>zetrith.prepatcher</packageId>
-      <displayName>Prepatcher</displayName>
-      <steamWorkshopUrl>steam://url/CommunityFilePage/2934420800</steamWorkshopUrl>
-    </li>
+    <li><packageId>brrainz.harmony</packageId><displayName>Harmony 3</displayName><steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl></li>
   </modDependencies>
   <loadAfter>
     <li>Ludeon.RimWorld</li>
@@ -27,7 +23,6 @@ Based on Multiplayer by the RimWorld Multiplayer Team.</description>
     <li>Ludeon.RimWorld.Biotech</li>
     <li>Ludeon.RimWorld.Anomaly</li>
     <li>Ludeon.RimWorld.Odyssey</li>
-    <li>zetrith.prepatcher</li>
     <li>brrainz.harmony</li>
   </loadAfter>
   <loadBefore>

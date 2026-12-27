@@ -14,6 +14,7 @@ namespace Multiplayer.Client
         protected abstract string ConnectingString { get; }
 
         public bool returnToServerBrowser;
+        public bool suppressPostCloseActions;
         protected string result;
 
         // Only show this window if there aren't any others during connecting
@@ -53,9 +54,10 @@ namespace Multiplayer.Client
                 case ClientLoadingState { subState: LoadingState.Downloading } state:
                     label = "MpDownloading".Translate() + $" ({state.DownloadProgressPercent}%)";
                     var leftToDownloadKBps = (state.WorldExpectedSize - state.WorldReceivedSize) / 1000;
-                    if (state.DownloadSpeedKBps != 0)
+                    var downloadSpeedKBps = state.DownloadSpeedKBps;
+                    if (downloadSpeedKBps > 0)
                     {
-                        var timeLeftSecs = leftToDownloadKBps / state.DownloadSpeedKBps;
+                        var timeLeftSecs = leftToDownloadKBps / downloadSpeedKBps;
                         label +=
                             $"\n{timeLeftSecs}s – ";
                     }
@@ -63,7 +65,7 @@ namespace Multiplayer.Client
                         label += "\n";
 
                     label +=
-                        $"{state.WorldReceivedSize / 1000}/{state.WorldExpectedSize / 1000} KB ({state.DownloadSpeedKBps} KB/s)";
+                        $"{state.WorldReceivedSize / 1000}/{state.WorldExpectedSize / 1000} KB ({downloadSpeedKBps} KB/s)";
                     break;
                 default:
                     label = result ?? (ConnectingString + MpUI.FixedEllipsis());
@@ -117,6 +119,9 @@ namespace Multiplayer.Client
 
         public override void PostClose()
         {
+            if (suppressPostCloseActions)
+                return;
+
             Multiplayer.StopMultiplayer();
 
             if (returnToServerBrowser)

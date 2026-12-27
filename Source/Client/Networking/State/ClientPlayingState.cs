@@ -92,7 +92,7 @@ namespace Multiplayer.Client
         }
 
         [TypedPacketHandler]
-        public void HandleChat(ServerChatPacket packet) => Multiplayer.session.AddMsg(packet.msg);
+        public void HandleChat(ServerChatPacket packet) => Multiplayer.session.AddMsg(packet.msg, rawMessage: packet.rawMessage);
 
         [TypedPacketHandler]
         public void HandleCursor(ServerCursorPacket packet)
@@ -193,21 +193,22 @@ namespace Multiplayer.Client
                 connection.Send(new ClientTracesPacket
                     {
                         playerId = packet.playerId,
-                        rawTraces = GZipStream.CompressString(response),
-                        rawJittedMethods = GZipStream.CompressString(JittedMethods.GetJittedMethodsString())
+                        rawTraces = GZipStream.CompressString(response)
                     });
             }
             else if (packet.mode == ServerTracesPacket.Mode.Transfer)
             {
                 var traces = GZipStream.UncompressString(packet.rawTraces);
-                var jittedMethods = GZipStream.UncompressString(packet.rawJittedMethods);
-                var hostInfo = new SaveableDesyncInfo.HostInfo(traces, jittedMethods);
+                var hostInfo = new SaveableDesyncInfo.HostInfo(traces);
                 Find.WindowStack.WindowOfType<DesyncedWindow>()?.HandleHostDesyncInfo(hostInfo);
             }
         }
 
         [TypedPacketHandler]
         public void HandleDebug(ServerDebugPacket _) => Rejoiner.DoRejoin();
+
+        [TypedPacketHandler]
+        public void HandleRequestRejoin(ServerRequestRejoinPacket _) => Rejoiner.DoRejoin();
 
         [TypedPacketHandler]
         public void HandleSetFaction(ServerSetFactionPacket packet)

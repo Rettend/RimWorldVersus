@@ -16,6 +16,7 @@ public partial class BootstrapConfiguratorWindow
 {
     private const string BootstrapSaveName = "MpBootstrapSave";
     private const float PostMapEnterSaveDelaySeconds = 1.5f;
+    private const float PostMapEnterWindowDelaySeconds = 0.1f;
 
     private bool hideWindowDuringMapGen;
     private bool autoAdvanceArmed;
@@ -24,10 +25,12 @@ public partial class BootstrapConfiguratorWindow
     private bool saveReady;
     private bool isUploadingSave;
     private bool saveUploadAutoStarted;
+    private bool closeBootstrapModeOnDisconnect;
     private string savedReplayPath;
     private string saveUploadStatus;
     private float saveUploadProgress;
     private float postMapEnterSaveDelayRemaining;
+    private float postMapEnterWindowDelayRemaining;
 
     private float GetGenerateMapStepHeight()
     {
@@ -131,6 +134,7 @@ public partial class BootstrapConfiguratorWindow
         savedReplayPath = null;
         autoAdvanceArmed = true;
         AwaitingBootstrapMapInit = true;
+        postMapEnterWindowDelayRemaining = 0f;
         saveUploadStatus = "Generating map...";
         Find.WindowStack.TryRemove(this);
 
@@ -143,7 +147,7 @@ public partial class BootstrapConfiguratorWindow
         if (AwaitingBootstrapMapInit)
             return;
 
-        if (Multiplayer.Client != null || bootstrapSaveQueued || saveReady || isUploadingSave || saveUploadAutoStarted)
+        if (Multiplayer.Client != null || bootstrapSaveQueued || saveReady || isUploadingSave || saveUploadAutoStarted || awaitingControllablePawns || postMapEnterSaveDelayRemaining > 0f)
             return;
 
         if (Current.ProgramState != ProgramState.Playing || Find.Maps == null || Find.Maps.Count == 0)
@@ -173,18 +177,37 @@ public partial class BootstrapConfiguratorWindow
         retainInstanceOnClose = false;
         AwaitingBootstrapMapInit = false;
         postMapEnterSaveDelayRemaining = PostMapEnterSaveDelaySeconds;
+        postMapEnterWindowDelayRemaining = PostMapEnterWindowDelaySeconds;
         awaitingControllablePawns = true;
         bootstrapSaveQueued = false;
-        saveUploadStatus = "Map initialized. Waiting before saving...";
+        saveUploadStatus = "Map initialized. Waiting for controllable colonists to spawn...";
+    }
 
-        if (Find.WindowStack.WindowOfType<BootstrapConfiguratorWindow>() == null)
-            Find.WindowStack.Add(this);
+    private void TryShowBootstrapWindow()
+    {
+        if (Find.WindowStack == null)
+            return;
+
+        if (Find.WindowStack.WindowOfType<BootstrapConfiguratorWindow>() != null)
+            return;
+
+        if (Find.WindowStack.Windows.Any(window => window is Dialog_MessageBox or Dialog_NodeTree))
+            return;
+
+        Find.WindowStack.Add(this);
     }
 
     private void TickPostMapEnterSaveDelayAndMaybeSave()
     {
         if (hideWindowDuringMapGen || bootstrapSaveQueued || saveReady || isUploadingSave)
             return;
+
+        if (postMapEnterWindowDelayRemaining > 0f || postMapEnterSaveDelayRemaining > 0f || awaitingControllablePawns)
+        {
+            postMapEnterWindowDelayRemaining -= Time.deltaTime;
+            if (postMapEnterWindowDelayRemaining <= 0f)
+                TryShowBootstrapWindow();
+        }
 
         if (postMapEnterSaveDelayRemaining <= 0f && !awaitingControllablePawns)
             return;
@@ -194,7 +217,10 @@ public partial class BootstrapConfiguratorWindow
             return;
 
         if (!WaitForControllableColonists())
+        {
+            TryShowBootstrapWindow();
             return;
+        }
 
         postMapEnterSaveDelayRemaining = 0f;
         bootstrapSaveQueued = true;
@@ -283,7 +309,16 @@ public partial class BootstrapConfiguratorWindow
     {
         try
         {
-            Autosaving.SaveGameToFile_Overwrite(BootstrapSaveName, currentReplay: false);
+            if (!Autosaving.SaveGameToFile_Overwrite(BootstrapSaveName, currentReplay: false))
+            {
+                OnMainThread.Enqueue(() =>
+                {
+                    saveUploadStatus = "Save failed, see log for details.";
+                    bootstrapSaveQueued = false;
+                });
+                return;
+            }
+
             var path = Path.Combine(Multiplayer.ReplaysDir, $"{BootstrapSaveName}.zip");
             OnMainThread.Enqueue(() => FinalizeBootstrapSave(path));
         }
@@ -318,26 +353,45 @@ public partial class BootstrapConfiguratorWindow
             StatusText = statusText ?? string.Empty
         };
 
-        saveUploadStatus = "Save created. Returning to menu...";
-        LongEventHandler.QueueLongEvent(ReturnToMenuAndReconnect, "Returning to menu", false, null);
+        saveUploadStatus = "Save created. Returning to entry...";
+        LongEventHandler.ExecuteWhenFinished(ReturnToEntryAndReconnect);
     }
 
-    private void ReturnToMenuAndReconnect()
+    private void ReturnToEntryAndReconnect()
     {
-        GenScene.GoToMainMenu();
-        OnMainThread.Enqueue(() =>
+        try
         {
-            saveUploadStatus = "Reconnecting to upload save...";
-            Multiplayer.StopMultiplayer();
+            Log.Message("Bootstrap: returning to entry for save upload reconnect");
+            Rejoiner.ReturnToEntry(ReconnectAfterReturningToEntry);
+        }
+        catch (Exception exception)
+        {
+            saveUploadStatus = $"Return to entry failed: {exception.GetType().Name}: {exception.Message}";
+            bootstrapSaveQueued = false;
+            Log.Error($"Bootstrap return to entry failed: {exception}");
+        }
+    }
 
-            if (reconnectConnector == null)
-            {
-                saveUploadStatus = "No connector available to reconnect to the bootstrap server.";
-                return;
-            }
+    private void ReconnectAfterReturningToEntry()
+    {
+        if (Current.ProgramState != ProgramState.Entry || Current.Game != null)
+        {
+            saveUploadStatus = "Waiting to finish returning to entry...";
+            LongEventHandler.ExecuteWhenFinished(ReconnectAfterReturningToEntry);
+            return;
+        }
 
-            ClientUtil.TryConnectWithWindow(reconnectConnector, false);
-        });
+        Multiplayer.StopMultiplayer();
+
+        saveUploadStatus = "Reconnecting to upload save...";
+
+        if (reconnectConnector == null)
+        {
+            saveUploadStatus = "No connector available to reconnect to the bootstrap server.";
+            return;
+        }
+
+        ClientUtil.TryConnectWithWindow(reconnectConnector, false);
     }
 
     private void StartUploadSaveZip()
@@ -371,6 +425,7 @@ public partial class BootstrapConfiguratorWindow
         {
             try
             {
+                closeBootstrapModeOnDisconnect = true;
                 connection.SendFragmented(new ClientBootstrapSaveDataPacket(saveData, hash).Serialize());
 
                 OnMainThread.Enqueue(() =>
@@ -383,6 +438,7 @@ public partial class BootstrapConfiguratorWindow
             {
                 OnMainThread.Enqueue(() =>
                 {
+                    closeBootstrapModeOnDisconnect = false;
                     isUploadingSave = false;
                     saveUploadStatus = $"Failed to upload save.zip: {exception.GetType().Name}: {exception.Message}";
                 });

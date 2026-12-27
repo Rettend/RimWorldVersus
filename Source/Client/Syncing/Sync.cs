@@ -57,12 +57,13 @@ namespace Multiplayer.Client
 
         public static ISyncField RegisterSyncField(Type targetType, string fieldName)
         {
-            FieldInfo field = AccessTools.Field(targetType, fieldName)
+            MemberInfo field = AccessTools.Field(targetType, fieldName) as MemberInfo
+                ?? AccessTools.Property(targetType, fieldName)
                 ?? throw new Exception($"Couldn't find field {targetType}::{fieldName}");
 
             SyncField sf;
             string memberPath;
-            if (field.IsStatic) {
+            if (field.IsStatic()) {
                 memberPath = field.ReflectedType + "/" + field.Name;
                 sf = Field(null, null, memberPath);
             } else {
@@ -256,10 +257,15 @@ namespace Multiplayer.Client
 
         public static SyncMethod RegisterSyncMethod(MethodInfo method, SyncType[] argTypes = null)
         {
-            MpUtil.MarkNoInlining(method);
+            if (methodBaseToInternalId.TryGetValue(method, out var id))
+            {
+                Log.Error($"Error in {method.DeclaringType?.FullName}::{method}: Method is already registered as a SyncMethod.");
+                return (SyncMethod)internalIdToSyncMethod[id];
+            }
 
-            SyncMethod handler = new SyncMethod(method.IsStatic ? null : method.DeclaringType, null, method, argTypes);
-            methodBaseToInternalId[handler.method] = internalIdToSyncMethod.Count;
+
+            var handler = new SyncMethod(method.IsStatic ? null : method.DeclaringType, null, method, argTypes);
+            methodBaseToInternalId[method] = internalIdToSyncMethod.Count;
             internalIdToSyncMethod.Add(handler);
             handlers.Add(handler);
 

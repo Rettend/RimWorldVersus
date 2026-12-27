@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using HarmonyLib;
+using Multiplayer.Common.ChatCommands;
 using Multiplayer.Common.Networking.Packet;
 
 namespace Multiplayer.Common
@@ -36,7 +37,7 @@ namespace Multiplayer.Common
         public WorldData worldData;
         public FreezeManager freezeManager;
         public CommandHandler commands;
-        public ChatCmdManager chatCmdManager;
+        public ChatCommandManager chatCmdManager;
         public PlayerManager playerManager;
         public List<INetManager> netManagers = [];
         public IEnumerable<ServerPlayer> JoinedPlayers => playerManager.JoinedPlayers;
@@ -60,6 +61,10 @@ namespace Multiplayer.Common
             InitDataState.Requested;
 
         public volatile bool running;
+        public Thread? serverThread;
+        // Atomic latch: TryStop may be called both from a handler and from Run's
+        // exit; teardown must run only once.
+        private int stopFlag;
 
         public bool ArbiterPlaying => PlayingPlayers.Any(p => p.IsArbiter && p.status == PlayerStatus.Playing);
         public ServerPlayer HostPlayer => PlayingPlayers.First(p => p.IsHost);
@@ -74,6 +79,7 @@ namespace Multiplayer.Common
         public int NetTimer { get; private set; }
 
         public bool IsStandaloneServer { get; set; }
+        public StandalonePersistence? persistence;
 
         public MultiplayerServer(ServerSettings settings)
         {
@@ -82,12 +88,10 @@ namespace Multiplayer.Common
             worldData = new WorldData(this);
             freezeManager = new FreezeManager(this);
             commands = new CommandHandler(this);
-            chatCmdManager = new ChatCmdManager();
+            chatCmdManager = new ChatCommandManager(this);
             playerManager = new PlayerManager(this);
 
-            RegisterChatCmd("joinpoint", new ChatCmdJoinPoint());
-            RegisterChatCmd("kick", new ChatCmdKick());
-            RegisterChatCmd("stop", new ChatCmdStop());
+            ChatCommandRegistry.Register(chatCmdManager, this);
 
             initDataSource.SetResult(null);
         }
@@ -200,8 +204,32 @@ namespace Multiplayer.Common
                 serverTimePerTick = StandardTimePerTick * 4f;
         }
 
+        public Thread StartServer(string threadName = "Server thread")
+        {
+            // #993 review: starting the same instance twice would leak a second
+            // loop thread racing on shared state, so require a clean slate.
+            if (serverThread != null)
+                throw new InvalidOperationException("Server loop thread is already running; stop the server before starting it again.");
+
+            serverThread = new Thread(Run) { Name = threadName };
+            serverThread.Start();
+            return serverThread;
+        }
+
+        // Waits for the server loop to end before tearing down, so nulling
+        // instance can't race with Tick (#991). Callers must clear running first.
+        // Never joins the loop thread itself, which would deadlock Run -> TryStop.
         public void TryStop()
         {
+            if (serverThread is { } thread && thread != Thread.CurrentThread)
+            {
+                if (!thread.Join(TimeSpan.FromSeconds(5)))
+                    ServerLog.Error("Server loop thread did not stop within 5 seconds, proceeding with shutdown");
+            }
+
+            if (Interlocked.CompareExchange(ref stopFlag, 1, 0) != 0)
+                return;
+
             ServerLog.Detail("Server shutting down...");
 
             playerManager.OnServerStop();
@@ -269,10 +297,20 @@ namespace Multiplayer.Common
         public void SendNotification(string key, params string[] args) =>
             SendToPlaying(new ServerNotificationPacket(key) { args = args });
 
-        public void RegisterChatCmd(string cmdName, ChatCmdHandler handler) =>
-            chatCmdManager.AddCommandHandler(cmdName, handler);
+        public void RegisterChatCommand(string commandName, IChatCommand command) =>
+            chatCmdManager.AddCommand(commandName, command);
 
-        public void HandleChatCmd(IChatSource source, string cmd) => chatCmdManager.Handle(source, cmd);
+        public void RegisterChatCommand(string[] commandNames, IChatCommand command, string description = "", string usage = "", bool requiresHost = false) =>
+            chatCmdManager.AddCommands(commandNames, command, description, usage, requiresHost);
+
+        [Obsolete("Use RegisterChatCommand instead.")]
+        public void RegisterChatCmd(string cmdName, ChatCmdHandler handler) =>
+            RegisterChatCommand(cmdName, handler);
+
+        public void HandleChatCommand(IChatSource source, string command) => chatCmdManager.Handle(source, command);
+
+        [Obsolete("Use HandleChatCommand instead.")]
+        public void HandleChatCmd(IChatSource source, string cmd) => HandleChatCommand(source, cmd);
 
         public Task<ServerInitData?> InitDataTask() => initDataSource.Task;
 
