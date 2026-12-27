@@ -110,10 +110,12 @@ public static class FactionCreator
                 var placeholder = Find.FactionManager.AllFactions.First(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction);
                 FactionExtensions.PushFaction(null, placeholder, force: true);
                 List<Pawn> pawns;
+                SharedMapPawnDraft draft;
                 Faction faction;
                 try
                 {
-                    pawns = SharedMapPawnDraft.Import(xml).pawns;
+                    draft = SharedMapPawnDraft.Import(xml);
+                    pawns = draft.pawns;
                     foreach (var pawn in pawns) rollback.Track(pawn);
                     faction = NewFactionWithIdeo(data.factionName, data.factionColor, scenario.playerFaction.factionDef, data.chooseIdeoInfo);
                 }
@@ -156,6 +158,7 @@ public static class FactionCreator
                 }
 
                 SharedMapFactionArrival.EstablishColony(faction, creation.Owner, relations);
+                draft.RegisterXenotypes();
                 creation.Finish(faction);
                 if (issuer)
                     OnMainThread.Enqueue(() =>

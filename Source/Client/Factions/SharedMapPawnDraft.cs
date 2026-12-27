@@ -19,10 +19,33 @@ public class SharedMapPawnDraft : IExposable
     const int MaxCompressedBytes = 48 * 1024;
     const int MaxXmlBytes = 4 * 1024 * 1024;
     public List<Pawn> pawns = new();
+    List<CustomXenotype> xenotypes = new();
 
     [ThreadStatic] internal static bool loading;
 
-    public void ExposeData() => Scribe_Collections.Look(ref pawns, "pawns", LookMode.Deep);
+    public void ExposeData()
+    {
+        Scribe_Collections.Look(ref pawns, "pawns", LookMode.Deep);
+        Scribe_Collections.Look(ref xenotypes, "xenotypes", LookMode.Deep);
+        xenotypes ??= new();
+    }
+
+    internal void RegisterXenotypes()
+    {
+        if (xenotypes.Count == 0) return;
+        var database = Current.Game.customXenotypeDatabase.customXenotypes;
+        foreach (var custom in xenotypes)
+            if (!database.Any(x => x.name == custom.name && x.inheritable == custom.inheritable &&
+                                   x.IconDef == custom.IconDef && x.genes.Count == custom.genes.Count &&
+                                   x.genes.All(custom.genes.Contains)))
+                database.Add(custom);
+        foreach (var pawn in pawns)
+            if (pawn.genes != null)
+            {
+                pawn.genes.cachedHasCustomXenotype = null;
+                pawn.genes.cachedCustomXenotype = null;
+            }
+    }
 
     public static byte[] Export(List<Pawn> selectedPawns)
     {
@@ -31,7 +54,14 @@ public class SharedMapPawnDraft : IExposable
 
         // This fragment has external faction and ideology references until normalization.
         var fragment = new XmlDocument();
-        fragment.LoadXml(Scribe.saver.DebugOutputFor(new SharedMapPawnDraft { pawns = selectedPawns }));
+        var draft = new SharedMapPawnDraft { pawns = selectedPawns };
+        if (ModsConfig.BiotechActive)
+            for (int i = 0; i < selectedPawns.Count; i++)
+            {
+                var custom = StartingPawnUtility.GetGenerationRequest(i).ForcedCustomXenotype;
+                if (custom != null && !draft.xenotypes.Contains(custom)) draft.xenotypes.Add(custom);
+            }
+        fragment.LoadXml(Scribe.saver.DebugOutputFor(draft));
         var doc = new XmlDocument();
         var root = doc.AppendChild(doc.CreateElement("root")).AppendChild(doc.CreateElement("root"));
         foreach (XmlAttribute attribute in fragment.DocumentElement.Attributes)
@@ -104,6 +134,21 @@ public class SharedMapPawnDraft : IExposable
             throw new InvalidOperationException("Unexpected starting pawn draft type.");
         var placeholder = Find.FactionManager.AllFactions.First(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction);
         var kind = scenario.playerFaction.factionDef.basicMemberKind;
+        var customs = doc.SelectNodes("/root/root/xenotypes/*");
+        if (customs.Count > doc.SelectNodes("/root/root/pawns/li").Count ||
+            doc.SelectNodes("/root/root/xenotypes").Count > 1 || customs.Count > 0 && !ModsConfig.BiotechActive)
+            throw new InvalidOperationException("Unexpected custom xenotypes.");
+        foreach (XmlNode custom in customs)
+        {
+            if (custom.Name != "li" || custom.Attributes?["Class"] != null ||
+                string.IsNullOrWhiteSpace(custom["name"]?.InnerText) ||
+                custom["iconDef"] is { InnerText: not ("null" or "") } icon &&
+                    DefDatabase<XenotypeIconDef>.GetNamedSilentFail(icon.InnerText) == null)
+                throw new InvalidOperationException("Invalid custom xenotype.");
+            foreach (XmlNode gene in custom.SelectNodes("genes/*"))
+                if (DefDatabase<GeneDef>.GetNamedSilentFail(gene.InnerText) == null)
+                    throw new InvalidOperationException("Unknown custom xenotype gene.");
+        }
         foreach (var pawn in PawnDraftXml.Validate(doc, FactionCreator.GetStartingPawnsCountForScenario(scenario)))
         {
             if (kind?.race?.race?.Humanlike != true || pawn["def"].InnerText != kind.race.defName ||
@@ -165,6 +210,11 @@ public class SharedMapPawnDraft : IExposable
 
         if (draft?.pawns?.Count != pawnNodes.Count)
             throw new InvalidOperationException("The starting pawns could not be loaded.");
+
+        if (draft.xenotypes.Count != doc.SelectNodes("/root/root/xenotypes/li").Count ||
+            draft.xenotypes.Any(x => x?.genes == null ||
+                !draft.pawns.Any(p => p?.genes?.xenotypeName == x.name && GeneUtility.PawnIsCustomXenotype(p, x))))
+            throw new InvalidOperationException("Custom xenotype does not match the starting colonists.");
 
         for (int i = 0; i < draft.pawns.Count; i++)
         {

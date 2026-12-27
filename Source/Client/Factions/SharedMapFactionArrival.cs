@@ -237,6 +237,7 @@ public static class SharedMapFactionArrival
                 map.PopFaction();
             }
             EstablishColony(faction, founder, relations);
+            draft.RegisterXenotypes();
             creation?.Finish(faction);
         }
         catch (Exception exception)
