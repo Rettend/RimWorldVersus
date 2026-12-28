@@ -75,10 +75,14 @@ internal static class PartyCauses
         if (lifetime == null || lastDay == null) throw new MissingFieldException(tracker);
         void Random(List<CodeInstruction> il) => ModPatches.Replace(il, OpCodes.Callvirt, "System.Random.Next", 1,
             AccessTools.Method(typeof(PartyCauses), nameof(Roll)));
+        void CheckColonist(List<CodeInstruction> il, OpCode opcode) =>
+            ModPatches.Replace(il, opcode, "Verse.Pawn.get_IsColonist", 1, AccessTools.Method(typeof(PartyCauses), nameof(Colonist)));
         plan.Add("MeaningfulParties.Patches.TaleRecorder_RecordTale", "Prefix", "static Void(TaleDef,Object[])",
-            nameof(Tale), finalizer: nameof(EndTale), change: il =>
-                ModPatches.Replace(il, OpCodes.Callvirt, "Verse.Pawn.get_IsColonist", 1,
-                    AccessTools.Method(typeof(PartyCauses), nameof(Colonist))));
+            nameof(Tale), finalizer: nameof(EndTale), change: il => CheckColonist(il, OpCodes.Callvirt));
+        plan.Add("MeaningfulParties.Patches.Pawn_HealthTracker_RemoveHediff", "Postfix", "static Void(Hediff)",
+            change: il => CheckColonist(il, OpCodes.Callvirt));
+        plan.Add("MeaningfulParties.Patches.CompDevourer_DigestJobFinished", "Prefix", "static Void(CompDevourer,Int32,Int32)",
+            change: il => CheckColonist(il, OpCodes.Call));
         plan.Add("MeaningfulParties.Patches.IncidentWorker_TryExecute", "Postfix",
             "static Void(IncidentWorker,IncidentParms,Boolean&)", nameof(Incident), finalizer: nameof(EndIncident));
         plan.Add(tracker, "WorldComponentTick", "Void()", change: Random);
@@ -97,7 +101,8 @@ internal static class PartyCauses
     private static void Tale(TaleDef __0, object[] __1, out SkillDef __state)
     {
         __state = skill;
-        skill = __0.defName == "GainedMasterSkillWithPassion" ? __1.ElementAtOrDefault(1) as SkillDef : null;
+        skill = Multiplayer.Client != null && __0.defName == "GainedMasterSkillWithPassion" ?
+            __1?.ElementAtOrDefault(1) as SkillDef : null;
     }
 
     private static void EndTale(SkillDef __state) => skill = __state;
