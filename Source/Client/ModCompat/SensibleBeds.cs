@@ -24,7 +24,7 @@ internal static class SensibleBeds
         plan.Add(root + "Utility", "SetPreferredBed", "static Void(Pawn,Building_Bed)", nameof(Intercept));
         // Multi-assign loops until a slot opens, but synchronized unassigns only take effect later.
         plan.Add(root + "FloatMenuOptionProvider_AssignToAssignable", "GetSingleOptionFor",
-            "FloatMenuOption(Thing,FloatMenuContext)", nameof(Single));
+            "FloatMenuOption(Thing,FloatMenuContext)", nameof(Owned), nameof(Multiple));
         plan.Add(root + "PatchUtility_JobGiver_GetRest", "TryFindComfortableGroundSleepSpotFor",
             "static Void(Pawn,IntVec3&)", nameof(SinglePlayer));
         plan.sync = AccessTools.Method(typeof(SensibleBeds), nameof(Choose));
@@ -33,8 +33,19 @@ internal static class SensibleBeds
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
 
-    private static bool Single(Thing __0) => SinglePlayer() || __0.Faction == Multiplayer.RealPlayerFaction &&
-        Find.Selector.SelectedPawns.Count == 1 && Find.Selector.SelectedPawns[0].Faction == __0.Faction;
+    private static bool Owned(Thing __0) => SinglePlayer() || __0.Faction == Multiplayer.RealPlayerFaction &&
+        (__0 is Building_Bed || Find.Selector.SelectedPawns.Count == 1) &&
+        Find.Selector.SelectedPawns.All(p => p.Faction == __0.Faction && !p.IsPrisoner);
+
+    private static void Multiple(Thing __0, FloatMenuOption __result)
+    {
+        if (SinglePlayer() || __0 is not Building_Bed bed || __result?.action == null ||
+            Find.Selector.SelectedPawns.Count < 2) return;
+        var comp = bed.CompAssignableToPawn;
+        var selected = Find.Selector.SelectedPawns.Where(p => comp.AssigningCandidates.Contains(p) && comp.CanAssignTo(p))
+            .OrderBy(p => p.thingIDNumber).ToArray();
+        if (selected.Length >= 2) __result.action = () => Choose(selected, bed, false);
+    }
 
     private static bool Beds(Pawn __0, ref List<Building_Bed> __result)
     {
@@ -50,16 +61,38 @@ internal static class SensibleBeds
     {
         if (!Multiplayer.InInterface || Scribe.mode != LoadSaveMode.Inactive) return true;
         if (Find.Selector.SingleSelectedThing is Building_Bed selected && (__1 == null || selected == __1))
-            Choose(__0, selected, __1 != null);
+            Choose([__0], selected, __1 != null);
         return false;
     }
 
+    private static void Assign(Building_Bed bed, Pawn[] pawns, Faction actor)
+    {
+        var comp = bed.CompAssignableToPawn;
+        if (comp == null || pawns.Length > comp.TotalSlots || pawns.Distinct().Count() != pawns.Length ||
+            pawns.Any(p => p.Map != bed.Map || !comp.AssigningCandidates.Contains(p) || !comp.CanAssignTo(p) ||
+                pawns.Any(other => other != p && !BedUtility.WillingToShareBed(p, other)))) return;
+        var assigned = comp.AssignedPawnsForReading;
+        if (assigned.Any(p => p.Faction != actor || p.IsPrisoner)) return;
+        int remove = assigned.Count + pawns.Count(p => !assigned.Contains(p)) - comp.TotalSlots;
+        foreach (var old in assigned.Where(p => !pawns.Contains(p)).Reverse().Take(remove).ToList())
+            comp.TryUnassignPawn(old);
+        foreach (var pawn in pawns)
+            if (!assigned.Contains(pawn) && comp.HasFreeSlot) comp.TryAssignPawn(pawn);
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void Choose(Pawn pawn, Building_Bed bed, bool enable)
+    private static void Choose(Pawn[] pawns, Building_Bed bed, bool enable)
     {
         var actor = TickPatch.currentExecutingCmdFaction;
-        if (!PlayerRelations.Player(actor) || pawn == null || pawn.Faction != actor || pawn.IsPrisoner ||
-            bed is not { Spawned: true } || bed.Faction != actor || !bed.OwnersForReading.Contains(pawn)) return;
+        if (!PlayerRelations.Player(actor) || bed is not { Spawned: true } || bed.Faction != actor ||
+            pawns.NullOrEmpty() || pawns.Any(p => p == null || p.Dead || p.Faction != actor || p.IsPrisoner)) return;
+        if (pawns.Length > 1)
+        {
+            Assign(bed, pawns, actor);
+            return;
+        }
+        var pawn = pawns[0];
+        if (!bed.OwnersForReading.Contains(pawn)) return;
         var choices = (Dictionary<Pawn, Building_Bed>)preferred.GetValue(null);
         if (enable) choices[pawn] = bed;
         else if (choices.TryGetValue(pawn, out var previous) && previous == bed) choices.Remove(pawn);
