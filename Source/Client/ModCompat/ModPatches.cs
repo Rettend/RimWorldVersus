@@ -31,8 +31,6 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         Install("nals.facialanimation", "Facial Animation", "FacialAnimation", FacialAnimation.Resolve);
         Install("ninagoblin.alliesarehelpful", "Allies are Helpful", "AlliesAreHelpful", HelpfulAllies.Resolve);
         Install("lornath.diseaseimmunityprogresstracker", "Disease Immunity Progress Tracker", "DiseaseImmunityProgressTracker", DiseaseHistory.Resolve);
-        Install("redmattis.bettergeneinheritance", "Better Gene Inheritance", "BGInheritance", BetterInheritance.Resolve);
-        Install("dogard.treatdyingfirst", "Treat Dying First", "TreatDyingFirst", TreatDyingFirst.Resolve);
         Install("tk421storm.prioritytreatmentressurected", "Priority Treatment Ressurected", "PriorityTreatmentRessurected", PriorityTreatment.Resolve);
         Install("sensiblebedownership.1trickpwnyta", "Sensible Bed Ownership", "SensibleBedOwnership", SensibleBeds.Resolve);
         Install("gondragon.defensivepositions", "Defensive Positions", "DefensivePositions", DefensivePositions.Resolve);
