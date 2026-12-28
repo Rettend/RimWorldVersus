@@ -222,7 +222,7 @@ static class ItemOwnership
                 return;
             }
             if (holder is CompTransporter) return;
-            if (Holder(holder) is { } faction) Set(thing, PlayerRelations.Player(faction) ? faction : null);
+            if (Holder(holder) is { } faction && PlayerRelations.Player(faction)) Set(thing, faction);
         }
     }
 

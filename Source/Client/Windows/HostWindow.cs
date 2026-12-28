@@ -25,7 +25,7 @@ namespace Multiplayer.Client
             Connecting, Gameplay
         }
 
-        public override Vector2 InitialSize => new(550f, 500f);
+        public override Vector2 InitialSize => new(550f, 530f);
 
         private readonly string previousName = Multiplayer.settings.lastMultiplayerName ?? Multiplayer.username;
         private string playerName;
