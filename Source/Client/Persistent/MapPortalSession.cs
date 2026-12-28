@@ -46,8 +46,7 @@ public class MapPortalSession : ExposableSession, ITickingSession, ISessionWithT
     }
 
     private bool Available => portal?.Spawned == true && portal.Map == Map &&
-        (!Factions.PlayerRelations.Active || Factions.CommandTarget.Allowed(portal, owner) &&
-            !Map.lordManager.lords.Any(l => l.LordJob is LordJob_LoadAndEnterPortal job && job.portal == portal && l.faction != owner));
+        (!Factions.PlayerRelations.Active || Factions.CommandTarget.Allowed(portal, owner));
 
     public void Tick()
     {
