@@ -316,10 +316,7 @@ public class AsyncWorldTimeComp : IExposable, ITickable
 
     private static void CreateJoinPointAndSendIfHost()
     {
-        Multiplayer.session.dataSnapshot = SaveLoad.SaveReloadAndCreateSnapshot(
-            Multiplayer.GameComp.multifaction,
-            ReloadOptimizationMode.ForJoinPointSnapshot
-        );
+        Multiplayer.session.dataSnapshot = SaveLoad.SaveReloadAndCreateSnapshot(Multiplayer.GameComp.multifaction);
 
         if (!TickPatch.Simulating && !Multiplayer.IsReplay)
         {

@@ -70,6 +70,8 @@ namespace Multiplayer.Common
         // We can send a single packet up to MaxSinglePacketSize but when specifically sending a fragmented packet,
         // use smaller sizes so that we have more control over them.
         public const int MaxFragmentPacketSize = 1024;
+        // LiteNetLib splits anything above its 1024-byte MTU minus a 4-byte header in two.
+        private const int SentFragmentPacketSize = MaxFragmentPacketSize - 4;
         // Max size of a packet that can be sent fragmented. It is not possible to send any packets larger than this.
         public const int MaxFragmentPacketTotalSize = 33_554_432;
 
@@ -86,14 +88,14 @@ namespace Multiplayer.Common
                 return;
 
             // +1 for Send metadata's overhead
-            if (message.Length + 1 <= MaxFragmentPacketSize)
+            if (message.Length + 1 <= SentFragmentPacketSize)
             {
                 Send(id, message);
                 return;
             }
 
             // every packet has an additional 2 bytes of overhead
-            const int maxFragmentSize = MaxFragmentPacketSize - 2;
+            const int maxFragmentSize = SentFragmentPacketSize - 2;
             // the first packet has an additional 6 bytes of overhead
             var totalLength = message.Length + 6;
             if (totalLength > MaxFragmentPacketTotalSize)
@@ -106,7 +108,7 @@ namespace Multiplayer.Common
             var fragParts = (totalLength + maxFragmentSize - 1) / maxFragmentSize;
             var fragId = sendFragId++;
             int read = 0;
-            var writer = new ByteWriter(MaxFragmentPacketSize);
+            var writer = new ByteWriter(SentFragmentPacketSize);
             while (read < message.Length)
             {
                 // 1st packet contains 6 bytes of extra metadata.
