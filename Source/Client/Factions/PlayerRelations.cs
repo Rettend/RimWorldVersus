@@ -12,6 +12,7 @@ namespace Multiplayer.Client.Factions;
 public sealed class PlayerRelations(World world) : WorldComponent(world)
 {
     public readonly RelationOffers offers = new();
+    private bool sharedResearchInitialized = true;
     public static bool Active => Multiplayer.Client != null && Multiplayer.game?.gameComp?.multifaction == true;
     public static bool Player(Faction f) => f is { IsPlayer: true, temporary: false } && f != Multiplayer.game?.worldComp?.spectatorFaction;
     public static bool Pair(Faction a, Faction b) => Active && a != b && Player(a) && Player(b);
@@ -22,8 +23,16 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
     public override void ExposeData()
     {
         offers.ExposeData();
+        Scribe_Values.Look(ref sharedResearchInitialized, "sharedResearchInitialized");
         if (Active && Scribe.mode == LoadSaveMode.PostLoadInit)
             RelationOffers.Normalize(Find.FactionManager.AllFactions, Multiplayer.WorldComp.spectatorFaction);
+    }
+
+    internal void InitializeResearch()
+    {
+        if (sharedResearchInitialized) return;
+        AlliedResearch.Merge(Pairs());
+        sharedResearchInitialized = true;
     }
 
     internal static IEnumerable<(Faction, Faction)> Pairs() =>
@@ -76,6 +85,7 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
             if (CanNegotiate(actor, other))
                 Update(actor, other, (FactionRelationKind)choices[i + 1], Action.Choose, notifications);
         }
+        AlliedResearch.Merge(Pairs().Where(pair => pair.Item1 == actor || pair.Item2 == actor));
         foreach (var notify in notifications)
             notify();
     }
@@ -91,6 +101,8 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
             bool allied = Allied(actor, other);
             if (allied != (previous == FactionRelationKind.Ally))
                 AlliedItems.Change(actor, other, allied);
+            if (allied && notifications == null)
+                AlliedResearch.Merge([(actor, other)]);
             Refresh(actor, other);
             // No existing jobs target a new colony. Lord transitions cannot be rolled back.
             if (notifications == null)
