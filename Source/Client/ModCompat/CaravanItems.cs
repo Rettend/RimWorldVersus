@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Multiplayer.API;
 using Multiplayer.Client.Persistent;
+using Multiplayer.Client.Factions;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
@@ -13,11 +14,11 @@ namespace Multiplayer.Client.ModCompat;
 
 internal static class CaravanItems
 {
-    private static MethodInfo widgets, addSelection;
-    private static bool selectionEnabled;
+    private static MethodInfo widgets;
+    private static bool selectionEnabled, selectEverything;
     private static readonly ConditionalWeakTable<List<TransferableOneWay>, object> opened = new();
     private static System.WeakReference<Window> displayed;
-    private static bool building, selecting;
+    private static bool building;
 
     internal static ModPatches Resolve(Assembly assembly)
     {
@@ -35,11 +36,14 @@ internal static class CaravanItems
         plan.Add(root + "Dialog_TabSettings", "PreClose", "Void()", postfix: nameof(Invalidate));
         plan.Add(root + "Dialog_LoadTransporters_Patches", "Postfix", "static Void(Rect,Dialog_LoadTransporters,List`1)", nameof(Load));
         plan.Add(root + "AddSelectedMapItemsAndPawns", "AddSelectedItemsAndPawnsToTransferables", "static Void(List`1)", nameof(Selection));
-        addSelection = plan.targets[^1].method;
+        plan.Add(root + "FormCaravanComp_Transpiler", "DropDownMenu", "static Void(Map)", nameof(ReformMenu));
+        plan.Native(typeof(SelectAllCaravanFormingProxy), "Prefix", nameof(SelectAll));
         var mod = LoadedModManager.GetMod(assembly.GetType(root + "Settings_CISE", true));
         var settings = mod.GetType().GetField("settings")?.GetValue(mod) ?? throw new MissingFieldException("settings");
         selectionEnabled = (bool)(settings.GetType().GetField("addSelectedItems")?.GetValue(settings)
             ?? throw new MissingFieldException("addSelectedItems"));
+        selectEverything = (bool)(settings.GetType().GetField("showSelectEverything")?.GetValue(settings)
+            ?? throw new MissingFieldException("showSelectEverything"));
         plan.Add(buttons, "ResetSelectedStuff", "static Void(List`1)", nameof(Reset), finalizer: nameof(End));
         plan.Add(buttons, "SelectAvailableStuffFromPreset", "static Void(PresetEntry,List`1,Boolean)", nameof(Preset), finalizer: nameof(End));
         plan.Native(typeof(Dialog_FormCaravan), nameof(Dialog_FormCaravan.CalculateAndRecacheTransferables), nameof(KeepForm));
@@ -50,7 +54,54 @@ internal static class CaravanItems
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
     private static void Invalidate() => displayed = null;
-    private static bool Selection() => SinglePlayer() || selecting;
+    private static bool Selection() => SinglePlayer();
+
+    private static bool ReformMenu(Map __0)
+    {
+        if (SinglePlayer()) return true;
+        if (Multiplayer.ShouldSync)
+            Find.WindowStack.Add(new FloatMenu([
+                new FloatMenuOption("Kopp_CISE_ReformSelectEverything".Translate(), () => Reform(__0, true)),
+                new FloatMenuOption("Kopp_CISE_ReformSelectNone".Translate(), () => Reform(__0, false))
+            ]));
+        return false;
+    }
+
+    [SyncMethod(cancelIfAnyArgNull = true)]
+    private static void Reform(Map map, bool all)
+    {
+        var actor = TickPatch.currentExecutingCmdFaction;
+        if (widgets == null || !PlayerRelations.Player(actor) || actor != Faction.OfPlayer ||
+            map.Parent?.GetComponent<FormCaravanComp>()?.CanReformNow() != true ||
+            !map.mapPawns.FreeColonistsSpawned.Exists(p => p.Faction == actor)) return;
+        var session = map.MpComp().CreateCaravanFormingSession(actor, true, null, false);
+        if (session?.reform != true || session.faction != actor) return;
+        SetCounts(session, all);
+        if (TickPatch.currentExecutingCmdIssuedBySelf) session.OpenWindow();
+    }
+
+    private static bool SelectAll(Dialog_FormCaravan __0)
+    {
+        if (SinglePlayer() || !selectEverything || __0 is not CaravanFormingProxy proxy || proxy != CaravanFormingProxy.drawing)
+            return true;
+        if (Multiplayer.ShouldSync && proxy.Session is { } session) SetCounts(session, true);
+        return false;
+    }
+
+    [SyncMethod(cancelIfAnyArgNull = true)]
+    private static void SetCounts(CaravanFormingSession session, bool all)
+    {
+        var actor = TickPatch.currentExecutingCmdFaction;
+        if (widgets == null || !PlayerRelations.Player(actor) || actor != Faction.OfPlayer || session.faction != actor ||
+            session.map.MpComp().sessionManager.GetFirstWithId<CaravanFormingSession>(session.SessionId) != session) return;
+        foreach (var row in session.transferables)
+        {
+            bool allowed = all && row.HasAnyThing && row.things.TrueForAll(t => !t.DestroyedOrNull() &&
+                (t is Pawn p ? SendablePawns.Allowed(p, actor) : ColonyStock.Available(t)));
+            row.AdjustTo(allowed ? row.GetMaximumToTransfer() : 0);
+        }
+        session.Notify_CountChanged(null);
+    }
 
     private static bool VanillaWidgets(ref bool __result)
     {
@@ -107,11 +158,13 @@ internal static class CaravanItems
                 opened.Add(rows, new object());
                 if (selectionEnabled && !readOnly && !reform && !rows.Exists(row => row.CountToTransfer != 0))
                 {
-                    selecting = true;
                     bool watch = false;
                     try
                     {
-                        if (Watch(rows, ref watch)) addSelection.Invoke(null, [rows]);
+                        if (Watch(rows, ref watch))
+                            foreach (var selected in Find.Selector.SelectedObjects)
+                                if (selected is Thing { Spawned: true } item && rows.Find(r => r.things.Contains(item)) is { } row)
+                                    row.AdjustTo(Math.Min(row.GetMaximumToTransfer(), row.CountToTransfer + item.stackCount));
                     }
                     finally { End(watch); }
                 }
@@ -119,7 +172,7 @@ internal static class CaravanItems
         }
         finally
         {
-            selecting = building = false;
+            building = false;
             Rand.PopState();
         }
         return true;
