@@ -128,8 +128,9 @@ namespace Multiplayer.Client
             dialog.CalculateAndRecacheTransferables();
             if (LiveTransferables.Restore(request, dialog.transferables, faction))
             {
+                var restored = LiveTransferables.Snapshot(dialog.transferables);
                 dialog.Notify_TransferablesChanged();
-                if (LiveTransferables.Unchanged(request, dialog.transferables)) return dialog;
+                if (LiveTransferables.Unchanged(restored, dialog.transferables)) return dialog;
             }
 
             Remove();

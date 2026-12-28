@@ -15,6 +15,24 @@ public class TransferPlanTest
     }
 
     [Test]
+    public void RegroupsOnlyTheRequestedUnits()
+    {
+        var counts = new int[2];
+        Assert.That(TransferPlan.Match([1, 3, 2, 1, 3, 5],
+            [(3, 5, 0), (1, 8, 0), (2, 1, 1)], counts), Is.True);
+        Assert.That(counts, Is.EqualTo(new[] { 8, 1 }));
+        Assert.That(TransferPlan.Match([1, 3, 2, 1], [(1, 4, 0), (2, 1, 0)], new int[1]), Is.False);
+    }
+
+    [Test]
+    public void DistinguishesAnEmptyOrderFromAMissingSnapshot()
+    {
+        Assert.That(TransferPlan.Match([], [(7, 4, 0)], new int[1]), Is.True);
+        Assert.That(TransferPlan.Match(null!, [(7, 4, 0)], new int[1]), Is.False);
+        Assert.That(TransferPlan.Match([7, 1], [(7, 0, 0)], new int[1]), Is.False);
+    }
+
+    [Test]
     public void DoesNotSubstituteAnotherPawnOrStack()
     {
         Assert.That(TransferPlan.Match([7, 1], [(9, 1, 0)], new int[1]), Is.False);
