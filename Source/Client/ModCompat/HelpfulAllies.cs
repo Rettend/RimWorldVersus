@@ -1,0 +1,63 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
+using HarmonyLib;
+using Multiplayer.Client.Factions;
+using RimWorld;
+using Verse;
+
+namespace Multiplayer.Client.ModCompat;
+
+internal static class HelpfulAllies
+{
+    private static FieldInfo tend, rescue, enemies, beds;
+
+    internal static ModPatches Resolve(Assembly assembly)
+    {
+        const string patch = "PawnTendAndRescuePatch";
+        var plan = new ModPatches(assembly, typeof(HelpfulAllies));
+        var settings = assembly.GetType("AlliesAreHelpfulSettings", true);
+        FieldInfo Cache(string name) => AccessTools.Field(assembly.GetType(patch, true), name)
+            ?? throw new MissingFieldException(name);
+        tend = Cache("_cachedTendTargets");
+        rescue = Cache("_cachedRescueTargets");
+        enemies = Cache("_cachedEnemies");
+        beds = Cache("_medicalBedsCache");
+        plan.Add(patch, "UpdateCache", "static Void()", nameof(SinglePlayer));
+        plan.Add(patch, "Postfix", "static Void(Pawn)", nameof(Prepare), finalizer: nameof(End),
+            change: il => FixedPawnSettings.Pin(il, settings));
+        return plan;
+    }
+
+    private static bool SinglePlayer() => Multiplayer.Client == null;
+
+    private static bool Prepare(Pawn __0, out Map __state)
+    {
+        __state = null;
+        if (SinglePlayer()) return true;
+        if (__0 is not { Spawned: true, Dead: false, Downed: false, Faction.IsPlayer: false, CurJob: not null } ||
+            !__0.RaceProps.Humanlike || Multiplayer.InInterface) return false;
+        var map = __0.Map;
+        var pawns = map.mapPawns.AllHumanlikeSpawned;
+        var patients = pawns.Where(p => p.Downed && !p.Dead && p.CurrentBed() == null && p.ageTracker.AgeBiologicalYears > 2 &&
+            PlayerRelations.Participating(p.HostFaction ?? p.Faction) && !__0.HostileTo(p.HostFaction ?? p.Faction))
+            .OrderBy(p => p.Position.DistanceToSquared(__0.Position)).ThenBy(p => p.thingIDNumber).ToList();
+        if (patients.Count == 0) return false;
+        var owner = patients[0].HostFaction ?? patients[0].Faction;
+        map.PushFaction(owner, force: true);
+        __state = map;
+        patients.RemoveAll(p => (p.HostFaction ?? p.Faction) != owner);
+        tend.SetValue(null, patients.Where(p => p.health.HasHediffsNeedingTend()).ToList());
+        rescue.SetValue(null, patients);
+        enemies.SetValue(null, pawns.Where(p => !p.Downed && p.HostileTo(owner)).ToList());
+        beds.SetValue(null, map.listerThings.ThingsInGroup(ThingRequestGroup.Bed).OfType<Building_Bed>()
+            .Where(b => b.Faction == owner && b.Medical && b.def.building.bed_humanlike &&
+                b.ForPrisoners == patients[0].IsPrisoner && b.AnyUnoccupiedSleepingSlot)
+            .OrderBy(b => b.thingIDNumber).ToList());
+        return true;
+    }
+
+    private static void End(Map __state) => __state?.PopFaction();
+}
