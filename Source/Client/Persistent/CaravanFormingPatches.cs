@@ -222,8 +222,13 @@ namespace Multiplayer.Client.Persistent
             if (Multiplayer.ExecutingCmds || Multiplayer.Ticking)
             {
                 var comp = map.MpComp();
-                if (comp.sessionManager.GetFirstOfType<CaravanFormingSession>(s => s.faction == faction) == null)
-                    comp.CreateCaravanFormingSession(faction, reform, onClosed, mapAboutToBeRemoved, designatedMeetingPoint);
+                var existing = comp.sessionManager.GetFirstOfType<CaravanFormingSession>(s => s.faction == faction);
+                if (existing != null)
+                {
+                    if (!mapAboutToBeRemoved || existing.mapAboutToBeRemoved) return;
+                    comp.sessionManager.RemoveSession(existing);
+                }
+                comp.CreateCaravanFormingSession(faction, reform, onClosed, mapAboutToBeRemoved, designatedMeetingPoint);
             }
             else // Handles opening from the interface: forming gizmos, reforming gizmos and caravan hitching spots
             {
