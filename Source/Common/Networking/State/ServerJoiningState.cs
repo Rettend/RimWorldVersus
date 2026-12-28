@@ -15,7 +15,8 @@ public class ServerJoiningState : AsyncConnectionState
     protected override async Task RunState()
     {
         HandleProtocol(await TypedPacket<ClientProtocolPacket>());
-        HandleUsername(await TypedPacket<ClientUsernamePacket>());
+        var identity = await TypedPacket<ClientUsernamePacket>();
+        HandleUsername(identity);
         if (!alive) return;
 
         while (await Server.InitDataTask() is null && await EndIfDead())
@@ -33,7 +34,7 @@ public class ServerJoiningState : AsyncConnectionState
         if (!Server.IsStandaloneServer && Server.settings.autoJoinPoint.HasFlag(AutoJoinPointFlags.Join))
             Server.worldData.TryStartJoinPointCreation(sourcePlayer: Player);
 
-        Server.playerManager.OnJoin(Player);
+        Server.playerManager.OnJoin(Player, identity.previousName);
         Server.playerManager.SendInitDataCommand(Player);
 
         await Packet(Packets.Client_WorldRequest);

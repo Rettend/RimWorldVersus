@@ -184,8 +184,11 @@ namespace Multiplayer.Common
 
         public static Dictionary<string, ColorRGB> givenColors = new();
 
-        public void OnJoin(ServerPlayer player)
+        public void OnJoin(ServerPlayer player, string? previousName = null)
         {
+            if (server.settings.multifaction && !server.BootstrapMode && !player.IsArbiter && previousName != player.Username &&
+                MultiplayerServer.ValidateUsername(previousName) == null)
+                server.factions.RenameOnJoin(player, previousName!);
             InitializePlayer(player);
             server.SendNotification("MpPlayerConnected", player.Username);
             server.SendChat($"{player.Username} has joined.");
