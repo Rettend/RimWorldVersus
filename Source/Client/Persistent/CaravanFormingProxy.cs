@@ -9,7 +9,7 @@ namespace Multiplayer.Client
     {
         public static CaravanFormingProxy drawing;
 
-        public CaravanFormingSession Session => map.MpComp().sessionManager.GetFirstWithId<CaravanFormingSession>(originalSessionId)
+        public CaravanFormingSession Session => map.MpComp()?.sessionManager.GetFirstWithId<CaravanFormingSession>(originalSessionId)
             is { } session && (!Factions.PlayerRelations.Active || session.faction == Multiplayer.RealPlayerFaction) ? session : null;
 
         public int originalSessionId;

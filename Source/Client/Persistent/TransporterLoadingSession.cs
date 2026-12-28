@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
 using Multiplayer.API;
+using Multiplayer.Client.Persistent;
 using RimWorld;
 using Verse;
 
 namespace Multiplayer.Client
 {
-    public class TransporterLoading : ExposableSession, ISessionWithTransferables
+    public class TransporterLoading : ExposableSession, ITickingSession, ISessionWithTransferables
     {
         public override Map Map => map;
 
@@ -19,8 +20,11 @@ namespace Multiplayer.Client
         public List<TransferableOneWay> transferables;
 
         public bool uiDirty;
+        private int groupId = -1;
+        private List<int> assigned;
 
-        public override bool IsSessionValid => map != null && faction != null;
+        public override bool IsSessionValid => map != null && faction != null &&
+            transporters is { Count: > 0 } && transporters.All(t => t?.parent != null);
 
         // Used when saving and loading
         public TransporterLoading(Map map) : base(map)
@@ -37,6 +41,7 @@ namespace Multiplayer.Client
         public TransporterLoading(Faction faction, Map map, List<CompTransporter> transporters) : this(faction, map)
         {
             this.transporters = transporters;
+            groupId = transporters[0].groupID;
             pods = transporters.Select(t => t.parent).ToList();
 
             AddItems();
@@ -49,25 +54,60 @@ namespace Multiplayer.Client
             // Init code taken from Dialog_LoadTransporters.PostOpen
             dialog.CalculateAndRecacheTransferables();
             if (dialog.CanChangeAssignedThingsAfterStarting && dialog.LoadingInProgressOrReadyToLaunch)
+            {
                 dialog.SetLoadedItemsToLoad();
+                assigned = LiveTransferables.Snapshot(dialog.transferables)?.ToList();
+            }
 
             transferables = dialog.transferables;
         }
 
-        [SyncMethod]
-        public void TryAccept()
+        private bool Available => IsSessionValid && transporters.All(t => t.parent.Spawned && t.Map == map &&
+            t.groupID == groupId && (groupId < 0 || t.Props.canChangeAssignedThingsAfterStarting) &&
+            (t.Shuttle == null || t.Shuttle.ShowLoadingGizmos && !t.Shuttle.Autoload) &&
+            (!Factions.PlayerRelations.Active || Factions.CommandTarget.Allowed(t, faction)));
+
+        public void Tick()
         {
-            if (!Factions.SendablePawns.Validate(transferables, faction)) return;
-            if (PrepareDummyDialog().TryAccept())
+            if (!Available || LiveTransferables.MissingPawn(transferables, pawn => pawn.MapHeld == map))
                 Remove();
         }
 
-        [SyncMethod(debugOnly = true)]
-        public void DebugTryLoadInstantly()
+        private TransporterLoadingProxy CurrentDialog(int[] request)
         {
-            if (!Factions.SendablePawns.Validate(transferables, faction)) return;
-            if (PrepareDummyDialog().DebugTryLoadInstantly())
-                Remove();
+            if (Available && LiveTransferables.Unchanged(request, transferables))
+            {
+                var dialog = new TransporterLoadingProxy(map, transporters);
+                dialog.CalculateAndRecacheTransferables();
+                if (dialog.LoadingInProgressOrReadyToLaunch)
+                {
+                    dialog.SetLoadedItemsToLoad();
+                    if (!LiveTransferables.Unchanged(assigned?.ToArray(), dialog.transferables))
+                    {
+                        Remove();
+                        return null;
+                    }
+                }
+                if (LiveTransferables.Restore(request, dialog.transferables, faction))
+                {
+                    dialog.CountToTransferChanged();
+                    return dialog;
+                }
+            }
+            Remove();
+            return null;
+        }
+
+        [SyncMethod]
+        public void TryAccept(int[] request)
+        {
+            if (CurrentDialog(request)?.TryAccept() == true) Remove();
+        }
+
+        [SyncMethod(debugOnly = true)]
+        public void DebugTryLoadInstantly(int[] request)
+        {
+            if (groupId < 0 && CurrentDialog(request)?.DebugTryLoadInstantly() == true) Remove();
         }
 
         [SyncMethod(debugOnly = true)]
@@ -89,6 +129,8 @@ namespace Multiplayer.Client
         {
             map.MpComp().sessionManager.RemoveSession(this);
         }
+
+        public override void PostRemoveSession() => MpTransferableReference.Discard(this);
 
         public void OpenWindow(bool sound = true)
         {
@@ -115,11 +157,13 @@ namespace Multiplayer.Client
             base.ExposeData();
 
             Scribe_References.Look(ref faction, "faction");
+            Scribe_Values.Look(ref groupId, "groupId", -1);
+            Scribe_Collections.Look(ref assigned, "assigned", LookMode.Value);
             Scribe_Collections.Look(ref transferables, "transferables", LookMode.Deep);
             Scribe_Collections.Look(ref pods, "transporters", LookMode.Reference);
 
             if (Scribe.mode == LoadSaveMode.ResolvingCrossRefs)
-                transporters = pods.Select(t => t.GetComp<CompTransporter>()).ToList();
+                transporters = pods?.Select(t => t?.GetComp<CompTransporter>()).ToList();
         }
 
         public Transferable GetTransferableByThingId(int thingId)
@@ -132,7 +176,7 @@ namespace Multiplayer.Client
             uiDirty = true;
         }
 
-        public override bool IsCurrentlyPausing(Map map) => map == this.map;
+        public override bool IsCurrentlyPausing(Map map) => false;
 
         public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
         {

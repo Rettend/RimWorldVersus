@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
+using Multiplayer.Client.Persistent;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -97,7 +98,7 @@ namespace Multiplayer.Client.Persistent
         {
             if (Multiplayer.InInterface && __instance is TransporterLoadingProxy dialog)
             {
-                dialog.Session?.TryAccept();
+                if (dialog.Session is { } session) session.Submit(session.transferables, session.TryAccept);
                 return false;
             }
 
@@ -112,7 +113,7 @@ namespace Multiplayer.Client.Persistent
         {
             if (Multiplayer.InInterface && __instance is TransporterLoadingProxy dialog)
             {
-                dialog.Session?.DebugTryLoadInstantly();
+                if (dialog.Session is { } session) session.Submit(session.transferables, session.DebugTryLoadInstantly);
                 return false;
             }
 

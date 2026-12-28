@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using Multiplayer.API;
+using Multiplayer.Client.Persistent;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
 
 namespace Multiplayer.Client
 {
-    public class CaravanFormingSession : ExposableSession, ISessionWithTransferables, ISessionWithCreationRestrictions
+    public class CaravanFormingSession : ExposableSession, ITickingSession, ISessionWithTransferables, ISessionWithCreationRestrictions
     {
         public Map map;
 
@@ -114,27 +115,48 @@ namespace Multiplayer.Client
             Recalculate();
         }
 
-        [SyncMethod]
-        public void TryReformCaravan()
+        private CaravanFormingProxy CurrentDialog(int[] request)
         {
-            if (!Factions.SendablePawns.Validate(transferables, faction)) return;
-            if (PrepareDummyDialog().TryReformCaravan())
+            if (!IsSessionValid || !Find.Maps.Contains(map) || !LiveTransferables.Unchanged(request, transferables))
+            {
                 Remove();
+                return null;
+            }
+
+            var dialog = PrepareDummyDialog();
+            dialog.autoSelectTravelSupplies = false;
+            dialog.CalculateAndRecacheTransferables();
+            if (LiveTransferables.Restore(request, dialog.transferables, faction))
+            {
+                dialog.Notify_TransferablesChanged();
+                if (LiveTransferables.Unchanged(request, dialog.transferables)) return dialog;
+            }
+
+            Remove();
+            return null;
         }
 
         [SyncMethod]
-        public void TryFormAndSendCaravan()
+        public void TryReformCaravan(int[] request)
         {
-            if (!Factions.SendablePawns.Validate(transferables, faction)) return;
-            if (PrepareDummyDialog().TryFormAndSendCaravan())
-                Remove();
+            if (reform && CurrentDialog(request)?.TryReformCaravan() == true) Remove();
+        }
+
+        [SyncMethod]
+        public void TryFormAndSendCaravan(int[] request)
+        {
+            if (!reform && CurrentDialog(request)?.TryFormAndSendCaravan() == true) Remove();
         }
 
         [SyncMethod(debugOnly = true)]
-        public void DebugTryFormCaravanInstantly()
+        public void DebugTryFormCaravanInstantly(int[] request)
         {
-            if (!Factions.SendablePawns.Validate(transferables, faction)) return;
-            if (PrepareDummyDialog().DebugTryFormCaravanInstantly())
+            if (CurrentDialog(request)?.DebugTryFormCaravanInstantly() == true) Remove();
+        }
+
+        public void Tick()
+        {
+            if (!IsSessionValid || LiveTransferables.MissingPawn(transferables, pawn => pawn.MapHeld == map))
                 Remove();
         }
 
@@ -160,14 +182,18 @@ namespace Multiplayer.Client
 
         private void Remove()
         {
-            map.MpComp().sessionManager.RemoveSession(this);
+            map.MpComp()?.sessionManager.RemoveSession(this);
+        }
 
+        public override void PostRemoveSession()
+        {
+            MpTransferableReference.Discard(this);
             StopRoutePlanner();
         }
 
         internal void StopRoutePlanner()
         {
-            if (Find.WorldRoutePlanner.currentFormCaravanDialog is CaravanFormingProxy proxy && proxy.originalSessionId == sessionId)
+            if (Find.WorldRoutePlanner?.currentFormCaravanDialog is CaravanFormingProxy proxy && proxy.originalSessionId == sessionId)
                 Find.WorldRoutePlanner.Stop();
         }
 
@@ -214,7 +240,7 @@ namespace Multiplayer.Client
             uiDirty = true;
         }
 
-        public override bool IsCurrentlyPausing(Map map) => map == this.map;
+        public override bool IsCurrentlyPausing(Map map) => mapAboutToBeRemoved && map == this.map;
 
         public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
         {

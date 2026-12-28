@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Multiplayer.API;
+using RimWorld;
+using Verse;
+
+namespace Multiplayer.Client.Persistent;
+
+internal static class LiveTransferables
+{
+    internal static int[] Snapshot(List<TransferableOneWay> rows)
+    {
+        var selection = new List<int>();
+        foreach (var row in rows)
+        {
+            int left = row.CountToTransfer;
+            if (left == 0) continue;
+            foreach (var thing in row.things)
+            {
+                if (thing.DestroyedOrNull() || thing.stackCount <= 0) return null;
+                int take = Math.Min(thing.stackCount, left);
+                selection.Add(thing.thingIDNumber);
+                selection.Add(take);
+                left -= take;
+                if (left == 0) break;
+            }
+            if (left != 0) return null;
+        }
+        return selection.ToArray();
+    }
+
+    internal static void Submit(this ISessionWithTransferables session, List<TransferableOneWay> rows, Action<int[]> confirm)
+    {
+        if (!MpTransferableReference.Pending(session))
+            confirm(Snapshot(rows));
+    }
+
+    private static IEnumerable<(int, int, int)> Stock(List<TransferableOneWay> rows)
+    {
+        for (int i = 0; i < rows.Count; ++i)
+            foreach (var thing in rows[i].things)
+                yield return thing.DestroyedOrNull() ? (-1, 0, i) : (thing.thingIDNumber, thing.stackCount, i);
+    }
+
+    internal static bool Restore(int[] request, List<TransferableOneWay> rows, Faction owner)
+    {
+        var counts = new int[rows.Count];
+        if (!TransferPlan.Match(request, Stock(rows), counts)) return false;
+        for (int i = 0; i < rows.Count; ++i)
+        {
+            if (counts[i] != rows[i].ClampAmount(counts[i])) return false;
+            rows[i].ForceTo(counts[i]);
+        }
+        return Factions.SendablePawns.Validate(rows, owner);
+    }
+
+    internal static bool Unchanged(int[] request, List<TransferableOneWay> rows) =>
+        request != null && Snapshot(rows) is { } current && request.SequenceEqual(current);
+
+    internal static bool MissingPawn(List<TransferableOneWay> rows, Predicate<Pawn> present)
+    {
+        foreach (var row in rows)
+        {
+            if (!row.HasAnyThing) return true;
+            if (row.AnyThing is not Pawn || row.CountToTransfer == 0) continue;
+            if (row.CountToTransfer > row.things.Count) return true;
+            for (int i = 0; i < row.CountToTransfer; ++i)
+                if (row.things[i] is not Pawn pawn || pawn.Dead || !present(pawn)) return true;
+        }
+        return false;
+    }
+}

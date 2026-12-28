@@ -1,4 +1,5 @@
 using HarmonyLib;
+using Multiplayer.Client.Persistent;
 using RimWorld;
 using RimWorld.Planet;
 using System;
@@ -114,7 +115,7 @@ namespace Multiplayer.Client.Persistent
         {
             if (Multiplayer.InInterface && __instance is CaravanFormingProxy dialog)
             {
-                dialog.Session?.TryFormAndSendCaravan();
+                if (dialog.Session is { } session) session.Submit(session.transferables, session.TryFormAndSendCaravan);
                 return false;
             }
 
@@ -129,7 +130,7 @@ namespace Multiplayer.Client.Persistent
         {
             if (Multiplayer.InInterface && __instance is CaravanFormingProxy dialog)
             {
-                dialog.Session?.DebugTryFormCaravanInstantly();
+                if (dialog.Session is { } session) session.Submit(session.transferables, session.DebugTryFormCaravanInstantly);
                 return false;
             }
 
@@ -144,7 +145,7 @@ namespace Multiplayer.Client.Persistent
         {
             if (Multiplayer.InInterface && __instance is CaravanFormingProxy dialog)
             {
-                dialog.Session?.TryReformCaravan();
+                if (dialog.Session is { } session) session.Submit(session.transferables, session.TryReformCaravan);
                 return false;
             }
 

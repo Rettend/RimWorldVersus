@@ -60,7 +60,7 @@ static class TryAcceptMapPortal
     {
         if (Multiplayer.InInterface && __instance is MapPortalProxy mapPortal)
         {
-            mapPortal.Session?.TryAccept();
+            if (mapPortal.Session is { } session) session.Submit(session.transferables, session.TryAccept);
             return false;
         }
 

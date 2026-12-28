@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using Multiplayer.API;
+using Multiplayer.Client.Factions;
 using Multiplayer.Client.Saving;
 using Multiplayer.Common;
 using RimWorld;
@@ -124,7 +126,27 @@ public class SessionManager : IHasSessionData, ISessionManager
     public void TickSessions()
     {
         for (int i = tickingSessions.Count - 1; i >= 0; i--)
-            tickingSessions[i].Tick();
+        {
+            var session = tickingSessions[i];
+            var owner = session switch
+            {
+                TransporterLoading loading => loading.faction,
+                CaravanFormingSession forming => forming.faction,
+                MapPortalSession portal => portal.owner,
+                CaravanSplittingSession split => split.Caravan?.Faction,
+                GrowthMomentSession growth => growth.Owner,
+                _ => null
+            };
+            if (owner == null)
+            {
+                session.Tick();
+                continue;
+            }
+
+            Map.PushFaction(owner);
+            try { session.Tick(); }
+            finally { Map.PopFaction(); }
+        }
     }
 
     public T GetFirstOfType<T>() where T : Session => allSessions.OfType<T>().FirstOrDefault();
@@ -266,5 +288,19 @@ public class SessionManager : IHasSessionData, ISessionManager
         }
 
         return false;
+    }
+}
+
+[HarmonyPatch(typeof(Game), nameof(Game.DeinitAndRemoveMap))]
+static class CloseRemovedMapSessions
+{
+    static void Prefix(Map map)
+    {
+        if (Multiplayer.Client == null || map?.MpComp()?.sessionManager is not { } manager) return;
+        foreach (var session in manager.AllSessions.ToArray())
+            if (session is TransporterLoading or CaravanFormingSession or MapPortalSession or RitualSession or PsychicRitualSession or GrowthMomentSession)
+                manager.RemoveSession(session);
+        foreach (var trade in Multiplayer.WorldComp.trading.Where(s => s.Map == map).ToArray())
+            Multiplayer.WorldComp.RemoveTradeSession(trade);
     }
 }

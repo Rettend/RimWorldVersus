@@ -147,7 +147,7 @@ namespace Multiplayer.Client.Persistent
 
         private void AcceptButtonClicked()
         {
-            session.AcceptSplitSession();
+            session.Submit(transferables, session.AcceptSplitSession);
         }
 
         private void CancelButtonClicked()
