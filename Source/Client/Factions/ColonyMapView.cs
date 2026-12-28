@@ -10,6 +10,8 @@ internal sealed class ColonyMapView
 {
     internal readonly record struct Colony(Faction Owner, FactionMapData Data, ColonyView View, Color Color);
     internal readonly List<Colony> visible = new();
+    internal Area hoveredArea;
+    internal Vector2 areaScroll;
     private Faction viewer;
 
     internal static ColonyView Access(Faction actor, Faction owner)
