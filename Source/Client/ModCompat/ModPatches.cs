@@ -38,6 +38,8 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         Install("linnun.bettersliders", "BetterSliders Continued", "BetterSliders", BetterSliders.Resolve);
         Install("seohyeon.yart", "Yet Another Research Tree", "YART", Yart.Prepare);
         Install("memegoddess.searchanddestroy", "Search and Destroy (Continued)", "SearchAndDestroy", SearchAndDestroy.Resolve);
+        Install("sicafe.chair.overhaul", "Graphic Chair Overhaul 2", "DoubleGraphicLayer", GraphicChairs.Resolve);
+        Install("sicefe.senseofdepth", "Sense Of Depth", "SenseOfDepthForTallBuilding", SenseOfDepth.Resolve);
         Install("Andromeda.NicePlantsMenu", "Nice Plants Menu", "NicePlantsMenu", NicePlants.Resolve);
         Install("bellodhr.SeamlessDoors", "Seamless Doors", "SeamlessDoors", SeamlessDoors.Resolve);
         Install("MRK.architectmenuoptimizer", "Architect Menu Optimizer", "ArchitectMenuOptimizer", ArchitectOptimizer.Resolve);
