@@ -24,7 +24,7 @@ Download `RimWorld-Versus.zip` from the [latest release](https://github.com/Rett
 
 ### With the modpack
 
-The modpack has Versus and [64 other mods](modpack/MODS.md) that work with it. Setup makes a separate copy of RimWorld, so your usual game, mods and saves stay as they are.
+The modpack has Versus and [124 other mods](modpack/MODS.md) that work with it. Setup makes a separate copy of RimWorld, so your usual game, mods and saves stay as they are.
 
 1. Double-click `Setup.cmd`. If Windows shows a warning, choose **More info**, then **Run anyway**.
 2. Setup finds GOG and Steam installations of RimWorld. If it can't find yours, paste the folder that contains `RimWorld.exe`.
