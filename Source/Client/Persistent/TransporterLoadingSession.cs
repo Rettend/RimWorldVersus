@@ -4,6 +4,7 @@ using Multiplayer.API;
 using Multiplayer.Client.Persistent;
 using RimWorld;
 using Verse;
+using Verse.AI;
 
 namespace Multiplayer.Client
 {
@@ -73,9 +74,31 @@ namespace Multiplayer.Client
                 Remove();
         }
 
+        private bool CanLoadGroup()
+        {
+            var first = transporters[0].parent;
+            var ports = new HashSet<Building>();
+            foreach (var t in transporters)
+            {
+                if (t.parent != first && !map.reachability.CanReach(first.Position, t.parent,
+                        PathEndMode.Touch, TraverseParms.For(TraverseMode.PassDoors))) return false;
+                if (t.Launchable is not { RequiresFuelingPort: true } launchable) continue;
+                if (launchable is CompLaunchable_TransportPod pod)
+                {
+                    if (!pod.ConnectedToFuelingPort || pod.FuelingPortSource?.parent is not Building port) return false;
+                    if (ports.Count == 0)
+                        map.floodFiller.FloodFill(port.Position, c => FuelingPortUtility.AnyFuelingPortGiverAt(c, map),
+                            c => { ports.Add(FuelingPortUtility.FuelingPortGiverAt(c, map)); });
+                    if (!ports.Contains(port)) return false;
+                }
+                if (t.Shuttle == null && launchable.Refuelable?.HasFuel != true) return false;
+            }
+            return true;
+        }
+
         private TransporterLoadingProxy CurrentDialog(int[] request)
         {
-            if (Available && LiveTransferables.Unchanged(request, transferables))
+            if (Available && LiveTransferables.Unchanged(request, transferables) && CanLoadGroup())
             {
                 var dialog = new TransporterLoadingProxy(map, transporters);
                 dialog.CalculateAndRecacheTransferables();
