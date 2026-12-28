@@ -39,7 +39,7 @@ internal sealed class IncidentMapContext : IDisposable
         scope.map = map;
         scope.faction = faction;
         scope.previousTickingMap = AsyncTimeComp.tickingMap;
-        scope.timeContext = !nested && AsyncWorldTimeComp.tickingWorld && scope.previousTickingMap != map;
+        scope.timeContext = !nested && AsyncWorldTimeComp.tickingWorld && scope.previousTickingMap != map && map.AsyncTime() != null;
         scope.factionContext = !nested;
         scope.disposed = false;
         int factionDepth = FactionContext.stack.Count;

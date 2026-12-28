@@ -54,7 +54,8 @@ namespace Multiplayer.Client
 
                 var maps = Find.Maps;
                 for (int i = maps.Count - 1; i >= 0; i--)
-                    yield return maps[i].AsyncTime();
+                    if (maps[i].AsyncTime() is { } time)
+                        yield return time;
             }
         }
 
@@ -153,19 +154,16 @@ namespace Multiplayer.Client
 
         static ITickable CurrentTickable()
         {
-            if (WorldRendererUtility.WorldSelected)
-                return Multiplayer.AsyncWorldTime;
+            if (!WorldRendererUtility.WorldSelected && Find.CurrentMap?.AsyncTime() is { } time)
+                return time;
 
-            if (Find.CurrentMap != null)
-                return Find.CurrentMap.AsyncTime();
-
-            return null;
+            return Multiplayer.AsyncWorldTime;
         }
 
         static void Postfix()
         {
-            if (Multiplayer.Client == null || Find.CurrentMap == null) return;
-            Shader.SetGlobalFloat(ShaderPropertyIDs.GameSeconds, Find.CurrentMap.AsyncTime().mapTicks.TicksToSeconds());
+            if (Multiplayer.Client == null || Find.CurrentMap?.AsyncTime() is not { } time) return;
+            Shader.SetGlobalFloat(ShaderPropertyIDs.GameSeconds, time.mapTicks.TicksToSeconds());
         }
 
         private static bool RunCmds()
@@ -292,7 +290,8 @@ namespace Multiplayer.Client
 
             var rate = Multiplayer.AsyncWorldTime.TickRateMultiplier(speed);
             foreach (var map in Find.Maps)
-                rate = Math.Min(rate, map.AsyncTime().TickRateMultiplier(speed));
+                if (map.AsyncTime() is { } time)
+                    rate = Math.Min(rate, time.TickRateMultiplier(speed));
 
             return rate;
         }

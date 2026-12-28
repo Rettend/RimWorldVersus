@@ -16,7 +16,7 @@ public static class FactionExtensions
         var faction = FactionContext.Push(f, force);
         if (faction == null) return;
 
-        map?.MpComp().SetFaction(faction);
+        map?.MpComp()?.SetFaction(faction);
     }
 
     public static void PushFaction(this Map map, int factionId)
@@ -32,7 +32,7 @@ public static class FactionExtensions
         Faction faction = FactionContext.Pop();
         if (faction == null) return null;
 
-        map?.MpComp().SetFaction(faction);
+        map?.MpComp()?.SetFaction(faction);
 
         return faction;
     }

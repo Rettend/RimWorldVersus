@@ -4,8 +4,10 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
+using Multiplayer.Client.Factions;
 using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
+using RimWorld;
 using Verse;
 
 namespace Multiplayer.Client.Patches
@@ -16,12 +18,25 @@ namespace Multiplayer.Client.Patches
     {
         private static MethodInfo MarkerMethod = AccessTools.Method(typeof(MarkLongEvents), nameof(Marker));
 
-        static void Prefix(ref Action action, string textKey)
+        static void Prefix(ref Action action, string textKey, ref bool doAsynchronously, ref Action callback)
         {
-            if (Multiplayer.Client is { State: ConnectionStateEnum.ClientPlaying } && (Multiplayer.Ticking || Multiplayer.ExecutingCmds || textKey == "MpSaving"))
+            if (Multiplayer.Client == null) return;
+
+            bool simulation = LongEventSimulation.Capturing;
+            if (Multiplayer.ExecutingCmds)
+                doAsynchronously = false;
+
+            if (simulation)
             {
-                action += Marker;
+                var faction = LongEventSimulation.Actor;
+                action = SeedLongEvents.Wrap(LongEventSimulation.Wrap(action, faction));
+                if (callback != null)
+                    callback = SeedLongEvents.Wrap(LongEventSimulation.Wrap(callback, faction));
             }
+
+            // Keep the marker on the outer delegate, after all simulation wrappers.
+            if (Multiplayer.Client.State == ConnectionStateEnum.ClientPlaying && (simulation || textKey == "MpSaving"))
+                action += Marker;
         }
 
         private static void Marker()
@@ -54,19 +69,74 @@ namespace Multiplayer.Client.Patches
         }
     }
 
-    [HarmonyPatch(typeof(LongEventHandler), nameof(LongEventHandler.QueueLongEvent), [typeof(Action), typeof(string), typeof(bool), typeof(Action<Exception>), typeof(bool), typeof(bool), typeof(Action)])]
-    static class LongEventAlwaysSync
+    [HarmonyPatch(typeof(LongEventHandler), nameof(LongEventHandler.ExecuteWhenFinished))]
+    static class LongEventSimulation
     {
-        static void Prefix(ref bool doAsynchronously, ref Action action, Action callback)
-        {
-            if (Multiplayer.ExecutingCmds)
-            {
-                doAsynchronously = false;
+        [ThreadStatic] internal static bool running;
 
-                // Callback is only called in asynchronous long events and will be skipped in
-                // a synchronous ones. Make sure they are called after the actual action.
-                if (callback != null)
-                    action += callback;
+        internal static bool Capturing => !Multiplayer.reloading && (Multiplayer.Ticking || Multiplayer.ExecutingCmds || running);
+
+        internal static Faction Actor => !PlayerRelations.Active ? null :
+            ConstantTicker.ticking && FactionContext.stack.Count == 0 ? Multiplayer.WorldComp.spectatorFaction : Faction.OfPlayer;
+
+        static void Prefix(ref Action action)
+        {
+            // With no event or pending callback loop, vanilla runs this inline.
+            if (Multiplayer.Client != null && Capturing &&
+                (LongEventHandler.currentEvent != null || LongEventHandler.executingToExecuteWhenFinished))
+            {
+                // Visual callbacks can differ between clients. Do not advance the simulation stream.
+                action = SeedLongEvents.Wrap(Wrap(action, Actor), Rand.StateCompressed.GetHashCode());
+            }
+        }
+
+        internal static Action Wrap(Action action, Faction faction) => () =>
+        {
+            bool previous = running;
+            running = true;
+            try
+            {
+                if (action == null) return;
+                if (faction == null)
+                    action();
+                else
+                    RunAs(faction, action);
+            }
+            finally { running = previous; }
+        };
+
+        static void RunAs(Faction faction, Action action)
+        {
+            var game = Multiplayer.game;
+            var local = game.RealPlayerFaction;
+            var existing = game.mapComps.ToArray();
+            int depth = FactionContext.stack.Count;
+            try
+            {
+                using var managers = NativeMapIncidentState.EnterAllMapManagers(faction);
+                FactionContext.Push(faction, force: true);
+                action();
+            }
+            finally
+            {
+                // A join point replaces the entire game and clears its context stack.
+                if (game == Multiplayer.game)
+                {
+                    while (FactionContext.stack.Count > depth)
+                        FactionContext.Pop();
+
+                    var changed = game.RealPlayerFaction != local;
+                    if (changed)
+                    {
+                        FactionContext.Set(game.RealPlayerFaction);
+                        game.worldComp.SetFaction(game.RealPlayerFaction);
+                    }
+
+                    // Newly generated maps were absent from the manager snapshot.
+                    foreach (var comp in game.mapComps)
+                        if (changed || !existing.Contains(comp))
+                            comp.SetFaction(Faction.OfPlayer);
+                }
             }
         }
     }

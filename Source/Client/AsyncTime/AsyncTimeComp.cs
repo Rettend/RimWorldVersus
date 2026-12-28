@@ -21,7 +21,7 @@ namespace Multiplayer.Client
 
         public float TickRateMultiplier(TimeSpeed speed)
         {
-            var comp = map.MpComp();
+            if (map.MpComp() is not { } comp) return 0f;
 
             var enforcePause = comp.sessionManager.IsAnySessionCurrentlyPausing(map) ||
                 Multiplayer.WorldComp.sessionManager.IsAnySessionCurrentlyPausing(map);

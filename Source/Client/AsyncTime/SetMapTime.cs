@@ -30,7 +30,7 @@ namespace Multiplayer.Client
         [HarmonyPriority(MpPriority.MpFirst)]
         internal static void Prefix(ref TimeSnapshot? __state)
         {
-            if (Multiplayer.Client == null || WorldRendererUtility.WorldSelected || Find.CurrentMap == null) return;
+            if (Multiplayer.Client == null || AsyncTime.SimulationTime.Active || WorldRendererUtility.WorldSelected || Find.CurrentMap == null) return;
             __state = TimeSnapshot.GetAndSetFromMap(Find.CurrentMap);
         }
 
@@ -228,12 +228,11 @@ namespace Multiplayer.Client
 
         public static TimeSnapshot? GetAndSetFromMap(Map map)
         {
-            if (map == null) return null;
+            if (map?.AsyncTime() is not { } mapComp) return null;
 
             TimeSnapshot prev = Current();
 
             var tickManager = Find.TickManager;
-            var mapComp = map.AsyncTime();
 
             tickManager.ticksGameInt = mapComp.mapTicks;
             tickManager.slower = mapComp.slower;

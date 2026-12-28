@@ -43,10 +43,8 @@ public static class IngameDebug
             text.AppendLine($"Faction Stack: {FactionContext.stack.Count}{separator}World Settlements: {Find.World.worldObjects.settlements.Count}");
 
             // Add map-specific info if available
-            if (Multiplayer.Client != null && Find.CurrentMap != null)
+            if (Multiplayer.Client != null && Find.CurrentMap?.AsyncTime() is { } async)
             {
-                var async = Find.CurrentMap.AsyncTime();
-
                 text.AppendLine($"\nMap TPS: {IngameUIPatch.tps:0.00}");
                 text.AppendLine($"Frame Time: {Time.deltaTime * 1000f:0.0}ms{separator}Avg: {TickPatch.avgFrameTime:0.0}ms");
                 text.AppendLine($"Server TPT: {TickPatch.serverTimePerTick:0.0}ms");
@@ -65,9 +63,8 @@ public static class IngameDebug
                 text.AppendLine($"Haul Dest: {Find.CurrentMap.haulDestinationManager.AllHaulDestinationsListForReading.Count}{separator} Designations: {Find.CurrentMap.designationManager.designationsByDef.Count}");
                 text.AppendLine($"Haulables: {Find.CurrentMap.listerHaulables.ThingsPotentiallyNeedingHauling().Count}{separator} Mines: {Find.CurrentMap.designationManager.SpawnedDesignationsOfDef(DesignationDefOf.Mine).Count()}");
 
-                if (Find.CurrentMap.ParentFaction != null)
+                if (Find.CurrentMap.ParentFaction != null && Find.CurrentMap.MpComp() is { } comp)
                 {
-                    var comp = Find.CurrentMap.MpComp();
                     var data = comp.factionData.TryGetValue(Find.CurrentMap.ParentFaction.loadID);
                     if (data != null)
                         text.AppendLine($"Faction Haul: {data.listerHaulables.ThingsPotentiallyNeedingHauling().Count}{separator}Groups: {data.haulDestinationManager.AllGroupsListForReading.Count}");

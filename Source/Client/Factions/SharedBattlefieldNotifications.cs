@@ -65,7 +65,7 @@ static class SharedBattlefieldNotifications
 
     internal static Faction[] Participants(Map map)
     {
-        if (!Find.Maps.Contains(map))
+        if (!Find.Maps.Contains(map) || map.MpComp() is not { } comp)
             return Array.Empty<Faction>();
 
         // Also used by synchronized letter forwarding: retain deterministic
@@ -73,7 +73,7 @@ static class SharedBattlefieldNotifications
         return Find.FactionManager.AllFactions
             .Where(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction &&
                 Multiplayer.WorldComp.factionData.ContainsKey(f.loadID) &&
-                map.MpComp().factionData.ContainsKey(f.loadID) &&
+                comp.factionData.ContainsKey(f.loadID) &&
                 SharedMapFactionArrival.IsFactionMap(f, map))
             .OrderBy(f => f.loadID).ToArray();
     }

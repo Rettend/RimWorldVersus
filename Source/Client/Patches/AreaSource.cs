@@ -17,7 +17,8 @@ namespace Multiplayer.Client.Patches
         {
             if (Multiplayer.Client == null || !Multiplayer.GameComp.multifaction) return;
             __state = __instance.map.areaManager;
-            __instance.map.areaManager = __instance.map.MpComp().AllAreaManager();
+            if (__instance.map.MpComp() is { } comp)
+                __instance.map.areaManager = comp.AllAreaManager();
         }
 
         // The game never clears applied changes, so it repeats them and rebuilds every path grid each tick.

@@ -9,8 +9,8 @@ public static class TimestampFixer
 {
     public static void FixPawn(Pawn p, Map oldMap, Map newMap)
     {
-        var oldTime = oldMap?.AsyncTime().mapTicks ?? Multiplayer.AsyncWorldTime.worldTicks;
-        var newTime = newMap?.AsyncTime().mapTicks ?? Multiplayer.AsyncWorldTime.worldTicks;
+        var oldTime = oldMap?.AsyncTime()?.mapTicks ?? Multiplayer.AsyncWorldTime.worldTicks;
+        var newTime = newMap?.AsyncTime()?.mapTicks ?? Multiplayer.AsyncWorldTime.worldTicks;
         var offset = newTime - oldTime;
         if (offset == 0) return;
 

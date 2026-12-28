@@ -93,22 +93,22 @@ namespace Multiplayer.Client
         }
     }
 
-    [HarmonyPatch(typeof(LongEventHandler), nameof(LongEventHandler.QueueLongEvent), typeof(Action), typeof(string), typeof(bool), typeof(Action<Exception>), typeof(bool), typeof(bool), typeof(Action))]
     static class SeedLongEvents
     {
-        static void Prefix(ref Action action, ref Action callback)
+        internal static Action Wrap(Action action, int? capturedSeed = null)
         {
-            if (Multiplayer.Client != null && (Multiplayer.Ticking || Multiplayer.ExecutingCmds))
+            int seed = capturedSeed ?? Rand.Int;
+            return () =>
             {
-                var seed = Rand.Int;
-                action = (() => Rand.PushState(seed)) + action + Rand.PopState;
-
-                if (callback != null)
+                int depth = Rand.stateStack.Count;
+                Rand.PushState(seed);
+                try { action(); }
+                finally
                 {
-                    var callbackSeed = Rand.Int;
-                    callback = (() => Rand.PushState(callbackSeed)) + callback + Rand.PopState;
+                    while (Rand.stateStack.Count > depth)
+                        Rand.PopState();
                 }
-            }
+            };
         }
     }
 

@@ -206,25 +206,25 @@ namespace Multiplayer.Client.Patches
     [HarmonyPatch(typeof(WorldComponent_GravshipController), nameof(WorldComponent_GravshipController.LandingEnded))]
     public static class PatchGravshipLandingEnded
     {
-        static void Prefix(WorldComponent_GravshipController __instance)
+        static void Prefix(WorldComponent_GravshipController __instance, ref bool __state)
         {
             if (Multiplayer.Client == null) return;
 
-            Rand.PushState();
-            Rand.StateCompressed = __instance.map.AsyncTime().randState;
+            if (__instance.map?.AsyncTime() is { } time)
+            {
+                Rand.PushState();
+                __state = true;
+                Rand.StateCompressed = time.randState;
+                time.DesiredTimeSpeed = TimeSpeed.Normal;
+            }
 
             GravshipTravelUtils.StopFreeze();
             GravshipTravelUtils.CloseSessionAt(__instance.gravship.destinationTile);
-
-            // LandingEnded calls Find.TickManager.CurTimeSpeed = TimeSpeed.Normal, but that doesn't work in MP as we
-            // have our own way of changing the map speed.
-            __instance.map.AsyncTime().DesiredTimeSpeed = TimeSpeed.Normal;
         }
 
-        static void Finalizer()
+        static void Finalizer(bool __state)
         {
-            if (Multiplayer.Client == null) return;
-            Rand.PopState();
+            if (__state) Rand.PopState();
         }
     }
     #endregion
