@@ -26,6 +26,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static void Init()
     {
+        Install("nmeijer.settlementinventory", "Settlement Inventory", "SettlementInventory", SettlementInventory.Resolve);
         Install("andromeda.niceinventorytab", "Nice Inventory Tab", "NiceInventoryTab", NiceInventory.Resolve);
         Install("hicon.nicebilltabexpansion", "Nice Bill Tab - Expansion", "NiceBillTabExpansion", NiceBillExpansion.Resolve);
         Install("andromeda.nicebilltab", "Nice Bill Tab", "NiceBillTab", NiceBills.Resolve);
