@@ -32,11 +32,22 @@ internal static class SensibleBeds
             plan.Native(typeof(Pawn_Ownership), claim, nameof(AllowClaim));
             plan.Add(root + "Patch_Pawn_Ownership_" + claim, "Prefix", "static Void(Building_Bed,Pawn)", nameof(AllowEviction));
         }
+        plan.Add(root + "Patch_CompAssignableToPawn_Bed_TryUnassignPawn", "Prefix",
+            "static Boolean(CompAssignableToPawn_Bed,List`1&,Pawn,Boolean)", nameof(DeferRemoval));
+        plan.Add(root + "Patch_CompAssignableToPawn_DeathrestCasket_TryUnassignPawn", "Prefix",
+            "static Boolean(CompAssignableToPawn_DeathrestCasket,Pawn)", nameof(DeferRemoval));
         plan.sync = AccessTools.Method(typeof(SensibleBeds), nameof(Choose));
         return plan;
     }
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
+
+    private static bool DeferRemoval(ref bool __result)
+    {
+        if (!Multiplayer.InInterface) return true;
+        __result = true;
+        return false;
+    }
 
     private static bool AllowClaim(Pawn_Ownership __instance, Building_Bed __0) => AllowEviction(__0, __instance.pawn);
 
