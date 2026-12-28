@@ -1,10 +1,6 @@
-using HarmonyLib;
-using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
+using HarmonyLib;
 using Verse;
 
 namespace Multiplayer.Client.Patches
@@ -23,12 +19,38 @@ namespace Multiplayer.Client.Patches
             __state = __instance.map.areaManager;
             __instance.map.areaManager = __instance.map.MpComp().AllAreaManager();
         }
+
+        // The game never clears applied changes, so it repeats them and rebuilds every path grid each tick.
+        static void Postfix(AreaSource __instance)
+        {
+            if (Multiplayer.Client == null) return;
+            foreach (var deltas in __instance.areaToDeltas.Values)
+                deltas.Clear();
+        }
+
         static void Finalizer(AreaSource __instance, AreaManager __state)
         {
             if (Multiplayer.Client == null || !Multiplayer.GameComp.multifaction) return;
 
             // restore original
             __instance.map.areaManager = __state;
+        }
+    }
+
+    [HarmonyPatch]
+    static class WholeAreaChangeUpdatesPaths
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(Area), nameof(Area.Invert));
+            yield return AccessTools.DeclaredMethod(typeof(Area), nameof(Area.Clear));
+        }
+
+        static void Postfix(Area __instance)
+        {
+            if (Multiplayer.Client == null || __instance.Map?.pathFinder?.MapData is not { } data) return;
+            foreach (var cell in __instance.Map.AllCells)
+                data.Notify_AreaDelta(__instance, cell);
         }
     }
 }
