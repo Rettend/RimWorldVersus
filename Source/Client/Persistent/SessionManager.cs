@@ -300,7 +300,10 @@ static class CloseRemovedMapSessions
         if (Multiplayer.Client == null || map?.MpComp()?.sessionManager is not { } manager) return;
         foreach (var session in manager.AllSessions.ToArray())
             if (session is TransporterLoading or CaravanFormingSession or MapPortalSession or RitualSession or PsychicRitualSession or GrowthMomentSession)
+            {
+                if (session is GrowthMomentSession growth) growth.MoveToWorld();
                 manager.RemoveSession(session);
+            }
         foreach (var trade in Multiplayer.WorldComp.trading.Where(s => s.Map == map).ToArray())
             Multiplayer.WorldComp.RemoveTradeSession(trade);
     }

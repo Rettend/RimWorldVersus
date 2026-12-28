@@ -94,6 +94,21 @@ public class GrowthMomentSession(Map location) : ExposableSession(location), ITi
             CloseDialogsForExpiredLetters.ApplyDefault(letter);
     }
 
+    internal void MoveToWorld()
+    {
+        if (!IsSessionValid) return;
+        if (!FactionLetterStack.Active && Multiplayer.GameComp.asyncTime && letter.TimeoutActive)
+            letter.disappearAtTick += LetterClock.Now(null) - LetterClock.Now(Map);
+        LetterClock.Bind(letter, null);
+        Manager(null).AddSession(new GrowthMomentSession(null)
+        {
+            letter = letter,
+            traitIdx = traitIdx,
+            passionIndexes = passionIndexes,
+            uiDirty = true
+        });
+    }
+
     public override void ExposeData()
     {
         base.ExposeData();
