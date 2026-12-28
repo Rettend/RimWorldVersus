@@ -41,6 +41,8 @@ internal static class DiseaseHistory
     {
         if (!Multiplayer.InInterface) return true;
         __result = lookup.Invoke(__instance, [__0]);
+        if (__result == null && __0 != null)
+            __result = Activator.CreateInstance(lookup.ReturnType, __0.loadID, Find.TickManager.TicksGame);
         return false;
     }
 
