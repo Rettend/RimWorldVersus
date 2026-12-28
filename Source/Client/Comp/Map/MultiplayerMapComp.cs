@@ -42,6 +42,7 @@ namespace Multiplayer.Client
 
         public CaravanFormingSession CreateCaravanFormingSession(Faction faction, bool reform, Action onClosed, bool mapAboutToBeRemoved, IntVec3? meetingSpot = null)
         {
+            if (reform && !mapAboutToBeRemoved && !CaravanFormingSession.CanReform(map, faction)) return null;
             var caravanForming = sessionManager.GetFirstOfType<CaravanFormingSession>(s => s.faction == faction);
             if (caravanForming == null)
             {

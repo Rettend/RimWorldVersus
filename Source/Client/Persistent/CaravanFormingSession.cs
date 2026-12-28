@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Multiplayer.API;
 using Multiplayer.Client.Persistent;
+using Multiplayer.Client.Factions;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
@@ -116,6 +117,14 @@ namespace Multiplayer.Client
             Recalculate();
         }
 
+        internal static bool CanReform(Map map, Faction owner)
+        {
+            if (map == null || owner == null) return false;
+            map.PushFaction(owner);
+            try { return map.Parent?.GetComponent<FormCaravanComp>()?.CanReformNow() == true; }
+            finally { map.PopFaction(); }
+        }
+
         private CaravanFormingProxy CurrentDialog(int[] request)
         {
             if (!IsSessionValid || !Find.Maps.Contains(map) || request == null)
@@ -123,6 +132,8 @@ namespace Multiplayer.Client
                 Remove();
                 return null;
             }
+
+            if (reform && !mapAboutToBeRemoved && !CanReform(map, faction)) return null;
 
             // A just-flushed pawn edit can also change automatic supplies and escort mechs.
             if (!LiveTransferables.Unchanged(request, transferables))
