@@ -5,6 +5,7 @@ using HarmonyLib;
 
 internal static class ModPolicies
 {
+    private static bool SkipFolder() => false;
     private static bool NoAnomaly() => false;
 
     internal static void Check(Assembly game, Assembly mp, object caravan)
@@ -35,7 +36,36 @@ internal static class ModPolicies
             Require((bool)Call("Hauling", "AllowUnload"), "single player keeps native reconstruction");
             Require(!(bool)Call("AlmostThere", "AtResume", 1f, 1f), "single player keeps strict comparison");
             Require((int)Call("MintMenus", "Recipes", 1) == 1, "single player keeps clone tab");
+            var settings = mp.GetType("Multiplayer.Client.Util.MultiplayerModSettings", true);
+            bool Locked(string id) => (bool)AccessTools.Method(settings, "Locked").Invoke(null, [id]);
+            harmony.Patch(AccessTools.Method(game.GetType("Verse.GenFilePaths"), "FolderUnderSaveData"),
+                prefix: new HarmonyMethod(typeof(ModPolicies), nameof(SkipFolder)));
+            Require(!Locked("avilmask.commonsense"), "single player settings");
             session.SetValue(null, state);
+            Require(Locked("avilmask.commonsense") && Locked("brrainz.achtung") &&
+                !Locked("Jaxe.RimHUD") && !Locked("dubwise.dubsmintmenus"), "compared and ignored settings");
+            Set(state, "replay", true);
+            Require(!Locked("avilmask.commonsense"), "replay settings");
+            Set(state, "replay", false);
+
+            var item = New("Verse.ThingWithComps");
+            Set(item, "def", New("Verse.ThingDef"));
+            Set(item, "thingIDNumber", 91);
+            Set(item, "mapIndexOrState", (sbyte)-1);
+            var set = Activator.CreateInstance(typeof(HashSet<>).MakeGenericType(game.GetType("Verse.Thing")));
+            var count = set.GetType().GetProperty("Count");
+            foreach (bool loaded in new[] { false, true })
+            {
+                Set(item, "mapIndexOrState", (sbyte)-1);
+                set.GetType().GetMethod("Add").Invoke(set, [item]);
+                if (loaded) Call("Hauling", "Reload", set);
+                else Call("Hauling", "Register", item, set);
+                Require((int)count.GetValue(set) == 1, "live hauled item");
+                Set(item, "mapIndexOrState", (sbyte)-2);
+                Call("Hauling", "Destroyed", item);
+                Require((int)count.GetValue(set) == 0, "destroyed hauled item");
+            }
+            Console.WriteLine("POLICIES compared settings, visual options, replay and live/load haul cleanup");
             Require(!(bool)Call("Hauling", "AllowUnload"), "no unload while loading");
             scribe.SetValue(null, old);
             Require((bool)Call("Hauling", "AllowUnload"), "normal unloading");

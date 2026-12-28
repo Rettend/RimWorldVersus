@@ -152,6 +152,43 @@ internal static class DialogSessions
         Set(rival, "loadID", 23);
         Set(world, "factionData", Activator.CreateInstance(AccessTools.Field(world.GetType(), "factionData").FieldType));
         Set(Get(state, "gameComp"), "multifaction", true);
+        var foreign = New("RimWorld.Planet.Caravan");
+        Set(foreign, "factionInt", rival);
+        var otherSplit = Activator.CreateInstance(M("Persistent.CaravanSplittingSession"), [null]);
+        Set(otherSplit, "caravan", foreign);
+        var sessions = (IList)Get(manager, "allSessions");
+        var existing = sessions.Cast<object>().ToArray();
+        var ownSplit = LoadedSplit();
+        Require((bool)Invoke(manager, "AddSession", otherSplit), "parallel colony splits");
+        Call("Persistent.CancelColonySessions", "Cancel", 23, false);
+        Require(sessions.Contains(ownSplit) && !sessions.Contains(otherSplit) && existing.All(sessions.Contains),
+            "abandonment must spare other colonies and growth choices");
+        Call("Persistent.CancelColonySessions", "CancelOne", Invoke(ownSplit, "get_SessionId"));
+        Require(sessions.Count == existing.Length && existing.All(sessions.Contains), "host cancels one split");
+        Console.WriteLine("DIALOG parallel splits, vacancy and host cancellation");
+
+        var ship = Activator.CreateInstance(G("RimWorld.Planet.Gravship"), true);
+        var engine = New("RimWorld.Building_GravEngine");
+        Set(engine, "factionInt", rival);
+        Set(ship, "engine", engine);
+        var marker = Activator.CreateInstance(G("RimWorld.GravshipLandingMarker"));
+        Set(marker, "gravship", ship);
+        Set(marker, "thingIDNumber", 162);
+        var north = Static(G("Verse.Rot4"), "North");
+        var east = Static(G("Verse.Rot4"), "East");
+        Set(ship, "rotation", north);
+        var cell = Activator.CreateInstance(G("Verse.IntVec3"), [1, 0, 2]);
+        ((IDictionary)Get(ship, "foundations")).Add(cell, null);
+        Invoke(marker, "CacheCells");
+        var preview = Call("Patches.LandingOrders", "PreviewMarker", marker, north);
+        Invoke(preview, "set_GravshipRotation", east);
+        Require((bool)Call("Patches.LandingOrders", "Owned", marker, rival) &&
+            !(bool)Call("Patches.LandingOrders", "Owned", marker, own), "landing owner");
+        Require(Get(ship, "rotation").Equals(north) && Get(Get(preview, "gravship"), "rotation").Equals(east) &&
+            ((IList)Get(marker, "gravshipCells"))[0].Equals(cell) && !((IList)Get(preview, "gravshipCells"))[0].Equals(cell),
+            "preview rotation must leave the live ship and footprint unchanged");
+        Console.WriteLine("DIALOG gravship owner and isolated rotated footprint");
+
         var pawn = New("Verse.Pawn");
         Set(pawn, "factionInt", rival);
         Set(pawn, "mapIndexOrState", (sbyte)-1);
