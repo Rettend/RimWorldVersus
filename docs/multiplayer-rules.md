@@ -19,7 +19,7 @@ Neutral is the default and works well for playing against the environment side b
 | **Colonists and turrets** | Don't attack each other on their own | Don't attack each other on their own | Attack each other |
 | **Trading with your stock** | Your own only | The whole alliance's | Your own only |
 | **Storage and item counts** | Separate | Shared | Separate |
-| **Taking their items** | Not from their storage or home area | Yes | Yes, you can steal them |
+| **Taking their items** | No | Yes | Yes, you can steal them |
 | **Workbenches** | Your own only | Shared | Your own only |
 | **Research** | Separate | Work counts for everyone | Separate |
 | **Zones on the map** | You can see theirs | You can see and work theirs | Hidden |
@@ -30,8 +30,15 @@ Some things stay the same in all three:
 - Nobody can claim or deconstruct another colony's buildings, or remove its floors, while that colony is alive. At war you can still destroy them.
 - Power grids can connect, whoever owns them. If your conduits touch, you share power.
 - Home areas aren't protected land. Others can build, mine, cut and hunt there.
-- Items outside everyone's storage and home areas are free to take. To give something to a neutral player, leave it there.
 - Attacking someone by hand doesn't start a war. You're only at war once someone declares it.
+
+## Who owns an item
+
+- An item is yours if your colony made, mined, harvested, bought or received it. That includes quest rewards and drop pods sent to you.
+- Things that nobody owns, such as loot from raiders or items lying around the map, belong to whoever hauls them first. Allowing them doesn't claim them.
+- Drawing a home area or stockpile over someone's items doesn't make them yours.
+- Select an item to see if it belongs to another colony. Unless you're allied or at war, you can't allow or use it.
+- To give something to a neutral player, drop it outside your storage and forbid it. Then anyone can take it.
 
 ## Alliances
 
@@ -73,7 +80,7 @@ You can change relations in **Factions**, which you open from the chat window, o
 
 ### When someone leaves
 
-Stored items go to whoever owns the storage, and loose items to whoever owns the home area. Shared work stops, and loading a caravan or transport pod is canceled if the supplies are no longer yours.
+Stored items go to whoever owns the storage. Other items stay with the colony that owns them. Shared work stops, and loading a caravan or transport pod is canceled if the supplies are no longer yours.
 
 ## Raids and events
 
