@@ -252,7 +252,7 @@ namespace Multiplayer.Client
             Scribe_Values.Look(ref autoSelectTravelSupplies, "autoSelectTravelSupplies");
             Scribe_Values.Look(ref meetingSpot, "meetingSpot");
 
-            Scribe_Collections.Look(ref transferables, "transferables", LookMode.Deep);
+            LiveTransferables.Expose(this, ref transferables);
         }
 
         public Transferable GetTransferableByThingId(int thingId)

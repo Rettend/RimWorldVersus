@@ -26,6 +26,11 @@ public class MapPortalProxy(MapPortal portal) : Dialog_EnterPortal(portal), ISwi
                 return;
             }
 
+            if (transferables != session.transferables)
+            {
+                transferables = session.transferables;
+                LiveTransferables.BindWidgets(transferables, pawnsTransfer, itemsTransfer);
+            }
             base.DoWindowContents(inRect);
         }
         finally

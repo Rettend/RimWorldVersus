@@ -107,7 +107,7 @@ namespace Multiplayer.Client.Persistent
             base.ExposeData();
             Scribe_References.Look(ref caravan, "caravan");
             Scribe_References.Look(ref owner, "owner");
-            Scribe_Collections.Look(ref transferables, "transferables", LookMode.Deep);
+            LiveTransferables.Expose(this, ref transferables);
         }
 
         /// <summary>

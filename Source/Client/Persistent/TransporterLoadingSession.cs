@@ -192,7 +192,7 @@ namespace Multiplayer.Client
             Scribe_References.Look(ref faction, "faction");
             Scribe_Values.Look(ref groupId, "groupId", -1);
             Scribe_Collections.Look(ref assigned, "assigned", LookMode.Value);
-            Scribe_Collections.Look(ref transferables, "transferables", LookMode.Deep);
+            LiveTransferables.Expose(this, ref transferables);
             Scribe_Collections.Look(ref pods, "transporters", LookMode.Reference);
 
             if (Scribe.mode == LoadSaveMode.ResolvingCrossRefs)

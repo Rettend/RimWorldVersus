@@ -152,7 +152,7 @@ public class MapPortalSession : ExposableSession, ITickingSession, ISessionWithT
     {
         base.ExposeData();
 
-        Scribe_Collections.Look(ref transferables, "transferables", LookMode.Deep);
+        LiveTransferables.Expose(this, ref transferables);
         Scribe_Collections.Look(ref loading, "loading", LookMode.Value);
         Scribe_References.Look(ref portal, "portal");
         Scribe_References.Look(ref owner, "owner");

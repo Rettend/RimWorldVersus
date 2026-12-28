@@ -113,12 +113,31 @@ internal static class LiveTransferables
     internal static bool Unchanged(int[] request, List<TransferableOneWay> rows) =>
         request != null && Snapshot(rows) is { } current && request.SequenceEqual(current);
 
+    internal static void Expose(ISessionWithTransferables session, ref List<TransferableOneWay> rows)
+    {
+        if (Scribe.mode == LoadSaveMode.Saving)
+        {
+            // Vanilla removes destroyed things while saving, so check the row type first.
+            var kept = rows.Where(row => row.things.Any(t => !t.DestroyedOrNull()) ||
+                row.CountToTransfer > 0 && row.AnyThing is Pawn).ToList();
+            if (kept.Count != rows.Count)
+            {
+                MpTransferableReference.Discard(session, row => !kept.Contains(row));
+                rows = kept;
+            }
+        }
+        Scribe_Collections.Look(ref rows, "transferables", LookMode.Deep);
+        if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            rows.RemoveAll(row => !row.HasAnyThing && row.CountToTransfer == 0);
+    }
+
     internal static bool MissingPawn(List<TransferableOneWay> rows, Predicate<Pawn> present)
     {
         foreach (var row in rows)
         {
+            if (row.CountToTransfer == 0) continue;
             if (!row.HasAnyThing) return true;
-            if (row.AnyThing is not Pawn || row.CountToTransfer == 0) continue;
+            if (row.AnyThing is not Pawn) continue;
             if (row.CountToTransfer > row.things.Count) return true;
             for (int i = 0; i < row.CountToTransfer; ++i)
                 if (row.things[i] is not Pawn pawn || pawn.Dead || !present(pawn)) return true;
