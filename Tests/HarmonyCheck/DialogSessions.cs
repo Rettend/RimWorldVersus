@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Xml;
 using HarmonyLib;
 
-internal static class DialogSessions
+internal static partial class DialogSessions
 {
     static object lastProxy;
     static List<string> updates = new();
@@ -40,6 +40,54 @@ internal static class DialogSessions
         return false;
     }
 
+    static void CheckManualLists(Assembly mp)
+    {
+        var prefix = mp.GetType("Multiplayer.Client.Patches.GeneBankOrders", true).GetMethod("Prefix", BindingFlags.Static | BindingFlags.NonPublic);
+        var il = PatchProcessor.GetOriginalInstructions(prefix);
+        int Call(string name) => il.FindIndex(i => i.operand is MethodInfo m && m.Name == name);
+        var contained = Call("ListContainedGenepacks");
+        var queue = Call("ListGenepacksToLoad");
+        var available = Call("ListGenepacksOnMap");
+        Require(contained >= 0 && queue > contained && available > queue, "gene bank list order");
+        var guard = il.Skip(contained + 1).Take(queue - contained - 1).Single(i =>
+            i.opcode == System.Reflection.Emit.OpCodes.Brtrue || i.opcode == System.Reflection.Emit.OpCodes.Brtrue_S);
+        Require(il[il.IndexOf(guard) - 1].operand is FieldInfo { Name: "autoLoad" } &&
+            il.Skip(available + 1).Any(i => i.labels.Contains((System.Reflection.Emit.Label)guard.operand)),
+            "automatic loading skips both manual gene bank lists");
+    }
+
+    static IList RegisterCommands(Assembly mp, Harmony harmony)
+    {
+        Type M(string name) => mp.GetType("Multiplayer.Client." + name, true);
+        foreach (var name in new[] { "PatchMethodForSync", "PatchMethodForDialogNodeTreeSync" })
+            harmony.Patch(AccessTools.Method(M("SyncUtil"), name), prefix: new HarmonyMethod(typeof(DialogSessions), nameof(SkipPatch)));
+        // Publicized game references expose private generic methods as inherited. Collect widget handlers without detouring them.
+        var rituals = Assembly.Load("MultiplayerLoader").GetType("MultiplayerLoader.SyncRituals");
+        var patched = (HashSet<MethodBase>)AccessTools.Field(rituals, "runtimePatchedMethods").GetValue(null);
+        foreach (var widget in new[] { "PawnRitualRoleSelectionWidget", "PawnPsychicRitualRoleSelectionWidget" })
+            patched.UnionWith(Assembly.Load("Assembly-CSharp").GetType("RimWorld." + widget, true).GetMethods(AccessTools.all));
+        var common = AccessTools.Field(M("Multiplayer"), "serialization").FieldType.Assembly;
+        AccessTools.Field(common.GetType("Multiplayer.Client.MpReflection"), "allAssembliesHook").SetValue(null,
+            (Func<IEnumerable<Assembly>>)(() => AppDomain.CurrentDomain.GetAssemblies().Where(a => !a.IsDynamic)));
+        AccessTools.Method(M("Util.TypeCache"), "CacheTypeByName").Invoke(null, null);
+        foreach (var name in new[] { "RwSerialization", "SyncDict", "SyncMethods", "SyncFields", "SyncDelegates" })
+            AccessTools.Method(M(name), "Init").Invoke(null, null);
+        var sync = M("Sync");
+        AccessTools.Method(sync, "RegisterAllAttributes").Invoke(null, [mp]);
+        AccessTools.Method(sync, "PostInitHandlers").Invoke(null, null);
+        var handlers = (IList)AccessTools.Field(sync, "handlers").GetValue(null);
+        Console.WriteLine($"COMMAND {handlers.Count} handlers");
+        return handlers;
+    }
+
+    static bool ActiveAssemblies(ref IEnumerable<Assembly> __result)
+    {
+        __result = AppDomain.CurrentDomain.GetAssemblies().Where(a => !a.IsDynamic);
+        return false;
+    }
+
+    static bool SkipPatch() => false;
+
     internal static void Check(Assembly game, Assembly mp, object caravan, object own, object rival, Harmony harmony)
     {
         Type G(string name) => game.GetType(name, true);
@@ -51,6 +99,8 @@ internal static class DialogSessions
             AccessTools.Method(obj.GetType(), name).Invoke(obj, args);
         object Static(Type type, string name) => AccessTools.Field(type, name).GetValue(null);
         IList ListOf(string type) => (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(G(type)));
+        harmony.Patch(AccessTools.PropertyGetter(G("Verse.GenTypes"), "AllActiveAssemblies"),
+            prefix: new HarmonyMethod(typeof(DialogSessions), nameof(ActiveAssemblies)));
         var state = Static(M("Multiplayer"), "game");
         var world = Get(state, "worldComp");
         var manager = Get(world, "sessionManager");
@@ -123,6 +173,7 @@ internal static class DialogSessions
             Require(queue.Count == 0 && Get(pack, "targetContainer") == null && (bool)Get(bank, "autoLoad"),
                 "gene toggle must clear both ends");
         }
+        CheckManualLists(mp);
         Console.WriteLine("DIALOG asymmetric caravan and genepack windows");
 
         harmony.Patch(AccessTools.Method(G("RimWorld.Planet.Dialog_SplitCaravan"), "TrySplitCaravan"), prefix: Stub(nameof(Split)));
@@ -167,6 +218,10 @@ internal static class DialogSessions
         Require(sessions.Count == existing.Length && existing.All(sessions.Contains), "host cancels one split");
         Console.WriteLine("DIALOG parallel splits, vacancy and host cancellation");
 
+        CheckSavedSessions(game, mp, map, caravan, own, rival, harmony);
+        var handlers = RegisterCommands(mp, harmony);
+        OwnedCommands.Check(game, mp, handlers, own, rival, caravan, harmony);
+        CheckRituals(game, mp, map, own);
         var ship = Activator.CreateInstance(G("RimWorld.Planet.Gravship"), true);
         var engine = New("RimWorld.Building_GravEngine");
         Set(engine, "factionInt", rival);
@@ -188,6 +243,28 @@ internal static class DialogSessions
             ((IList)Get(marker, "gravshipCells"))[0].Equals(cell) && !((IList)Get(preview, "gravshipCells"))[0].Equals(cell),
             "preview rotation must leave the live ship and footprint unchanged");
         Console.WriteLine("DIALOG gravship owner and isolated rotated footprint");
+        var client = Static(M("Multiplayer"), "session");
+        var players = (IList)Activator.CreateInstance(AccessTools.Field(client.GetType(), "players").FieldType);
+        Set(client, "players", players);
+        var pilot = RuntimeHelpers.GetUninitializedObject(M("PlayerInfo"));
+        Set(pilot, "factionId", 23);
+        Require((bool)Call("Patches.LandingOrders", "CanRecover", marker), "vacant landing");
+        players.Add(pilot);
+        Require(!(bool)Call("Patches.LandingOrders", "CanRecover", marker), "pilot rejoined");
+        players.Clear();
+        var controller = New("Verse.WorldComponent_GravshipController");
+        var planet = Get(current, "worldInt");
+        var components = (IList)Activator.CreateInstance(AccessTools.Field(planet.GetType(), "components").FieldType);
+        components.Add(controller);
+        Set(planet, "components", components);
+        Set(controller, "world", planet);
+        var payload = Call("Patches.LandingOrders", "AbortCommand", controller);
+        var common = AccessTools.Field(M("Multiplayer"), "serialization").FieldType.Assembly;
+        var reader = Activator.CreateInstance(common.GetType("Multiplayer.Common.ByteReader"), [payload]);
+        var abort = handlers[(int)Invoke(reader, "ReadInt32")];
+        Require(((MethodInfo)Get(abort, "method")).Name == "AbortLanding" && Invoke(abort, "ReadTarget", reader) == controller &&
+            (int)Invoke(reader, "get_Left") == 0, "host recovery uses registered abort format");
+        Console.WriteLine("DIALOG vacant landing, reconnect and native abort command");
 
         var pawn = New("Verse.Pawn");
         Set(pawn, "factionInt", rival);
