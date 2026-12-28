@@ -225,6 +225,44 @@ public class PlayerNameTest
         Assert.That(ScheduledCommand.Deserialize(new ByteReader(bytes)).type, Is.EqualTo(CommandType.RenameOwner));
     }
 
+    [TestCase("Returning", 0UL)]
+    [TestCase("hOST", 0UL)]
+    [TestCase("Returning", 42UL)]
+    public void RehostingUpdatesSavedOwnersBeforeTheFirstSnapshot(string name, ulong steamId)
+    {
+        server.factions.owners[10] = new("Host", steamId);
+        server.factions.owners[13] = new("Host", steamId);
+        server.factions.owners[14] = new("Host", steamId, true);
+        var returning = new ColonyOwner(name, steamId);
+        var saved = new Dictionary<int, ColonyOwner>(server.factions.owners);
+        var changes = new List<int>();
+        var accepted = FactionOwnership.TryRenameHost(saved, returning, "Host", (id, owner, previous) =>
+        {
+            Assert.That(previous, Is.EqualTo("Host"));
+            changes.Add(id);
+            server.factions.owners[id] = owner;
+        });
+        Assert.That(accepted, Is.True);
+        Assert.That(changes, Is.EquivalentTo(new[] { 10, 13 }));
+        Assert.That(server.factions.owners[10], Is.EqualTo(returning));
+        Assert.That(server.factions.Home(returning), Is.EqualTo(13));
+        Assert.That(server.factions.owners[14].Retired, Is.True);
+        Assert.That(Raw(guest), Is.Empty);
+    }
+
+    [TestCase("Host", "Guest", 0UL, false)]
+    [TestCase("Host", "gUEST", 0UL, false)]
+    [TestCase("Guest", "Guest", 0UL, true)]
+    [TestCase("OtherGame", "Fresh", 0UL, true)]
+    [TestCase("Host", "Fresh", 77UL, true)]
+    public void RehostingCannotTakeAnotherColony(string previous, string name, ulong steamId, bool allowed)
+    {
+        server.factions.owners[10] = new("Host", 42);
+        var accepted = FactionOwnership.TryRenameHost(server.factions.owners, new(name, steamId), previous,
+            (_, _, _) => Assert.Fail("No owner should change."));
+        Assert.That(accepted, Is.EqualTo(allowed));
+    }
+
     [TestCase("Returning")]
     [TestCase("gUEST")]
     public void JoiningUnderANewNameRenamesBeforeAssignmentAndSurvivesJoinPoint(string name)
