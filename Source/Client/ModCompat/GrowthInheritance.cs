@@ -17,7 +17,7 @@ internal static class GrowthInheritance
     internal static ModPatches Resolve(Assembly assembly)
     {
         var plan = new ModPatches(assembly, typeof(GrowthInheritance));
-        const string root = "Growth_Moments_Make_Sense_Now.";
+        const string root = "GMMSN.";
         var type = assembly.GetType(root + "GMMSNSettings", true);
         FieldInfo Field(string name) => type.GetField(name) ?? throw new MissingFieldException(name);
         passionChance = Field("inheritPassionChance");
