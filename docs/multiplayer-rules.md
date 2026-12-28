@@ -89,7 +89,7 @@ Stored items go to whoever owns the storage. Other items stay with the colony th
 - **Each colony has its own storyteller,** so your raids depend on your own wealth and colonists. The storyteller type and difficulty are the same for everyone.
 - **Raids head for the colony they were sent to,** but they also fight other colonies they run into. Other colonies can help you, but don't have to.
 - **Events that affect the whole map take turns.** Eclipses, crop blight, mass animal insanity and similar events come from one colony's storyteller per day, so more players doesn't mean more of them.
-- **Goodwill with other factions is separate.** One colony can be friends with a faction that attacks another.
+- **Goodwill with other factions is separate.** One colony can be friends with a faction that attacks another. If several colonies destroy a settlement together, each gets the goodwill for it.
 - **Traders can deal with anyone they're not hostile to,** one colony at a time. For orbital traders you need your own comms console.
 
 ## Quests and special finds

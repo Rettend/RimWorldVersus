@@ -3,7 +3,7 @@
 Versus is a RimWorld multiplayer mod where each player runs their own colony on the same map. It's a fork of [Multiplayer](https://github.com/rwmt/Multiplayer) for RimWorld 1.7.
 
 - Each colony starts with three colonists you can customize and the same supplies.
-- Colonies start neutral. Players can form alliances or fight each other.
+- Colonies start neutral. Players can form alliances to share storage, work and research, or go to war.
 - Each colony has its own storyteller, letters, research and faction relations.
 - You can only give orders to your own colonists and buildings.
 - You can ping the map and chat with everyone or only your allies.
@@ -80,7 +80,7 @@ Your colony is saved under your player name. If you want a new name, change it i
 ## Known limits
 
 - Versus works only with RimWorld 1.7.5028. A game update can break it.
-- Start Versus with a new game. Saves from older versions won't load.
+- Start Versus with a new game. Saves from version 0.1 still open, but a new game works best. Saves from the original Multiplayer mod don't load.
 - Most mod settings are locked during a multiplayer game. Change them before you host.
 - A mod update can stop you from hosting or joining. The message names the mod. Avoid running `Update mods.cmd` right before you play.
 
