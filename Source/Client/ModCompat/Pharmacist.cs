@@ -126,6 +126,11 @@ internal static class Pharmacist
         if (Multiplayer.Client == null) return;
         var before = Values(Table(Multiplayer.RealPlayerFaction)).ToArray();
         __state = new Edit(care.GetValue(null), before);
+        Copy(before);
+    }
+
+    private static void Copy(float[] before)
+    {
         defaults.Invoke(null, null);
         var copy = care.GetValue(null);
         for (int i = 0; i < options.Length; i++) Write(copy, i, before[i]);
@@ -176,7 +181,7 @@ internal static class Pharmacist
             var previous = care.GetValue(null);
             try
             {
-                defaults.Invoke(null, null);
+                Copy(Values(Table(actor)).ToArray());
                 tables.Add(actor.loadID, table = (IExposable)care.GetValue(null));
             }
             finally { care.SetValue(null, previous); }
