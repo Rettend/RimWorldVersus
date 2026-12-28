@@ -47,6 +47,7 @@ public static class SyncConfigs
         "ilyvion.loadingprogress", // local loading-time history changes on every startup
         "hodlhodl.twitchtoolkit", // contains username
         "dubwise.dubsmintmenus",
+        "seohyeon.yart",
         "dubwise.dubsmintminimap",
         "arandomkiwi.rimthemes",
         "brrainz.cameraplus",

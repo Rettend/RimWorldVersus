@@ -25,6 +25,7 @@ internal static class ModMetadata
         CheckMod("CommonSense", "1561769193/1.7/Assemblies/CommonSense.dll");
         CheckMod("Keyz", "3524716849/1.7/Assemblies/KeyzAllowUtilities.dll");
         CheckMod("BetterSliders", "3663410182/1.7/Assemblies/BetterSliders.dll");
+        CheckMod("Yart", "3745434121/1.7/Assemblies/YART.dll");
 
         void CheckMod(string name, string file)
         {
