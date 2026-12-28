@@ -15,7 +15,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static bool Ready()
     {
-        if (failed.Count == 0) return true;
+        if (failed.Count == 0) return MapPreview.StopWorker();
         Messages.Message(Refusal(failed), MessageTypeDefOf.RejectInput, false);
         return false;
     }
@@ -26,6 +26,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static void Init()
     {
+        Install("m00nl1ght.MapPreview", "Map Preview", "LunarLoader", MapPreview.Resolve);
         Install("mehni.numbers", "Numbers", "Numbers", Numbers.Resolve);
         Install("winggar.meaningfulparties", "Wing's Meaningful Parties", "MeaningfulParties", PartyCauses.Resolve);
         Install("nals.facialanimation", "Facial Animation", "FacialAnimation", FacialAnimation.Resolve);
