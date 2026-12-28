@@ -17,7 +17,8 @@ internal static class NiceBills
     private static FieldInfo table, recipe, material, style, refresh;
     private static MethodInfo dropIndex;
     private static FieldInfo lastTable, naming;
-    private static MethodInfo selectBill, rename, isMech;
+    private static MethodInfo selectBill, rename, isMech, scroll;
+    private static WeakReference<Bill> pendingSelection;
 
     internal static ModPatches Resolve(Assembly assembly)
     {
@@ -40,11 +41,13 @@ internal static class NiceBills
         plan.Add(drawer, "MinusAction", "static Void(Bill_Production,RecipeDef)", nameof(Minus));
         plan.Add(drawer, "HandleBillDrop", "static Void(List`1,Vector2,Single)", nameof(Drop));
         dropIndex = plan.Method(drawer, "GetDropIndex", "static Int32(List`1,Vector2,Single)");
-        plan.Add("NiceBillTab.ITab_Bills_FillTab_Patch", "Prefix", "static Boolean(ITab_Bills)", nameof(Begin), finalizer: nameof(End));
+        plan.Add("NiceBillTab.ITab_Bills_FillTab_Patch", "Prefix", "static Boolean(ITab_Bills)", nameof(Begin),
+            postfix: nameof(SelectPending), finalizer: nameof(End));
         plan.Add("NiceBillTab.StatMechanoidWorker", "GetMechStats", "static MechStats(ThingDef,ThingDef)", nameof(Preview));
         lastTable = assembly.GetType(drawer, true).GetField("LastSelTable") ?? throw new MissingFieldException("LastSelTable");
         naming = assembly.GetType("NiceBillTab.Settings", true).GetField("EnableAutoNaming") ?? throw new MissingFieldException("EnableAutoNaming");
         selectBill = plan.Method(drawer, "SelectBill", "static Void(Bill,Boolean)");
+        scroll = plan.Method(drawer, "DoAutomaticScrollDecision", "static Void(Boolean)");
         rename = plan.Method(drawer, "AutoRenameBill", "static Void(Bill)");
         isMech = plan.Method("NiceBillTab.StatRequestWorker", "IsCraftableMechanoid", "static Boolean(ThingDef)");
         plan.Add("NiceBillTab.RecipeSelection", "RefreshStatCache", "Void(ThingDef)", change: il =>
@@ -150,13 +153,24 @@ internal static class NiceBills
         if (!TickPatch.currentExecutingCmdIssuedBySelf) return;
         refresh.SetValue(null, true);
         if (index >= 0) return;
-        Rand.PushState();
-        try
+        OnMainThread.Enqueue(() =>
         {
+            if (!Multiplayer.InInterface || !Own(bench, Multiplayer.RealPlayerFaction) || !stack.Bills.Contains(bill)) return;
+            pendingSelection = new(bill);
             if (Find.Selector.SingleSelectedThing != bench) CameraJumper.TryJumpAndSelect(bench);
-            selectBill.Invoke(null, [bill, false]);
-        }
-        finally { Rand.PopState(); }
+        });
+    }
+
+    private static void SelectPending()
+    {
+        if (Multiplayer.Client == null || pendingSelection == null) return;
+        var pending = pendingSelection;
+        pendingSelection = null;
+        if (!pending.TryGetTarget(out var bill) || bill.billStack?.billGiver is not Building_WorkTable bench ||
+            lastTable.GetValue(null) != bench || !Own(bench, Multiplayer.RealPlayerFaction) ||
+            !bench.BillStack.Bills.Contains(bill)) return;
+        selectBill.Invoke(null, [bill, false]);
+        scroll.Invoke(null, [false]);
     }
 
     private static bool Drop(List<Bill> __0, Vector2 __1, float __2, int ___draggedBillIndex)
