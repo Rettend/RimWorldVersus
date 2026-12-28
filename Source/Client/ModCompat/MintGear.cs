@@ -19,7 +19,6 @@ internal static partial class MintMenus
     private static System.Type gearButton;
     private static MethodInfo equip, drop, isGearJob;
     private static FieldInfo dragged;
-    private static int drawingGear;
 
     private static void Gear(ModPatches plan)
     {
@@ -32,8 +31,6 @@ internal static partial class MintMenus
         plan.Add(GearWindow, "ExtraOnGUI", "Void()", prefix: nameof(BeginPreview), finalizer: nameof(EndGear));
         plan.Add(GearWindow, "DoWeaponStats", "Void(Thing,Rect)", change: il =>
             ModPatches.Replace(il, OpCodes.Callvirt, "RimWorld.Selector.get_SingleSelectedThing", 2, Hook(nameof(Comparison))));
-        plan.Native(typeof(StatWorker), nameof(StatWorker.GetValue), prefix: nameof(PreviewStat),
-            parameters: [typeof(Thing), typeof(bool), typeof(int)]);
         plan.Add(GearWindow, "TryEquipDraggedItem", "Void(Pawn)", prefix: nameof(EquipDragged), change: il =>
             ModPatches.Replace(il, OpCodes.Call, "RimWorld.EquipmentUtility.GetPersonaWeaponConfirmationText", 1, Hook(nameof(Confirmation))));
         equip = plan.targets[^1].method;
@@ -121,13 +118,6 @@ internal static partial class MintMenus
         return SinglePlayer() || selected is Pawn pawn && Controlled(pawn, Faction.OfPlayer) ? selected : null;
     }
 
-    private static bool PreviewStat(StatWorker __instance, Thing __0, bool __1, ref float __result)
-    {
-        if (drawingGear == 0) return true;
-        __result = __instance.GetValue(StatRequest.For(__0), __1);
-        return false;
-    }
-
     private static Pawn Wearer(Thing item) =>
         item?.ParentHolder is Pawn_EquipmentTracker or Pawn_ApparelTracker ? item.ParentHolder.ParentHolder as Pawn : null;
 
@@ -155,15 +145,12 @@ internal static partial class MintMenus
     {
         if (SinglePlayer()) return;
         Rand.PushState();
-        drawingGear++;
         __state = true;
     }
 
     private static void EndGear(bool __state)
     {
-        if (!__state) return;
-        drawingGear--;
-        Rand.PopState();
+        if (__state) Rand.PopState();
     }
 
     private static string Confirmation(Thing item, Pawn pawn) =>
