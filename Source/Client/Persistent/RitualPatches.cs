@@ -44,7 +44,7 @@ namespace Multiplayer.Client.Persistent
         {
             if (__instance is RitualBeginProxy proxy)
             {
-                proxy.Session?.Start();
+                if (proxy.Session is { } session) session.Start(session.Snapshot());
                 return false;
             }
 

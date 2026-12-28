@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Multiplayer.API;
 using RimWorld;
@@ -39,10 +40,9 @@ public class RitualSession : SemiPersistentSession, ITickingSession
     private bool Available()
     {
         if (data?.assignments == null || !data.target.IsValid || data.target.Map != map ||
-            data.target.Thing is { Spawned: false } || data.organizer != null && !Present(data.organizer) ||
+            data.target.Thing is { Spawned: false } ||
             Factions.PlayerRelations.Active && (!Factions.CommandTarget.Allowed(data.target.Thing, owner) ||
-                !Factions.CommandTarget.Allowed(data.organizer, owner)) ||
-            !data.assignments.AllCandidatePawns.All(Present)) return false;
+                !Factions.CommandTarget.Allowed(data.organizer, owner))) return false;
 
         if (data.obligation != null && (!data.obligation.StillValid ||
             data.ritual?.activeObligations?.Contains(data.obligation) != true)) return false;
@@ -59,12 +59,50 @@ public class RitualSession : SemiPersistentSession, ITickingSession
 
     public void Tick()
     {
-        if (data?.isGravshipRitual != true && !Available()) Remove();
+        if (data?.isGravshipRitual == true) return;
+        if (!Available())
+        {
+            Remove();
+            return;
+        }
+
+        var roles = data.assignments;
+        for (int i = roles.AllCandidatePawns.Count - 1; i >= 0; --i)
+        {
+            var pawn = roles.AllCandidatePawns[i];
+            if (Present(pawn)) continue;
+            if (roles.RoleForPawn(pawn) is RitualRoleIdeoRoleChanger) roles.SetRoleChangeSelection(null);
+            foreach (var assigned in roles.assignedRoles.Values) assigned.Remove(pawn);
+            roles.SpectatorsForReading.Remove(pawn);
+            roles.NonAssignablePawns.Remove(pawn);
+            if (roles.selectedPawn == pawn) roles.selectedPawn = null;
+            roles.ForcedRolesForReading?.RemoveAll((_, p) => p == pawn);
+            roles.AllCandidatePawns.RemoveAt(i);
+        }
+    }
+
+    internal int[] Snapshot()
+    {
+        var roles = data.assignments;
+        var target = data.target;
+        var result = new List<int>
+        {
+            map.uniqueID, target.Thing?.thingIDNumber ?? -1, target.Cell.x, target.Cell.z,
+            roles.selectedPawn?.thingIDNumber ?? -1, roles.RoleChangeSelection?.Id ?? -1
+        };
+        foreach (var role in roles.AllRolesForReading)
+        {
+            result.Add(-1);
+            foreach (var pawn in roles.AssignedPawns(role)) result.Add(pawn.thingIDNumber);
+        }
+        result.Add(-1);
+        foreach (var pawn in roles.SpectatorsForReading) result.Add(pawn.thingIDNumber);
+        return result.ToArray();
     }
 
     private RitualRoleAssignments Revalidate()
     {
-        if (!Available()) return null;
+        if (!Available() || data.organizer != null && !Present(data.organizer)) return null;
         var old = data.assignments;
         var ritual = data.ritual;
         if (ritual != null)
@@ -117,8 +155,9 @@ public class RitualSession : SemiPersistentSession, ITickingSession
     }
 
     [SyncMethod]
-    public void Start()
+    public void Start(int[] snapshot)
     {
+        if (snapshot == null || !snapshot.SequenceEqual(Snapshot())) return;
         // Handle the same stuff as Dialog_BeginGravshipLaunch
         if (data.isGravshipRitual)
         {
@@ -132,7 +171,7 @@ public class RitualSession : SemiPersistentSession, ITickingSession
         }
 
         var current = data.isGravshipRitual ? data.assignments : Revalidate();
-        if (current == null || data.action == null || data.action(current))
+        if (current != null && data.action?.Invoke(current) == true)
             Remove();
     }
 
