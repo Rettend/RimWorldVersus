@@ -196,7 +196,7 @@ namespace Multiplayer.Client
             try
             {
                 SetTradeSession(this);
-                deal.Recache();
+                deal.Recache(executing: true);
                 if (quote == null || deal.Quote() is not { } current || !quote.SequenceEqual(current)) return;
                 if (deal.TryExecute(out bool traded))
                 {
@@ -395,7 +395,7 @@ namespace Multiplayer.Client
             this.session = session;
         }
 
-        public void Recache()
+        public void Recache(bool executing = false)
         {
             var previous = tradeables;
             tradeables = new List<Tradeable>();
@@ -445,13 +445,19 @@ namespace Multiplayer.Client
                     !reuse.TryGetValue(first, out var old) || old.GetType() != row.GetType()) continue;
                 old.thingsColony = row.thingsColony;
                 old.thingsTrader = row.thingsTrader;
-                old.pricePlayerBuy = old.pricePlayerSell = -1f;
-                old.priceGain_DrugBonus = old.priceGain_AnimalProduceBonus = 0;
                 if (old.CountToTransfer != row.CountToTransfer) old.ForceTo(row.CountToTransfer);
                 tradeables[i] = old;
             }
 
             Persistent.MpTransferableReference.Discard(session, t => !tradeables.Contains(t));
+            // Vanilla prices are lazy. Execution must price the fresh stock on every peer.
+            foreach (var row in tradeables)
+            {
+                if (!row.IsThing) continue;
+                row.pricePlayerBuy = row.pricePlayerSell = -1f;
+                row.priceGain_DrugBonus = row.priceGain_AnimalProduceBonus = 0;
+                if (executing || row.CountToTransfer != 0) row.InitPriceDataIfNeeded();
+            }
             UpdateCurrencyCount();
             uiShouldReset = UIShouldReset.Full;
             recacheThings.Clear();
