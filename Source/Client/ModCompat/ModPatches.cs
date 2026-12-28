@@ -38,6 +38,17 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         Install("jdalt.gmmsn", "Growth Moments Make Sense Now", "GMMSN", GrowthInheritance.Resolve);
         Install("7h0m4s.rimworld.rimworldlettergravshipready", "Letter Gravship Ready", "RimworldLetterGravShipReady", GravshipReady.Resolve);
         Install("fluffy.pharmacist", "Pharmacist: Represcribed", "PharmacistReprescribed", Pharmacist.Resolve);
+        Install("davai.sortedcategories", "Davai's Sorted Categories", "DavaiSortedCategories", SortedCategories.Resolve);
+        Install("kathanon.craftwithcolor", "Craft With Color", "CraftWithColor", CraftColor.Resolve);
+        Install("kopp.caravanformationimprovements", "Caravan Formation Improvements", "CaravanFormationImprovements", CaravanFormation.Resolve);
+        Install("kopp.caravanitemselectionenhanced", "Caravan Item Selection Enhanced", "CaravanItemSelectionEnhanced", CaravanItems.Resolve);
+        Install("zeracronius.dynamictradeinterface", "Dynamic Trade Interface", "DynamicTradeInterface", DynamicTrade.Resolve);
+        Install("seekiworksmod.no18", "Forced Rearmament", "Forced Rearmament", ForcedRearmament.Resolve);
+        Install("memegoddess.mealsonwheels", "Meals On Wheels", "Meals_On_Wheels", MealsOnWheels.Resolve);
+        Install("nmeijer.settlementinventory", "Settlement Inventory", "SettlementInventory", SettlementInventory.Resolve);
+        Install("andromeda.niceinventorytab", "Nice Inventory Tab", "NiceInventoryTab", NiceInventory.Resolve);
+        Install("hicon.nicebilltabexpansion", "Nice Bill Tab - Expansion", "NiceBillTabExpansion", NiceBillExpansion.Resolve);
+        Install("andromeda.nicebilltab", "Nice Bill Tab", "NiceBillTab", NiceBills.Resolve);
         Install("dhultgren.smarterconstruction", "Smarter Construction", "SmarterConstruction", Construction.Resolve);
         Install("mlie.smarterdeconstructionandmining", "Smarter Deconstruction and Mining", "SmartDeconstruct", Deconstruction.Resolve);
         Install("dubwise.dubsmintmenus", "Dubs Mint Menus", "DubsMintMenus", MintMenus.Resolve);

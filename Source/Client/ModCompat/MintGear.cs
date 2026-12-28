@@ -58,7 +58,7 @@ internal static partial class MintMenus
         static MethodInfo Hook(string name) => AccessTools.Method(typeof(MintMenus), name);
     }
 
-    private static bool Controlled(Pawn pawn, Faction actor) =>
+    internal static bool Controlled(Pawn pawn, Faction actor) =>
         PlayerRelations.Player(actor) && pawn?.Faction == actor && pawn is { Spawned: true, Dead: false, IsPrisoner: false } &&
         pawn.Map == Find.CurrentMap && CommandTarget.Owner(pawn) == actor &&
         pawn.IsColonistPlayerControlled;
@@ -178,7 +178,7 @@ internal static partial class MintMenus
         return false;
     }
 
-    private static bool CanRemove(Pawn pawn, Thing item, Faction actor) =>
+    internal static bool CanRemove(Pawn pawn, Thing item, Faction actor) =>
         Controlled(pawn, actor) && !pawn.Downed && Wearer(item) == pawn &&
         (!pawn.IsQuestLodger() || EquipmentUtility.QuestLodgerCanUnequip(item, pawn)) &&
         (item is Apparel ap ? pawn.apparel.WornApparel.Contains(ap) && !pawn.apparel.IsLocked(ap)
@@ -195,10 +195,22 @@ internal static partial class MintMenus
     }
 
     [SyncMethod(context = SyncContext.QueueOrder_Down, cancelIfAnyArgNull = true)]
-    private static void Order(Pawn pawn, Thing item, int sourceId, bool remove)
+    internal static void Order(Pawn pawn, Thing item, int sourceId, bool remove)
     {
         var actor = TickPatch.currentExecutingCmdFaction;
-        if (equip == null || !Controlled(pawn, actor) || pawn.Downed || actor != Faction.OfPlayer) return;
+        if (!Controlled(pawn, actor) || pawn.Downed || actor != Faction.OfPlayer) return;
+        if (equip == null)
+        {
+            if (!NiceInventory.Active || remove || sourceId != -1 || !Loose(item, actor) || item.IsBurning() ||
+                !pawn.CanReserveAndReach(item, PathEndMode.ClosestTouch, Danger.Deadly) || !EquipmentUtility.CanEquip(item, pawn)) return;
+            if (item is Apparel ap)
+            {
+                if (pawn.apparel == null || pawn.apparel.WouldReplaceLockedApparel(ap) || !ApparelUtility.HasPartsToWear(pawn, item.def)) return;
+            }
+            else if (!item.def.IsWeapon || pawn.equipment == null || pawn.WorkTagIsDisabled(WorkTags.Violent)) return;
+            pawn.jobs.TryTakeOrderedJob(JobMaker.MakeJob(item is Apparel ? JobDefOf.Wear : JobDefOf.Equip, item), JobTag.Misc);
+            return;
+        }
         var source = Wearer(item);
         if ((source?.thingIDNumber ?? -1) != sourceId || source != null && !CanRemove(source, item, actor)) return;
 
