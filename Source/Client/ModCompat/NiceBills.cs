@@ -184,7 +184,11 @@ internal static class NiceBills
                 prod.repeatCount = 1;
             }
             else if (prod.repeatMode == BillRepeatModeDefOf.TargetCount)
-                prod.targetCount = Math.Max(0, prod.targetCount + value * prod.recipe.targetCountAdjustment);
+            {
+                int delta = value * prod.recipe.targetCountAdjustment;
+                prod.targetCount = Math.Max(0, prod.targetCount + delta);
+                prod.unpauseWhenYouHave = Math.Max(0, prod.unpauseWhenYouHave + delta);
+            }
             else if (prod.repeatMode == BillRepeatModeDefOf.RepeatCount)
                 prod.repeatCount = Math.Max(0, prod.repeatCount + value);
         }
