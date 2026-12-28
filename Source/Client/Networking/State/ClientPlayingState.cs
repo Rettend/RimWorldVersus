@@ -104,8 +104,7 @@ namespace Multiplayer.Client
         {
             if (Multiplayer.IsReplay || Multiplayer.arbiterInstance || connection != Multiplayer.Client) return;
             connection.username = name;
-            if (Multiplayer.username != name)
-                PlayerNameField.Save(name);
+            PlayerNameField.Confirm(name);
         }
 
         [TypedPacketHandler]

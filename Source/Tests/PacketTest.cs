@@ -186,6 +186,8 @@ public class PacketTest
 
         yield return new ClientUsernamePacket("username");
         yield return new ClientUsernamePacket("username", "password");
+        yield return new ClientUsernamePacket("username", previousName: "Old");
+        yield return new ClientUsernamePacket("username", "password", "Old");
 
         yield return new ClientJoinDataPacket
         {

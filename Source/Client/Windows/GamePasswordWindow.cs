@@ -1,5 +1,4 @@
-﻿using Multiplayer.Common.Networking.Packet;
-using Verse;
+﻿using Verse;
 
 namespace Multiplayer.Client;
 
@@ -22,7 +21,7 @@ public class GamePasswordWindow : AbstractTextInputWindow
 
     public override bool Accept()
     {
-        Multiplayer.Client.Send(new ClientUsernamePacket(username, curText));
+        Multiplayer.Client.Send(PlayerNameField.JoinPacket(username, curText));
         Close(false);
         return true;
     }
