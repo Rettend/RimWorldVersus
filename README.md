@@ -63,7 +63,7 @@ Mods outside the modpack haven't been tested and can cause desyncs.
 
 ## Play
 
-**Host:** Start a new game with the **Versus** scenario. Maps are 300 x 300 by default, a bit larger than usual, so there's more steel and space to go around. To change the size, click **Advanced** while choosing where to land. Once you're on the map, open the menu and choose to host. Turn on **Multifaction** and **Direct**.
+**Host:** Start a new game with the **Versus** scenario. On the **Create world** screen, pick a **Map size** for the number of players. It can't be changed later. Once you're on the map, open the menu and choose to host. Turn on **Multifaction** and **Direct**.
 
 **Everyone else:** Open **Multiplayer > Direct**, check the address and click **Connect**. If the game asks to use the host's settings, accept and restart it. After joining, open the world map, select the host's settlement and click **Settle Faction** to create your colony on the same map.
 
