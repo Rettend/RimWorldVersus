@@ -74,13 +74,20 @@ internal static class MineSight
         if (!PlayerRelations.Player(actor) || map?.MpComp() is not { } comp ||
             !comp.factionData.TryGetValue(actor.loadID, out var data) || data.designationManager != map.designationManager ||
             seeds == null || contiguous && seeds.Length != 1) return;
+        bool added = false;
         foreach (var cell in seeds)
         {
             if (!Valid(map, cell) || Marked(map, cell) != remove) continue;
             var def = cell.GetEdifice(map).def;
-            if (!remove) Designator_MineVein.FloodFillDesignations(cell, map, def);
+            if (!remove)
+            {
+                Designator_MineVein.FloodFillDesignations(cell, map, def);
+                added |= Marked(map, cell);
+            }
             else if (contiguous) Designator_MineVein.RemoveContiguousDesignations(cell, map, def);
             else map.designationManager.TryRemoveDesignation(cell, DesignationDefOf.MineVein);
         }
+        if (added && TickPatch.currentExecutingCmdIssuedBySelf)
+            Designator_Mine.PossiblyWarnPlayerOnDesignatingMining();
     }
 }
