@@ -115,6 +115,20 @@ public class PingInfo
         using (MpStyle.Set(playerColor)) Widgets.Label(box, name);
     }
 
+    internal void DrawMinimap(Vector2 pos, Color playerColor, Texture2D ring)
+    {
+        var pulse = timeAlive % 1.5f / 1.5f;
+        playerColor = PingArt.Visible(playerColor);
+        playerColor.a = AlphaMult * (1f - pulse);
+        using (MpStyle.Set(playerColor)) GUI.DrawTexture(Square(16 + 24 * pulse), ring);
+        using (MpStyle.Set(new Color(0, 0, 0, .8f * AlphaMult))) GUI.DrawTexture(Square(24), PingArt.Icon(type));
+        var typeColor = PingArt.TypeColor(type);
+        typeColor.a = AlphaMult;
+        using (MpStyle.Set(typeColor)) GUI.DrawTexture(Square(20), PingArt.Icon(type));
+
+        Rect Square(float size) => new(pos.x - size / 2, pos.y - size / 2, size, size);
+    }
+
     internal void DrawEdge(Vector2 point, Color playerColor, float top)
     {
         if (point.x >= 0 && point.x <= UI.screenWidth && point.y >= 0 && point.y <= UI.screenHeight) return;

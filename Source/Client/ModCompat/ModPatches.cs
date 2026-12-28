@@ -54,6 +54,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         Install("andromeda.nicebilltab", "Nice Bill Tab", "NiceBillTab", NiceBills.Resolve);
         Install("dhultgren.smarterconstruction", "Smarter Construction", "SmarterConstruction", Construction.Resolve);
         Install("mlie.smarterdeconstructionandmining", "Smarter Deconstruction and Mining", "SmartDeconstruct", Deconstruction.Resolve);
+        Install("dubwise.dubsmintminimap", "Dubs Mint Minimap", "DubsMintMinimap", MintMinimap.Resolve);
         Install("dubwise.dubsmintmenus", "Dubs Mint Menus", "DubsMintMenus", MintMenus.Resolve);
         Install("cerule.cleaningarearelaunched", "Cleaning Area Relaunched", "CleaningAreaRelaunched", Cleaning.Resolve);
         Install("colossalfossil.animalsarefuncontinued", "Animals are fun!", "AnimalsAreFunContinued", Animals.Resolve);
