@@ -5,6 +5,7 @@ using System.Reflection.Emit;
 using HarmonyLib;
 using Multiplayer.API;
 using Multiplayer.Client.Util;
+using Multiplayer.Client.Factions;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -29,13 +30,14 @@ namespace Multiplayer.Client
         public int selectedTab = -1;
         private int selectedSession = -1;
         private Dialog_Trade dialog;
+        internal MpTradeDeal offer;
+        internal int[] quote;
 
         private static List<TabRecord> tabs = new List<TabRecord>();
 
         public override void DoWindowContents(Rect inRect)
         {
             added.RemoveAll(kv => Time.time - kv.Value > 1f);
-            removed.RemoveAll(kv => Time.time - kv.Value > 0.5f && RemoveCachedTradeable(kv.Key));
 
             tabs.Clear();
             var trading = Multiplayer.WorldComp.trading;
@@ -61,20 +63,18 @@ namespace Multiplayer.Client
             inRect.yMin += 10f;
 
             var session = Multiplayer.WorldComp.trading[selectedTab];
-            if (session.SessionId != selectedSession)
-            {
-                RecreateDialog();
-                selectedSession = session.SessionId;
-            }
-
-            FactionContext.Push(session.NegotiatorFaction);
+            var map = session.Map;
+            map.PushFaction(session.NegotiatorFaction);
             try
             {
+                if (session.SessionId != selectedSession)
+                {
+                    RecreateDialog();
+                    selectedSession = session.SessionId;
+                }
+
                 MpTradeSession.SetTradeSession(session);
                 drawingTrade = this;
-
-                if (session.deal.ShouldRecache)
-                    session.deal.Recache();
 
                 if (session.deal.uiShouldReset != UIShouldReset.None)
                 {
@@ -117,14 +117,12 @@ namespace Multiplayer.Client
                     CancelTradeSession(session);
                     cancelPressed = false;
                 }
-
-                session.giftMode = TradeSession.giftMode;
             }
             finally
             {
                 drawingTrade = null;
                 MpTradeSession.SetTradeSession(null);
-                FactionContext.Pop();
+                map.PopFaction();
             }
         }
 
@@ -168,7 +166,7 @@ namespace Multiplayer.Client
                 dialog.CacheTradeables();
                 session.deal.uiShouldReset = UIShouldReset.None;
 
-                removed.Clear();
+                offer = null;
                 added.Clear();
             }
             finally
@@ -179,16 +177,8 @@ namespace Multiplayer.Client
 
         public void Notify_RemovedSession(int index)
         {
-            if (selectedTab < index) return;
-
-            if (selectedTab > index)
-                selectedTab--;
-
-            if (selectedTab == Multiplayer.WorldComp.trading.Count)
-                selectedTab--;
-
-            if (selectedTab < 0)
-                Close();
+            if (selectedTab == index) Close();
+            else if (selectedTab > index) selectedTab--;
         }
 
         [SyncMethod]
@@ -197,33 +187,12 @@ namespace Multiplayer.Client
             Multiplayer.WorldComp.RemoveTradeSession(session);
         }
 
-        private bool RemoveCachedTradeable(Tradeable t)
-        {
-            dialog?.cachedTradeables.Remove(t);
-            return true;
-        }
-
         public Dictionary<Tradeable, float> added = new Dictionary<Tradeable, float>();
-        public Dictionary<Tradeable, float> removed = new Dictionary<Tradeable, float>();
-
-        private static HashSet<Tradeable> newTradeables = new HashSet<Tradeable>();
-        private static HashSet<Tradeable> oldTradeables = new HashSet<Tradeable>();
-
         private void BeforeCache()
         {
-            newTradeables.AddRange(TradeSession.deal.AllTradeables);
-            oldTradeables.AddRange(dialog.cachedTradeables);
-
-            foreach (Tradeable t in newTradeables)
-                if (!t.IsCurrency && !oldTradeables.Contains(t))
-                    added[t] = Time.time;
-
-            foreach (Tradeable t in oldTradeables)
-                if (!t.IsCurrency && !newTradeables.Contains(t))
-                    removed[t] = Time.time;
-
-            oldTradeables.Clear();
-            newTradeables.Clear();
+            var old = new HashSet<Tradeable>(dialog.cachedTradeables.Where(t => t.HasAnyThing));
+            foreach (var row in TradeSession.deal.AllTradeables)
+                if (!row.IsCurrency && !old.Contains(row)) added[row] = Time.time;
         }
 
         public static List<Tradeable> AllTradeables()
@@ -234,13 +203,6 @@ namespace Multiplayer.Client
             {
                 if (!TradeSession.giftMode || t.FirstThingColony != null)
                     list.Add(t);
-            }
-
-            if (drawingTrade != null)
-            {
-                foreach (var kv in drawingTrade.removed)
-                    if (!TradeSession.giftMode || kv.Key.FirstThingColony != null)
-                        list.Add(kv.Key);
             }
 
             return list;
@@ -337,10 +299,24 @@ namespace Multiplayer.Client
     [HarmonyPatch(typeof(Dialog_Trade), nameof(Dialog_Trade.Close))]
     static class HandleCancelTrade
     {
-        static void Prefix()
+        static bool Prefix()
         {
-            if (TradingWindow.drawingTrade != null)
-                TradingWindow.cancelPressed = true;
+            if (TradingWindow.drawingTrade == null) return true;
+            TradingWindow.cancelPressed = true;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(TradeDeal), nameof(TradeDeal.DoesTraderHaveEnoughSilver))]
+    static class CaptureTradeOffer
+    {
+        static void Postfix(TradeDeal __instance)
+        {
+            if (TradingWindow.drawingTrade is { } window && __instance is MpTradeDeal deal)
+            {
+                window.offer = deal;
+                window.quote = Persistent.MpTransferableReference.Pending(deal.session) ? null : deal.Quote();
+            }
         }
     }
 
@@ -351,7 +327,10 @@ namespace Multiplayer.Client
         {
             if (TradingWindow.drawingTrade != null)
             {
-                MpTradeSession.current.TryExecute();
+                var window = TradingWindow.drawingTrade;
+                if (window.offer == __instance && window.quote != null)
+                    MpTradeSession.current.TryExecute(window.quote);
+                window.offer = null;
                 return false;
             }
 
@@ -385,11 +364,6 @@ namespace Multiplayer.Client
                 {
                     float alpha = 1f - (Time.time - added);
                     Widgets.DrawRectFast(rect, new Color(0, 0.4f, 0, 0.4f * alpha));
-                }
-                else if (TradingWindow.drawingTrade.removed.TryGetValue(trad, out float removed))
-                {
-                    float alpha = 1f;
-                    Widgets.DrawRectFast(rect, new Color(0.4f, 0, 0, 0.4f * alpha));
                 }
             }
         }
@@ -538,17 +512,16 @@ namespace Multiplayer.Client
             return MpMethodUtil.GetLambda(typeof(Dialog_Trade), nameof(Dialog_Trade.DoWindowContents), lambdaOrdinal: 2);
         }
 
-        static void Prefix(ref bool __state)
+        static bool Prefix(ref bool __state)
         {
-            if (TradeSession.deal != null) return;
-
-            TradingWindow trading = Find.WindowStack.WindowOfType<TradingWindow>();
-            if (trading != null)
-            {
-                TradingWindow.drawingTrade = trading;
-                MpTradeSession.SetTradeSession(Multiplayer.WorldComp.trading[trading.selectedTab]);
-                __state = true;
-            }
+            if (TradeSession.deal != null || Multiplayer.Client == null) return true;
+            var trading = Find.WindowStack.WindowOfType<TradingWindow>();
+            if (trading?.offer == null || trading.offer.session != Multiplayer.WorldComp.trading.ElementAtOrDefault(trading.selectedTab))
+                return false;
+            TradingWindow.drawingTrade = trading;
+            MpTradeSession.SetTradeSession(trading.offer.session);
+            __state = true;
+            return true;
         }
 
         static void Finalizer(bool __state)

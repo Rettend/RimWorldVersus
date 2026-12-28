@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <MpVersusBillOwnerOnly>Only the owning faction can edit bills.</MpVersusBillOwnerOnly>
+  <MpVersusTraderBusy>This trader is already busy.</MpVersusTraderBusy>
   <MpVersusPortalBusy>Another colony is loading this portal.</MpVersusPortalBusy>
   <MpVersusFactionSettled>{0} has settled on this map.</MpVersusFactionSettled>
 
