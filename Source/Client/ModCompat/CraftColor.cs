@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Multiplayer.API;
 using RimWorld;
@@ -13,6 +14,7 @@ namespace Multiplayer.Client.ModCompat;
 internal static class CraftColor
 {
     private static MethodInfo get, find, update, setStyle, afterLoad;
+    private static readonly ConditionalWeakTable<object, object> loaded = new();
     private static ConstructorInfo constructor;
     private static FieldInfo bill, colorActive, styleActive, color, random, styles, currentStyle;
 
@@ -48,6 +50,7 @@ internal static class CraftColor
         plan.Add(addition, "TriggerRandomColor", "Void()", nameof(Roll));
         plan.Add(addition, "SetBillAfterLoad", "Void(Bill_Production)", postfix: nameof(RestoreStyle));
         afterLoad = plan.targets[^1].method;
+        plan.Add(addition, "ExposeData", "Void()", postfix: nameof(Loaded));
         plan.Add(addition, "CopyFrom", "Void(BillAddition)", postfix: nameof(CopyStyle));
         plan.Native(typeof(BillStack), nameof(BillStack.AddBill), nameof(FinalizePaste));
         plan.Add(addition + "+RandomColorAccessor", "For", "Nullable`1(RandomType,BillAddition)",
@@ -69,6 +72,11 @@ internal static class CraftColor
         if (!SinglePlayer()) styleActive.SetValue(__instance, styleActive.GetValue(__0));
     }
 
+    private static void Loaded(object __instance)
+    {
+        if (!SinglePlayer() && Scribe.mode == LoadSaveMode.LoadingVars) loaded.GetOrCreateValue(__instance);
+    }
+
     private static void FinalizePaste(BillStack __instance, Bill __0)
     {
         if (SinglePlayer() || !Multiplayer.ExecutingCmds || __0 is not Bill_Production production ||
@@ -76,7 +84,7 @@ internal static class CraftColor
             !NiceBills.Own(bench, TickPatch.currentExecutingCmdFaction)) return;
         var addition = find.Invoke(null, [production]);
         if (addition == null) return;
-        afterLoad.Invoke(addition, [production]);
+        if (loaded.Remove(addition)) afterLoad.Invoke(addition, [production]);
         update.Invoke(addition, null);
     }
     private static bool Simulation() => SinglePlayer() || !Multiplayer.InInterface;
