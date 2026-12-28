@@ -37,6 +37,22 @@ internal static class ModPolicies
             Require(!(bool)Call("AlmostThere", "AtResume", 1f, 1f), "single player keeps strict comparison");
             Require((int)Call("MintMenus", "Recipes", 1) == 1, "single player keeps clone tab");
             Require(!(bool)Call("BetterSliders", "Bounded", false), "single player keeps slider preference");
+            Require(!(bool)Call("Yart", "UseLetter", false) && (bool)Call("Yart", "UseLetter", true),
+                "single player keeps research notification preference");
+            // Stand in for the Workshop component without executing third-party code.
+            var components = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(game.GetType("Verse.GameComponent")));
+            var host = New("Verse.GameComponent_DebugTools");
+            var colony = New("Verse.GameComponent_DebugTools");
+            var other = New("Verse.GameComponent_OnetimeNotification");
+            components.Add(other);
+            components.Add(host);
+            object[] select = [components, colony, -1];
+            Call("Yart", "Select", select);
+            Require(components.Count == 2 && components[0] == other && components[1] == colony, "select colony queue");
+            components.RemoveAt(0);
+            select[1] = host;
+            Call("Yart", "Select", select);
+            Require(components.Count == 1 && components[0] == host, "restore host queue after component removal");
             var message = (string)Call("ModPatches", "Refusal", (object)new[] { "Dubs Mint Menus", "Keyz' Allow Utilities" });
             Require(message.Contains("Dubs Mint Menus") && message.Contains("Keyz' Allow Utilities") &&
                 message.Contains("Update Versus") && message.Contains("remove"), "named mod recovery instructions");
@@ -46,6 +62,10 @@ internal static class ModPolicies
                 prefix: new HarmonyMethod(typeof(ModPolicies), nameof(SkipFolder)));
             Require(!Locked("avilmask.commonsense"), "single player settings");
             session.SetValue(null, state);
+            Require(!Locked("seohyeon.yart") && (bool)Call("Yart", "UseLetter", false) &&
+                (bool)Call("Yart", "UseLetter", true) && !(bool)Call("Yart", "DevMode"),
+                "local YART settings, deterministic letters and no dev progress");
+            Console.WriteLine("CHECK YART queue switching, settings and dev controls");
             Require((bool)Call("BetterSliders", "Bounded", false), "multiplayer keeps slider bounds");
             Require(Call("Keyz", "DesignationEvent") == null, "finish-off designation ignores local shift");
             Require(Locked("duz.almosttherefork") && Locked("keyz182.keyzallowutilities") &&

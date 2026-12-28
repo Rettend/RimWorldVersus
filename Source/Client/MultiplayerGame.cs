@@ -130,6 +130,7 @@ namespace Multiplayer.Client
             myFaction = newFaction;
             FactionContext.Set(newFaction);
             worldComp.SetFaction(newFaction);
+            ModCompat.Yart.InvalidateView();
 
             foreach (Map m in Find.Maps)
                 m.MpComp().SetFaction(newFaction);

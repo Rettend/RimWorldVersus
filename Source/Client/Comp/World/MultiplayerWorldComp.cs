@@ -23,6 +23,7 @@ public class MultiplayerWorldComp : IHasSessionData
     public Faction spectatorFaction;
 
     private int currentFactionId;
+    private int researchQueueIndex = -1;
 
     public MultiplayerWorldComp(World world)
     {
@@ -156,6 +157,8 @@ public class MultiplayerWorldComp : IHasSessionData
 
         Game game = Current.Game;
         game.researchManager = data.researchManager;
+        if (data.researchQueue != null)
+            ModCompat.Yart.Select(game.components, data.researchQueue, ref researchQueueIndex);
         game.drugPolicyDatabase = data.drugPolicyDatabase;
         game.outfitDatabase = data.outfitDatabase;
         game.foodRestrictionDatabase = data.foodRestrictionDatabase;

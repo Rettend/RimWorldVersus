@@ -8,6 +8,7 @@ public class FactionWorldData : IExposable
     public int factionId;
 
     public ResearchManager researchManager;
+    internal GameComponent researchQueue;
     public OutfitDatabase outfitDatabase;
     public DrugPolicyDatabase drugPolicyDatabase;
     public FoodRestrictionDatabase foodRestrictionDatabase;
@@ -24,6 +25,7 @@ public class FactionWorldData : IExposable
         Scribe_Values.Look(ref factionId, "factionId");
 
         Scribe_Deep.Look(ref researchManager, "researchManager");
+        ModCompat.Yart.Expose(ref researchQueue);
         Scribe_Deep.Look(ref drugPolicyDatabase, "drugPolicyDatabase");
         Scribe_Deep.Look(ref outfitDatabase, "outfitDatabase");
         Scribe_Deep.Look(ref foodRestrictionDatabase, "foodRestrictionDatabase");
@@ -67,6 +69,7 @@ public class FactionWorldData : IExposable
             factionId = factionId,
 
             researchManager = new ResearchManager(),
+            researchQueue = ModCompat.Yart.NewQueue(),
             drugPolicyDatabase = new DrugPolicyDatabase(),
             outfitDatabase = new OutfitDatabase(),
             foodRestrictionDatabase = new FoodRestrictionDatabase(),
@@ -85,6 +88,7 @@ public class FactionWorldData : IExposable
             factionId = factionId == int.MinValue ? Faction.OfPlayer.loadID : factionId,
 
             researchManager = Find.ResearchManager,
+            researchQueue = ModCompat.Yart.CurrentQueue(),
             drugPolicyDatabase = Current.Game.drugPolicyDatabase,
             outfitDatabase = Current.Game.outfitDatabase,
             foodRestrictionDatabase = Current.Game.foodRestrictionDatabase,
