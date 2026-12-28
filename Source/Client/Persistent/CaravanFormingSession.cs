@@ -166,7 +166,18 @@ namespace Multiplayer.Client
         public void Tick()
         {
             if (!IsSessionValid || LiveTransferables.MissingPawn(transferables, pawn => pawn.MapHeld == map))
+            {
                 Remove();
+                return;
+            }
+            if ((Find.TickManager.TicksGame + SessionId) % 120 != 0) return;
+
+            var dialog = PrepareDummyDialog();
+            dialog.transferables = new();
+            dialog.AddPawnsToTransferables();
+            dialog.AddItemsToTransferables();
+            LiveTransferables.Refresh(this, ref transferables, dialog.transferables);
+            uiDirty = true;
         }
 
         [SyncMethod(debugOnly = true)]

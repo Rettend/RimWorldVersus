@@ -6,6 +6,30 @@ namespace Tests;
 public class TransferPlanTest
 {
     [Test]
+    public void LiveRefreshKeepsOnlyTheSameLeadingStacks()
+    {
+        var a = new object();
+        var b = new object();
+        var c = new object();
+        var before = new List<object> { a, b };
+        Assert.That(TransferPlan.SharedCapacity(before, [a, b, c], _ => 3), Is.EqualTo(6));
+        Assert.That(TransferPlan.SharedCapacity(before, [a, c, b], _ => 3), Is.EqualTo(3));
+        Assert.That(TransferPlan.SharedCapacity(before, [b, a], _ => 3), Is.Zero);
+        Assert.That(TransferPlan.SharedCapacity(before, [], _ => 3), Is.Zero);
+    }
+
+    [Test]
+    public void LiveRefreshCapsAtTheCurrentStackSizes()
+    {
+        var a = new object();
+        var b = new object();
+        var row = new List<object> { a, b };
+        Assert.That(TransferPlan.SharedCapacity(row, row, t => t == a ? 1 : 7), Is.EqualTo(8));
+        Assert.That(TransferPlan.SharedCapacity(row, row, t => t == a ? 0 : 7), Is.Zero);
+        Assert.That(TransferPlan.SharedCapacity(row, row, _ => int.MaxValue), Is.EqualTo(int.MaxValue));
+    }
+
+    [Test]
     public void KeepsTheRequestedStacksWhenRowsMove()
     {
         var counts = new int[3];

@@ -71,7 +71,16 @@ namespace Multiplayer.Client
         public void Tick()
         {
             if (!Available || LiveTransferables.MissingPawn(transferables, pawn => pawn.MapHeld == map))
+            {
                 Remove();
+                return;
+            }
+            if ((Find.TickManager.TicksGame + SessionId) % 120 != 0) return;
+
+            var dialog = new TransporterLoadingProxy(map, transporters);
+            dialog.CalculateAndRecacheTransferables();
+            LiveTransferables.Refresh(this, ref transferables, dialog.transferables);
+            uiDirty = true;
         }
 
         private bool CanLoadGroup()

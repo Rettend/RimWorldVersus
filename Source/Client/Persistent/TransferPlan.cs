@@ -4,6 +4,19 @@ namespace Multiplayer.Client.Persistent;
 
 internal static class TransferPlan
 {
+    internal static int SharedCapacity<T>(List<T> before, List<T> after, System.Func<T, int> available) where T : class
+    {
+        int count = 0;
+        for (int i = 0; i < before.Count && i < after.Count && before[i] == after[i]; ++i)
+        {
+            int amount = available(after[i]);
+            if (amount <= 0) break;
+            if (amount >= int.MaxValue - count) return int.MaxValue;
+            count += amount;
+        }
+        return count;
+    }
+
     // Each pair names a stack and the quantity taken from it, in vanilla transfer order.
     internal static bool Match(int[] request, IEnumerable<(int id, int available, int row)> stock, int[] counts)
     {

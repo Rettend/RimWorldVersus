@@ -16,7 +16,9 @@ internal static class CaravanItems
 {
     private static MethodInfo widgets;
     private static bool selectionEnabled, selectEverything;
-    private static readonly ConditionalWeakTable<List<TransferableOneWay>, object> opened = new();
+    private static readonly ConditionalWeakTable<ISessionWithTransferables, object> opened = new();
+    private static Action<bool> recache;
+    private static System.WeakReference<List<TransferableOneWay>> displayedRows;
     private static System.WeakReference<Window> displayed;
     private static bool building;
 
@@ -44,6 +46,9 @@ internal static class CaravanItems
             ?? throw new MissingFieldException("addSelectedItems"));
         selectEverything = (bool)(settings.GetType().GetField("showSelectEverything")?.GetValue(settings)
             ?? throw new MissingFieldException("showSelectEverything"));
+        recache = plan.Method(buttons, "set_DoLoadingListRecache", "static Void(Boolean)").CreateDelegate<Action<bool>>();
+        plan.Native(typeof(CaravanFormingProxy), nameof(CaravanFormingProxy.DoWindowContents), nameof(CheckCounts));
+        plan.Native(typeof(TransporterLoadingProxy), nameof(TransporterLoadingProxy.DoWindowContents), nameof(CheckCounts));
         plan.Add(buttons, "ResetSelectedStuff", "static Void(List`1)", nameof(Reset), finalizer: nameof(End));
         plan.Add(buttons, "SelectAvailableStuffFromPreset", "static Void(PresetEntry,List`1,Boolean)", nameof(Preset), finalizer: nameof(End));
         plan.Native(typeof(Dialog_FormCaravan), nameof(Dialog_FormCaravan.CalculateAndRecacheTransferables), nameof(KeepForm));
@@ -126,6 +131,12 @@ internal static class CaravanItems
     private static bool KeepSplit(Dialog_SplitCaravan __instance) =>
         __instance is not CaravanSplittingProxy || !Multiplayer.InInterface;
 
+    private static void CheckCounts(Window __instance)
+    {
+        if (__instance is CaravanFormingProxy { Session.uiDirty: true } or TransporterLoadingProxy { Session.uiDirty: true })
+            recache(true);
+    }
+
     private static bool Form(Dialog_FormCaravan __1)
     {
         if (SinglePlayer()) return true;
@@ -146,16 +157,19 @@ internal static class CaravanItems
         Func<float> mass, bool strip, PlanetTile tile, bool readOnly, bool reform = false)
     {
         if (!Multiplayer.ShouldSync || SyncSessionWithTransferablesMarker.DrawnSessionWithTransferables != session) return false;
-        if (displayed != null && displayed.TryGetTarget(out var current) && current == dialog) return true;
+        if (displayed != null && displayed.TryGetTarget(out var current) && current == dialog &&
+            displayedRows.TryGetTarget(out var previous) && previous == rows) return true;
         Rand.PushState();
         try
         {
             building = true;
             widgets.Invoke(null, [rows, "FormCaravanColonyThingCountTip".Translate().ToString(), mode, mass, strip, tile, readOnly]);
+            recache(true);
+            displayedRows = new(rows);
             displayed = new(dialog);
-            if (!opened.TryGetValue(rows, out _))
+            if (!opened.TryGetValue(session, out _))
             {
-                opened.Add(rows, new object());
+                opened.Add(session, new object());
                 if (selectionEnabled && !readOnly && !reform && !rows.Exists(row => row.CountToTransfer != 0))
                 {
                     bool watch = false;

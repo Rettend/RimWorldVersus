@@ -18,7 +18,7 @@ namespace Multiplayer.Client.Persistent
         /// <summary>
         /// The list of items that can be transferred, along with their count.
         /// </summary>
-        private List<TransferableOneWay> transferables;
+        internal List<TransferableOneWay> transferables;
 
         /// <summary>
         /// Flag used to indicate that the ui needs to be redrawn.
@@ -193,7 +193,18 @@ namespace Multiplayer.Client.Persistent
         public void Tick()
         {
             if (!Available || LiveTransferables.MissingPawn(transferables, pawn => Caravan.pawns.Contains(pawn)))
+            {
                 CancelSplittingSession();
+                return;
+            }
+            if ((Find.TickManager.TicksGame + SessionId) % 120 != 0) return;
+
+            var dialog = PrepareDialogProxy();
+            dialog.transferables = new();
+            dialog.AddPawnsToTransferables();
+            dialog.AddItemsToTransferables();
+            LiveTransferables.Refresh(this, ref transferables, dialog.transferables);
+            uiDirty = true;
         }
 
         public override void PostRemoveSession() => MpTransferableReference.Discard(this);

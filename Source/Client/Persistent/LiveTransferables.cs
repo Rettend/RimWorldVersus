@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Multiplayer.API;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 
 namespace Multiplayer.Client.Persistent;
@@ -39,6 +40,55 @@ internal static class LiveTransferables
     {
         if (SyncFieldUtil.FlushSession(session))
             confirm(Snapshot(rows, session));
+    }
+
+    internal static void BindWidgets(List<TransferableOneWay> rows, TransferableOneWayWidget pawns,
+        TransferableOneWayWidget items, TransferableOneWayWidget supplies = null)
+    {
+        pawns.sections.Clear();
+        CaravanUIUtility.AddPawnsSections(pawns, rows);
+        items.sections.Clear();
+        if (supplies == null)
+        {
+            items.AddSection(null, rows.Where(row => row.ThingDef.category != ThingCategory.Pawn));
+            return;
+        }
+
+        supplies.sections.Clear();
+        items.AddSection(null, rows.Where(row => CaravanUIUtility.GetTransferableCategory(row) == CaravanUIUtility.TransferableCategory.Item));
+        supplies.AddSection(null, rows.Where(row => CaravanUIUtility.GetTransferableCategory(row) == CaravanUIUtility.TransferableCategory.TravelSupplies));
+    }
+
+    internal static void Refresh(ISessionWithTransferables session, ref List<TransferableOneWay> rows, List<TransferableOneWay> fresh)
+    {
+        var previous = new Dictionary<Thing, TransferableOneWay>();
+        foreach (var row in rows)
+            if (row.AnyThing != null) previous.TryAdd(row.AnyThing, row);
+
+        bool changed = rows.Count != fresh.Count;
+        var retained = new Dictionary<Transferable, int>();
+        for (int i = 0; i < fresh.Count; i++)
+        {
+            var next = fresh[i];
+            if (next.AnyThing == null || !previous.TryGetValue(next.AnyThing, out var old))
+            {
+                next.ForceTo(0);
+                changed = true;
+                continue;
+            }
+
+            // Only keep quantities supplied by the same stacks, in vanilla transfer order.
+            int limit = TransferPlan.SharedCapacity(old.things, next.things, t => t.stackCount);
+            retained.Add(old, limit);
+            changed |= i >= rows.Count || rows[i] != old || !old.things.SequenceEqual(next.things);
+            old.things = next.things;
+            if (old.CountToTransfer > limit) old.ForceTo(limit);
+            fresh[i] = old;
+        }
+
+        MpTransferableReference.Discard(session, row => !retained.TryGetValue(row, out int limit) ||
+            new MpTransferableReference(session, row).EditedCount > limit);
+        if (changed) rows = fresh;
     }
 
     private static IEnumerable<(int, int, int)> Stock(List<TransferableOneWay> rows)

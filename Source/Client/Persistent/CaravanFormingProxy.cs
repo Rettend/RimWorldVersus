@@ -38,7 +38,12 @@ namespace Multiplayer.Client
                     Close();
                     return;
                 }
-                else if (session.uiDirty)
+                if (transferables != session.transferables)
+                {
+                    transferables = session.transferables;
+                    Persistent.LiveTransferables.BindWidgets(transferables, pawnsTransfer, itemsTransfer, travelSuppliesTransfer);
+                }
+                if (session.uiDirty)
                 {
                     RefreshDisplay();
                     startingTile = session.startingTile;

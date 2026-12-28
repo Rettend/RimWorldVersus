@@ -32,7 +32,12 @@ namespace Multiplayer.Client
                     Close();
                     return;
                 }
-                else if (session.uiDirty)
+                if (transferables != session.transferables)
+                {
+                    transferables = session.transferables;
+                    Persistent.LiveTransferables.BindWidgets(transferables, pawnsTransfer, itemsTransfer);
+                }
+                if (session.uiDirty)
                 {
                     CountToTransferChanged();
                     session.uiDirty = false;
