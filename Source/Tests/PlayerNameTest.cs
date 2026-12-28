@@ -254,6 +254,8 @@ public class PlayerNameTest
     [TestCase("Host", "gUEST", 0UL, false)]
     [TestCase("Guest", "Guest", 0UL, true)]
     [TestCase("OtherGame", "Fresh", 0UL, true)]
+    [TestCase("OtherGame", "Guest", 0UL, true)]
+    [TestCase("OtherGame", "gUEST", 0UL, false)]
     [TestCase("Host", "Fresh", 77UL, true)]
     public void RehostingCannotTakeAnotherColony(string previous, string name, ulong steamId, bool allowed)
     {

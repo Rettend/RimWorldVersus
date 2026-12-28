@@ -90,7 +90,9 @@ public class FactionOwnership(MultiplayerServer server)
     {
         if (previousName == host.Name) return true;
         var previous = host with { Name = previousName };
-        if (saved.Values.Any(o => !o.Retired && PlayerManager.SameName(o.Name, host.Name) && !o.Matches(previous)))
+        bool ownsColony = saved.Values.Any(o => o.Matches(previous));
+        if (saved.Values.Any(o => !o.Retired && PlayerManager.SameName(o.Name, host.Name) && !o.Matches(previous) &&
+                (ownsColony || !o.Matches(host))))
             return false;
 
         foreach (var (id, owner) in saved)
