@@ -228,7 +228,8 @@ public static class SharedMapFactionArrival
                     creatorName = creatorName,
                     factionId = faction.loadID,
                     mapId = map.uniqueID,
-                    center = center
+                    center = center,
+                    joinedTick = Find.TickManager.TicksGame
                 });
             }
             finally
@@ -240,6 +241,7 @@ public static class SharedMapFactionArrival
             changes = EstablishColony(faction, founder, relations);
             draft.RegisterXenotypes();
             ColonyAnimaTrees.Sprout(map);
+            ColonyExostrider.Place(map);
             creation?.Finish(faction);
         }
         catch (Exception exception)
@@ -472,6 +474,7 @@ public class SharedMapFactionStart : IExposable
     public int factionId;
     public int mapId;
     public IntVec3 center;
+    public int joinedTick;
 
     public void ExposeData()
     {
@@ -479,5 +482,6 @@ public class SharedMapFactionStart : IExposable
         Scribe_Values.Look(ref factionId, "factionId");
         Scribe_Values.Look(ref mapId, "mapId");
         Scribe_Values.Look(ref center, "center");
+        Scribe_Values.Look(ref joinedTick, "joinedTick");
     }
 }

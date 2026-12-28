@@ -70,19 +70,6 @@ internal static class ColonyGravEngine
     }
 }
 
-[HarmonyPatch(typeof(StorytellerComp_ImportantQuest), nameof(StorytellerComp_ImportantQuest.BeenGivenQuest), MethodType.Getter)]
-static class ImportantQuestPerColony
-{
-    static bool Prefix(StorytellerComp_ImportantQuest __instance, ref bool __result)
-    {
-        if (!ColonyGravEngine.Scoped) return true;
-        var def = __instance.Props.questDef;
-        __result = Find.QuestManager.QuestsListForReading.Any(quest => quest.root == def &&
-            (!quest.TryGetPlayerFaction(out var owner) || owner == Faction.OfPlayer));
-        return false;
-    }
-}
-
 [HarmonyPatch(typeof(GravshipUtility), nameof(GravshipUtility.GetPlayerGravEngine_NewTemp))]
 static class FindOwnGravEngine
 {
