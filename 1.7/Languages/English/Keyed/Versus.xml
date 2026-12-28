@@ -70,6 +70,7 @@
   <MpVersusBelongsTo>Belongs to {0}.</MpVersusBelongsTo>
   <MpVersusStellarchBusy>The stellarch is unavailable. You can accept this quest when the stellarch is free to visit.</MpVersusStellarchBusy>
   <MpVersusSharedMapInUse>Another player still uses this map.</MpVersusSharedMapInUse>
+  <MpVersusGravshipTravelling>Another gravship is launching or travelling. Wait until it has landed.</MpVersusGravshipTravelling>
   <MpCommsAllies>Allies</MpCommsAllies>
   <MpCommsEveryone>Everyone</MpCommsEveryone>
   <MpPingLook>Look here</MpPingLook>

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using Multiplayer.Client.Persistent;
@@ -21,14 +22,26 @@ static partial class ColonyProperty
         return Protected(inner is Building_GravEngine engine ? ColonyGravEngine.Owner(engine) : inner?.Faction, actor);
     }
 
-    internal static bool BlocksLaunch(Building_GravEngine engine) =>
-        PlayerRelations.Active && engine?.Map is { } map && !map.listerThings.AnyThingWithDef(ThingDefOf.GravAnchor) &&
-        FactionElimination.OtherColonyNeeds(map, TickPatch.currentExecutingCmdFaction ?? engine.Faction);
+    internal static string LaunchBlock(Building_GravEngine engine)
+    {
+        if (!PlayerRelations.Active || engine?.Map is not { } map) return null;
+        if (!map.listerThings.AnyThingWithDef(ThingDefOf.GravAnchor) &&
+            FactionElimination.OtherColonyNeeds(map, TickPatch.currentExecutingCmdFaction ?? engine.Faction))
+            return "MpVersusSharedMapInUse";
+        return OtherShipTravelling(map) ? "MpVersusGravshipTravelling" : null;
+    }
 
-    internal static bool Reject()
+    // The game tracks a single travelling ship, so a second one would replace it.
+    static bool OtherShipTravelling(Map map) =>
+        WorldComponent_GravshipController.CutsceneInProgress ||
+        Find.GravshipController?.landingMarker != null ||
+        Find.WorldObjects.AllWorldObjects.Any(o => o is Gravship) ||
+        Multiplayer.game.mapComps.Any(comp => comp.map != map && comp.sessionManager.AllSessions.Any(s => s is GravshipTravelSession));
+
+    internal static bool Reject(string reason = "MpVersusSharedMapInUse")
     {
         if (Multiplayer.InInterface || TickPatch.currentExecutingCmdIssuedBySelf)
-            Messages.Message("MpVersusSharedMapInUse".Translate(), MessageTypeDefOf.RejectInput, false);
+            Messages.Message(reason.Translate(), MessageTypeDefOf.RejectInput, false);
         return false;
     }
 }
@@ -107,8 +120,8 @@ static class SharedLaunchCheck
 {
     static void Postfix(Building_GravEngine __instance, ref AcceptanceReport __result)
     {
-        if (ColonyProperty.BlocksLaunch(__instance))
-            __result = "MpVersusSharedMapInUse".Translate();
+        if (ColonyProperty.LaunchBlock(__instance) is { } reason)
+            __result = reason.Translate();
     }
 }
 
@@ -131,17 +144,31 @@ static class SharedLaunchConfirmation
     {
         if (!PlayerRelations.Active || !Multiplayer.ExecutingCmds) return true;
         var engine = ((CompPilotConsole)console.GetValue(outer.GetValue(__instance))).engine;
-        if (!ColonyProperty.BlocksLaunch(engine)) return true;
+        if (ColonyProperty.LaunchBlock(engine) is not { } reason) return true;
 
         GravshipTravelUtils.CloseSessionAt(engine.Map.Tile);
         Find.World.renderer.wantedMode = WorldRenderMode.None;
         Find.TilePicker.StopTargetingInt();
-        return ColonyProperty.Reject();
+        return ColonyProperty.Reject(reason);
     }
 }
 
 [HarmonyPatch(typeof(WorldComponent_GravshipController), nameof(WorldComponent_GravshipController.InitiateTakeoff))]
 static class SharedTakeoffCheck
 {
-    static bool Prefix(Building_GravEngine engine) => !ColonyProperty.BlocksLaunch(engine) || ColonyProperty.Reject();
+    static bool Prefix(Building_GravEngine engine) =>
+        ColonyProperty.LaunchBlock(engine) is not { } reason || ColonyProperty.Reject(reason);
+}
+
+[HarmonyPatch(typeof(RitualOutcomeEffectWorker_GravshipLaunch), nameof(RitualOutcomeEffectWorker_GravshipLaunch.Apply))]
+static class SharedLaunchRitualCheck
+{
+    static bool Prefix(float progress, LordJob_Ritual jobRitual)
+    {
+        if (progress < 1f || jobRitual.selectedTarget.Thing?.TryGetComp<CompPilotConsole>()?.engine is not { } engine ||
+            ColonyProperty.LaunchBlock(engine) is not { } reason) return true;
+        if (engine.Faction == Multiplayer.RealPlayerFaction)
+            Messages.Message(reason.Translate(), MessageTypeDefOf.RejectInput, false);
+        return false;
+    }
 }

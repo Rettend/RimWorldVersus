@@ -97,6 +97,7 @@ Stored items go to whoever owns the storage. Other items stay with the colony th
 - Each colony gets its own quest for a grav engine.
 - When someone joins, an extra anima tree and an ancient exostrider wreck appear on the map. They don't belong to anyone.
 - A gravship can't launch from a shared map unless there's a grav anchor, because launching would remove the map for everyone.
+- Every colony can have its own gravship, but only one can travel at a time. The next one can launch after it has landed.
 
 ## Time and pausing
 
