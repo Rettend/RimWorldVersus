@@ -40,34 +40,29 @@ foreach (var type in mp.GetTypes().Concat(Assembly.LoadFrom(dirs[1] + "/Multipla
         {
             Console.WriteLine($"TARGET {type.FullName} {target.DeclaringType.FullName} {target.Name} {target}");
             foreach (var patch in methods.Where(x => x.Name is "Prefix" or "Postfix" or "Finalizer"))
-            foreach (var arg in patch.GetParameters())
-            {
-                if (arg.Name.StartsWith("___") ? AccessTools.Field(target.DeclaringType, arg.Name[3..]) == null :
-                    !arg.Name.StartsWith("__") && !target.GetParameters().Any(b => b.Name == arg.Name) &&
-                    !(patch.Name == "Postfix" && patch.ReturnType != typeof(void) && arg.Position == 0) &&
-                    !arg.IsDefined(typeof(HarmonyArgument)))
-                    Fail($"ARG {type.FullName} {target.Name} {patch.Name} {arg}");
-            }
+                CheckArguments(type, target, patch);
 
             foreach (var tr in methods.Where(x => x.Name == "Transpiler" || x.IsDefined(typeof(HarmonyTranspiler))))
-            {
-                try
-                {
-                    var il = PatchProcessor.GetOriginalInstructions(target, out ILGenerator gen);
-                    string Sig(CodeInstruction c) => c.opcode + " " + c.operand;
-                    var old = il.Select(Sig).ToList();
-                    var parameters = tr.GetParameters().Select(a => a.ParameterType == typeof(ILGenerator) ? (object)gen :
-                        typeof(MethodBase).IsAssignableFrom(a.ParameterType) ? target : il).ToArray();
-                    var output = ((IEnumerable<CodeInstruction>)tr.Invoke(null, parameters)).Select(Sig).ToList();
-                    var detail = $"{type.FullName} {target.Name} {old.Count} {output.Count}";
-                    if (output.SequenceEqual(old)) Fail("SAME " + detail);
-                    else Console.WriteLine("IL " + detail);
-                }
-                catch (Exception ex) { Fail($"ILFAIL {type.FullName} {target.Name} {ex.GetBaseException()}"); }
-            }
+                CheckIL(type, target, tr);
         }
     }
     catch (Exception ex) { Fail($"FAIL {type.FullName} {ex.GetBaseException()}"); }
+}
+
+var mpPatch = mp.GetType("Multiplayer.Client.MpPatch", true);
+var methodProperty = mpPatch.GetProperty("Method");
+foreach (var type in mp.GetTypes())
+foreach (var patch in type.GetMethods(flags))
+foreach (var attr in patch.GetCustomAttributes(mpPatch, false))
+{
+    try
+    {
+        var target = (MethodBase)methodProperty.GetValue(attr);
+        Console.WriteLine($"MP {type.FullName} {patch.Name} {target.DeclaringType.FullName} {target.Name}");
+        if (attr.GetType().Name == "MpTranspiler") CheckIL(type, target, patch);
+        else CheckArguments(type, target, patch);
+    }
+    catch (Exception ex) { Fail($"FAIL {type.FullName} {patch.Name} {ex.GetBaseException()}"); }
 }
 
 if (args.Length == 3) ModMetadata.Check(mp, args[1], args[2]);
@@ -75,6 +70,35 @@ LongMethods.Check(mp);
 var caravan = GrowthSessions.Check(game, mp);
 ModPolicies.Check(game, mp, caravan);
 CleaningLists.Check(game, mp);
+
+void CheckArguments(Type type, MethodBase target, MethodInfo patch)
+{
+    foreach (var arg in patch.GetParameters())
+    {
+        if (arg.Name.StartsWith("___") ? AccessTools.Field(target.DeclaringType, arg.Name[3..]) == null :
+            !arg.Name.StartsWith("__") && !target.GetParameters().Any(b => b.Name == arg.Name) &&
+            !(patch.Name == "Postfix" && patch.ReturnType != typeof(void) && arg.Position == 0) &&
+            !arg.IsDefined(typeof(HarmonyArgument)))
+            Fail($"ARG {type.FullName} {target.Name} {patch.Name} {arg}");
+    }
+}
+
+void CheckIL(Type type, MethodBase target, MethodInfo tr)
+{
+    try
+    {
+        var il = PatchProcessor.GetOriginalInstructions(target, out ILGenerator gen);
+        string Sig(CodeInstruction c) => c.opcode + " " + c.operand;
+        var old = il.Select(Sig).ToList();
+        var parameters = tr.GetParameters().Select(a => a.ParameterType == typeof(ILGenerator) ? (object)gen :
+            typeof(MethodBase).IsAssignableFrom(a.ParameterType) ? target : il).ToArray();
+        var output = ((IEnumerable<CodeInstruction>)tr.Invoke(null, parameters)).Select(Sig).ToList();
+        var detail = $"{type.FullName} {target.Name} {old.Count} {output.Count}";
+        if (output.SequenceEqual(old)) Fail("SAME " + detail);
+        else Console.WriteLine("IL " + detail);
+    }
+    catch (Exception ex) { Fail($"ILFAIL {type.FullName} {target.Name} {ex.GetBaseException()}"); }
+}
 
 MethodBase Original(MemberInfo member)
 {
