@@ -44,7 +44,7 @@ internal static class Pharmacist
         plan.Add(tab, "DoWindowContents", "Void(Rect)", nameof(Draw), nameof(Send), nameof(Restore));
         plan.Add(tab, "CreateMedicalCareSelectionFloatMenu", "Void(Action`1)", nameof(Menu));
         plan.Add(hooks + "HealthAIUtility_Patch", "FindBestMedicine_Override", "static Boolean(Pawn,Pawn,Boolean,Thing&)",
-            nameof(Begin), finalizer: nameof(End));
+            nameof(Medicine), finalizer: nameof(End));
         plan.Add(hooks + "HealthAIUtility_Patch", "ShouldEverReceiveMedicalCareFromPlayer_Postfix", "static Void(Pawn,Boolean&)",
             nameof(Begin), finalizer: nameof(End));
         plan.Add(hooks + "WorkGiver_DoBill_GetMedicalCareCategory", "Prefix", "static Boolean(Thing,MedicalCareCategory&)",
@@ -70,6 +70,8 @@ internal static class Pharmacist
         current.baseline ??= care.GetValue(null);
         return owner != null && current.tables.TryGetValue(owner.loadID, out var saved) ? saved : current.baseline;
     }
+
+    private static void Medicine(Pawn __1, out (Map map, object previous) __state) => Begin(__1, out __state);
 
     private static void Begin(Thing __0, out (Map map, object previous) __state)
     {
