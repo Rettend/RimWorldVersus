@@ -201,7 +201,8 @@ namespace Multiplayer.Client.Persistent
     [HarmonyPatch(typeof(Dialog_BeginRitual), nameof(Dialog_BeginRitual.PostOpen))]
     static class PreventRepeatedRitualPostOpenCalls
     {
-        static bool Prefix() => Multiplayer.Client == null || Multiplayer.ExecutingCmds;
+        static bool Prefix(Dialog_BeginRitual __instance) =>
+            Multiplayer.Client == null || __instance is not RitualBeginProxy;
     }
 
 

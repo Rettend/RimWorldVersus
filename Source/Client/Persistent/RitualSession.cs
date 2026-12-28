@@ -1,10 +1,12 @@
-﻿using Multiplayer.API;
+using System.Linq;
+using Multiplayer.API;
 using RimWorld;
 using Verse;
+using Verse.AI.Group;
 
 namespace Multiplayer.Client.Persistent;
 
-public class RitualSession : SemiPersistentSession
+public class RitualSession : SemiPersistentSession, ITickingSession
 {
     public Map map;
     public RitualData data;
@@ -32,6 +34,88 @@ public class RitualSession : SemiPersistentSession
         map.MpComp().sessionManager.RemoveSession(this);
     }
 
+    private bool Present(Pawn pawn) => pawn is { Spawned: true, Dead: false } && pawn.Map == map;
+
+    private bool Available()
+    {
+        if (data?.assignments == null || !data.target.IsValid || data.target.Map != map ||
+            data.target.Thing is { Spawned: false } || data.organizer != null && !Present(data.organizer) ||
+            Factions.PlayerRelations.Active && (!Factions.CommandTarget.Allowed(data.target.Thing, owner) ||
+                !Factions.CommandTarget.Allowed(data.organizer, owner)) ||
+            !data.assignments.AllCandidatePawns.All(Present)) return false;
+
+        if (data.obligation != null && (!data.obligation.StillValid ||
+            data.ritual?.activeObligations?.Contains(data.obligation) != true)) return false;
+
+        if (data.ritual == null && data.outcome == RitualOutcomeEffectDefOf.BestowingCeremony)
+            return data.organizer?.GetLord() is { CurLordToil: LordToil_BestowingCeremony_Wait,
+                LordJob: LordJob_BestowingCeremony job } && !job.ceremonyStarted &&
+                job.bestower == data.organizer && Present(job.target) && job.target.Faction == owner &&
+                job.targetSpot.ToTargetInfo(map) == data.target;
+
+        return data.ritual?.behavior != null && (data.ritual.ideo == null ||
+            data.ritual.ideo.PreceptsListForReading.Contains(data.ritual));
+    }
+
+    public void Tick()
+    {
+        if (data?.isGravshipRitual != true && !Available()) Remove();
+    }
+
+    private RitualRoleAssignments Revalidate()
+    {
+        if (!Available()) return null;
+        var old = data.assignments;
+        var ritual = data.ritual;
+        if (ritual != null)
+        {
+            if (data.organizer != null && GatheringsUtility.AnyLordJobPreventsNewRituals(map) ||
+                ritual.behavior.CanStartRitualNow(data.target, ritual, old.selectedPawn, old.ForcedRolesForReading) != null ||
+                !ritual.behavior.CanExecuteOn(data.target, data.obligation) ||
+                ritual.abilityOnCooldownUntilTick > Find.TickManager.TicksGame ||
+                ritual.obligationTargetFilter != null && !ritual.CanUseTarget(data.target, data.obligation).canUse ||
+                data.organizer != null && ritual.targetFilter != null &&
+                    !ritual.targetFilter.CanStart(data.organizer, data.target, out _)) return null;
+        }
+        else
+        {
+            var job = (LordJob_BestowingCeremony)data.organizer.GetLord().LordJob;
+            if (job.target.GetLord() != null || !job.GetSpot().IsValid || job.target.royalty == null ||
+                !old.Participants.Contains(job.target) || !LordJob_BestowingCeremony.TryGetUsableSpotAdjacentToBestower(job.bestower).IsValid ||
+                !JobDriver_BestowingCeremony.AnalyzeThroneRoom(job.bestower, job.target)) return null;
+        }
+
+        if (old.ExtraRequiredPawnsForReading.Any(p => !Present(p))) return null;
+        var current = Dialog_BeginRitual.CreateRitualRoleAssignments(ritual, data.target, map, null,
+            old.ExtraRequiredPawnsForReading.Where(p => !old.Forced(p)).ToList(), old.ForcedRolesForReading, old.selectedPawn);
+        foreach (var pawn in old.Participants)
+        {
+            if (!current.AllCandidatePawns.Contains(pawn) ||
+                Factions.PlayerRelations.Active && !Factions.SendablePawns.Allowed(pawn, owner) ||
+                pawn.GetLord() != null && (ritual != null || pawn != data.organizer)) return null;
+        }
+
+        foreach (var role in old.AllRolesForReading)
+            foreach (var pawn in old.AssignedPawns(role))
+            {
+                if (!Present(pawn) || !current.AllCandidatePawns.Contains(pawn)) return null;
+                if (old.Forced(pawn))
+                {
+                    if (current.PawnNotAssignableReason(pawn, role) != null) return null;
+                }
+                else if (!current.TryAssign(pawn, role, out _)) return null;
+            }
+        foreach (var pawn in old.SpectatorsForReading)
+            if (!Present(pawn) || !current.AllCandidatePawns.Contains(pawn) || !current.TryAssignSpectate(pawn)) return null;
+        if (old.RoleChangeSelection is { } selection && (!selection.active ||
+            !old.Participants.Any(pawn => old.RoleForPawn(pawn) is RitualRoleIdeoRoleChanger &&
+                selection.RequirementsMet(pawn)))) return null;
+        current.SetRoleChangeSelection(old.RoleChangeSelection);
+
+        var dialog = new Dialog_BeginRitual(current, ritual, data.target, data.outcome) { map = map, obligation = data.obligation };
+        return dialog.CanBegin ? current : null;
+    }
+
     [SyncMethod]
     public void Start()
     {
@@ -47,7 +131,8 @@ public class RitualSession : SemiPersistentSession
             else Log.Error($"Gravship ritual is using an incorrect ritual behavior. Expected {nameof(RitualBehaviorWorker_GravshipLaunch)} (or its subtype), received: {(data.ritual.behavior?.GetType()).ToStringSafe()}");
         }
 
-        if (data.action != null && data.action(data.assignments))
+        var current = data.isGravshipRitual ? data.assignments : Revalidate();
+        if (current == null || data.action == null || data.action(current))
             Remove();
     }
 
@@ -92,7 +177,7 @@ public class RitualSession : SemiPersistentSession
         }
     }
 
-    public override bool IsCurrentlyPausing(Map map) => map == this.map;
+    public override bool IsCurrentlyPausing(Map map) => data.isGravshipRitual && map == this.map;
 
     public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
     {
