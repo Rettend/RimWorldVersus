@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
 using Multiplayer.API;
+using Multiplayer.Client.Factions;
 using Multiplayer.Client.Persistent;
 using Multiplayer.Client.Util;
 using RimWorld;
@@ -187,6 +189,82 @@ namespace Multiplayer.Client.Patches
             if (Multiplayer.Client == null || !__runOriginal) return;
 
             GravshipTravelUtils.StartFreeze();
+        }
+    }
+
+    // Cutscenes end in a frame update, but abandoning the map and landing mishaps are part of the simulation.
+    [HarmonyPatch(typeof(WorldComponent_GravshipController), nameof(WorldComponent_GravshipController.WorldComponentUpdate))]
+    static class GravshipCutsceneEndSimulation
+    {
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> insts)
+        {
+            var takeoff = AccessTools.Method(typeof(WorldComponent_GravshipController), nameof(WorldComponent_GravshipController.TakeoffEnded));
+            var landing = AccessTools.Method(typeof(WorldComponent_GravshipController), nameof(WorldComponent_GravshipController.LandingEnded));
+            int replaced = 0;
+            foreach (var inst in insts)
+            {
+                if (inst.Calls(takeoff) || inst.Calls(landing))
+                {
+                    inst.operand = AccessTools.Method(typeof(GravshipCutsceneEndSimulation), inst.Calls(takeoff) ? nameof(EndTakeoff) : nameof(EndLanding));
+                    inst.opcode = OpCodes.Call;
+                    replaced++;
+                }
+                yield return inst;
+            }
+            if (replaced != 2)
+                throw new InvalidOperationException($"Expected two gravship cutscene endings, found {replaced}.");
+        }
+
+        static void EndTakeoff(WorldComponent_GravshipController controller) => Run(controller, controller.TakeoffEnded);
+        static void EndLanding(WorldComponent_GravshipController controller) => Run(controller, controller.LandingEnded);
+
+        static void Run(WorldComponent_GravshipController controller, Action end)
+        {
+            if (Multiplayer.Client == null)
+            {
+                end();
+                return;
+            }
+
+            var engine = controller.gravship.Engine;
+            var ticks = Find.TickManager;
+            var (game, start) = (ticks.ticksGameInt, ticks.gameStartAbsTick);
+            if (controller.map?.AsyncTime() is { } time)
+                (ticks.ticksGameInt, ticks.gameStartAbsTick) = (time.mapTicks, time.GameStartAbsTick);
+            try
+            {
+                SeedLongEvents.Wrap(LongEventSimulation.Wrap(end, PlayerRelations.Active ? engine.Faction : null), Seed(engine))();
+            }
+            finally
+            {
+                (ticks.ticksGameInt, ticks.gameStartAbsTick) = (game, start);
+            }
+        }
+
+        internal static int Seed(Building_GravEngine engine) =>
+            Gen.HashCombineInt(engine.thingIDNumber, Multiplayer.AsyncWorldTime.worldTicks);
+    }
+
+    [HarmonyPatch]
+    static class SeedGravshipMove
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(WorldComponent_GravshipController), nameof(WorldComponent_GravshipController.RemoveGravshipFromMap));
+            yield return AccessTools.Method(typeof(WorldComponent_GravshipController), nameof(WorldComponent_GravshipController.PlaceGravship));
+        }
+
+        static void Prefix(object __0, ref bool __state)
+        {
+            var engine = __0 as Building_GravEngine ?? (__0 as Gravship)?.Engine;
+            if (Multiplayer.Client == null || engine == null) return;
+            Rand.PushState(GravshipCutsceneEndSimulation.Seed(engine));
+            __state = true;
+        }
+
+        static void Finalizer(bool __state)
+        {
+            if (__state) Rand.PopState();
         }
     }
 

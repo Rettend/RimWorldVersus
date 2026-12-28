@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Text;
 
 using UnityEngine;
 using Verse;
@@ -317,20 +318,47 @@ static class SettlementRelationGizmo
 [HarmonyPatch(typeof(SettlementDefeatUtility), nameof(SettlementDefeatUtility.CheckDefeated))]
 static class CheckDefeatedPatch
 {
-    static bool Prefix(Settlement factionBase, ref FactionMapScope __state)
+    internal sealed record Raid(Map map, FactionMapScope scope, Faction[] helpers);
+
+    static bool Prefix(Settlement factionBase, ref Raid __state)
     {
         if (factionBase.Faction is { IsPlayer: true }) return false;
         if (!PlayerRelations.Active || factionBase.Map is not { } map) return true;
 
         // Vanilla destroys the base once. Credit the largest raiding party, breaking ties by faction ID.
-        var raider = Battlefield.Raiders(map, factionBase.Faction)
-            .OrderByDescending(f => map.mapPawns.FreeHumanlikesSpawnedOfFaction(f).Count).FirstOrDefault();
-        if (raider == null) return false;
-        __state = new FactionMapScope(map, raider);
+        var raiders = Battlefield.Raiders(map, factionBase.Faction)
+            .OrderByDescending(f => map.mapPawns.FreeHumanlikesSpawnedOfFaction(f).Count).ToArray();
+        if (raiders.Length == 0) return false;
+        __state = new Raid(map, new FactionMapScope(map, raiders[0]), raiders.Skip(1).OrderBy(f => f.loadID).ToArray());
         return true;
     }
 
-    static void Finalizer(FactionMapScope __state) => __state?.Dispose();
+    static void Postfix(Settlement factionBase, Raid __state)
+    {
+        if (__state == null || !factionBase.Destroyed) return;
+        foreach (var helper in __state.helpers)
+            using (new FactionMapScope(__state.map, helper))
+                Reward(factionBase);
+    }
+
+    static void Reward(Settlement factionBase)
+    {
+        var text = new StringBuilder("LetterFactionBaseDefeatedNoRaids".Translate(factionBase.Label));
+        if (factionBase.Faction.defeated)
+            text.Append("\n\n" + "LetterFactionBaseDefeated_FactionDestroyed".Translate(factionBase.Faction.Name));
+        foreach (var other in Find.FactionManager.AllFactions)
+        {
+            if (other.Hidden || other.IsPlayer || other == factionBase.Faction || !other.HostileTo(factionBase.Faction)) continue;
+            var before = other.PlayerRelationKind;
+            Faction.OfPlayer.TryAffectGoodwillWith(other, 20, canSendMessage: false, canSendHostilityLetter: false, HistoryEventDefOf.DestroyedEnemyBase);
+            text.Append("\n\n" + "RelationsWith".Translate(other.Name) + ": " + 20.ToStringWithSign());
+            other.TryAppendRelationKindChangedInfo(text, before, other.PlayerRelationKind);
+        }
+        Find.LetterStack.ReceiveLetter("LetterLabelFactionBaseDefeated".Translate(), text.ToString(), LetterDefOf.PositiveEvent,
+            new GlobalTargetInfo(factionBase.Tile), factionBase.Faction);
+    }
+
+    static void Finalizer(Raid __state) => __state?.scope.Dispose();
 }
 
 [HarmonyPatch(typeof(MapParent), nameof(MapParent.CheckRemoveMapNow))]
