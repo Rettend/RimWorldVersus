@@ -132,7 +132,8 @@ internal static class CaravanFormation
         if (!Multiplayer.ShouldSync) return false;
         var proxy = dialog as CaravanFormingProxy;
         var session = proxy?.Session;
-        if (session == null && !Controls(lord, Multiplayer.RealPlayerFaction)) return false;
+        if (session == null && (!Controls(lord, Multiplayer.RealPlayerFaction) ||
+            lord.CurLordToil is LordToil_PrepareCaravan_Pause)) return false;
         proxy?.Close();
         Pick(map, edge, cell =>
         {
@@ -178,6 +179,7 @@ internal static class CaravanFormation
     private static void Move(Lord lord, IntVec3 cell, bool edge)
     {
         if (exit == null || !Controls(lord, TickPatch.currentExecutingCmdFaction) || !Valid(cell, lord.Map, edge) ||
+            lord.CurLordToil is LordToil_PrepareCaravan_Pause ||
             !edge && lord.CurLordToil is LordToil_PrepareCaravan_Leave ||
             lord.ownedPawns.Any(p => p.IsColonist && !p.Downed && !p.CanReach(cell, PathEndMode.Touch, Danger.Deadly))) return;
         try
