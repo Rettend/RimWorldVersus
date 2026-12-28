@@ -29,7 +29,9 @@ internal static class PlayerNameField
 
     internal static void Confirm(string name)
     {
-        if (Multiplayer.username == name && Multiplayer.settings.lastMultiplayerName == name) return;
+        if (Multiplayer.arbiterInstance) return;
+        if (Multiplayer.username == name && Multiplayer.settings.username == name && Multiplayer.settings.lastMultiplayerName == name)
+            return;
         Multiplayer.settings.lastMultiplayerName = name;
         Save(name);
     }

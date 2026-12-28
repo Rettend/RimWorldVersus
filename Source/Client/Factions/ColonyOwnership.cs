@@ -58,16 +58,28 @@ public class ColonyOwnership(World world) : WorldComponent(world)
         return previous.Select(e => e.factionId).ToList();
     }
 
+    private Dictionary<int, ColonyOwner> SavedOwners()
+    {
+        var saved = new Dictionary<int, ColonyOwner>();
+        foreach (var entry in owners)
+            saved.TryAdd(entry.factionId, entry.Owner);
+        foreach (var start in Find.World.GetComponent<SharedMapFactionStarts>().starts)
+            if (start.creatorName != null)
+                saved.TryAdd(start.factionId, new ColonyOwner(start.creatorName, 0));
+        return saved;
+    }
+
+    internal bool TryRenameHost(ColonyOwner host, string previousName) =>
+        FactionOwnership.TryRenameHost(SavedOwners(), host, previousName, Rename);
+
     internal void InitializeHost(MultiplayerServer server, ColonyOwner host)
     {
-        var starts = Find.World.GetComponent<SharedMapFactionStarts>().starts;
+        var saved = SavedOwners();
         foreach (var faction in Find.FactionManager.AllFactions.Where(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction))
         {
             int id = faction.loadID;
-            var saved = owners.Find(entry => entry.factionId == id);
-            var creator = starts.Find(entry => entry.factionId == id)?.creatorName;
-            var owner = saved?.Owner ?? (creator != null ? new ColonyOwner(creator, 0) :
-                id == server.worldData.hostFactionId ? host : new ColonyOwner("", 0));
+            if (!saved.TryGetValue(id, out var owner))
+                owner = id == server.worldData.hostFactionId ? host : new ColonyOwner("", 0);
             if (owner.Matches(host) && host.SteamId != 0)
                 owner = host;
             Set(id, owner);

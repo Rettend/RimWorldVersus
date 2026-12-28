@@ -21,6 +21,9 @@ namespace Multiplayer.Client
 {
     public static class HostUtil
     {
+        internal static ColonyOwner HostOwner(string name) =>
+            new(name, SteamManager.Initialized ? (ulong)SteamUser.GetSteamID() : 0);
+
         // Host entry points:
         // - singleplayer save, server browser
         // - singleplayer save, ingame
@@ -44,7 +47,7 @@ namespace Multiplayer.Client
             if (settings.multifaction)
             {
                 var server = Multiplayer.LocalServer;
-                var host = new ColonyOwner(Multiplayer.username, SteamManager.Initialized ? (ulong)SteamUser.GetSteamID() : 0);
+                var host = HostOwner(Multiplayer.username);
                 ColonyOwnership.Instance.InitializeHost(server, host);
                 Multiplayer.session.myFactionId = server.factions.Home(host);
                 Multiplayer.game.ChangeRealPlayerFaction(Multiplayer.session.myFactionId);
@@ -217,6 +220,7 @@ namespace Multiplayer.Client
             server.playerManager.MakeHost(player);
             // Normally set during ClientJoiningState, but when hosting we skip straight through to the playing state.
             Multiplayer.session.playerId = player.id;
+            PlayerNameField.Confirm(player.Username);
         }
 
         private static void StartLocalServer()

@@ -85,6 +85,20 @@ public class FactionOwnership(MultiplayerServer server)
     internal bool Reserved(string name, ColonyOwner player) =>
         owners.Values.Concat(pending.Values).Any(o => !o.Retired && !o.Matches(player) && PlayerManager.SameName(o.Name, name));
 
+    public static bool TryRenameHost(IReadOnlyDictionary<int, ColonyOwner> saved, ColonyOwner host,
+        string previousName, System.Action<int, ColonyOwner, string> rename)
+    {
+        if (previousName == host.Name) return true;
+        var previous = host with { Name = previousName };
+        if (saved.Values.Any(o => !o.Retired && PlayerManager.SameName(o.Name, host.Name) && !o.Matches(previous)))
+            return false;
+
+        foreach (var (id, owner) in saved)
+            if (owner.Name == previousName && owner.Matches(previous))
+                rename(id, owner with { Name = host.Name }, previousName);
+        return true;
+    }
+
     internal void RenameOnJoin(ServerPlayer player, string previousName)
     {
         var previous = new ColonyOwner(previousName, player.steamId);
