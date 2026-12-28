@@ -112,7 +112,7 @@ foreach ($mod in $mods) {
     try { $actual = Fingerprint $target } catch [System.Management.Automation.RuntimeException] { $actual = 'unreadable' }
     $last = "$root\$id.installed"
     $known = [IO.File]::Exists($last) -and [IO.File]::ReadAllText($last) -eq $actual
-    if (($key -eq 'Versus' -or !$Update) -and ($actual -eq $expected[$key] -or ($key -ne 'Versus' -and $known))) { continue }
+    if (($key -eq 'Versus' -or !$Update) -and ($actual -eq $expected[$key] -or ($key -notin 'Versus','versus.local.vtetextures' -and $known))) { continue }
     $todo += $mod
     if ($key -ne 'Versus' -and ($Update -or ![IO.File]::Exists("$steam\$id.ready") -or ![IO.File]::Exists("$cache\$id\About\About.xml"))) {
         $downloads += $id
@@ -136,6 +136,8 @@ foreach ($mod in $todo) {
         Copy-Item -LiteralPath "$PSScriptRoot\TexturesAbout.xml" -Destination "$temp\About\About.xml"
         Copy-Item -LiteralPath "$cache\$id\LICENSE" -Destination $temp
         foreach ($part in 'Textures','1.6\Textures') { Copy-Tree "$cache\$id\$part" "$temp\Textures" @('*.png') }
+        foreach ($part in '1.6\Patches','1.6\LoadFolders\ReGrowthCore\Patches') { Copy-Tree "$cache\$id\$part" "$temp\Patches" @('*.xml','/XD','ModSettings') }
+        Copy-Item -LiteralPath "$PSScriptRoot\TexturesPatch.xml" -Destination "$temp\Patches\Versus.xml"
     } else {
         $options = @()
         if ($id -eq '2917732219') { $options = @('/XF',"$cache\$id\1.7\Assemblies\0Harmony.dll") }

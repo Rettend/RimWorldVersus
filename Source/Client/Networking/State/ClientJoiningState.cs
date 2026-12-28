@@ -45,7 +45,7 @@ namespace Multiplayer.Client
             }
             else
             {
-                connection.Send(new ClientUsernamePacket(username));
+                connection.Send(PlayerNameField.JoinPacket(username));
             }
         }
 

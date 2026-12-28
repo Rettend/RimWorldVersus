@@ -73,6 +73,37 @@ public class StandalonePersistenceTest
     }
 
     [Test]
+    public void RestoresRenameAfterTheLastWorldSnapshot()
+    {
+        var persistence = new StandalonePersistence(tempDir);
+        var server = MultiplayerServer.instance = new MultiplayerServer(new ServerSettings { multifaction = true })
+        {
+            IsStandaloneServer = true
+        };
+        using var buffer = new MemoryStream();
+        using (var gzip = new System.IO.Compression.GZipStream(buffer, System.IO.Compression.CompressionMode.Compress, true))
+            gzip.Write("<savegame><versusColonyOwners><li><factionId>10</factionId><name>Before</name></li></versusColonyOwners></savegame>"u8);
+        server.worldData.savedGame = buffer.ToArray();
+        persistence.EnsureDirectories();
+        var infoPath = Path.Combine(persistence.SavedDir, "info.xml");
+        File.WriteAllBytes(infoPath, ReplayInfo.Write(new ReplayInfo { protocol = 17009, name = "Legacy" }));
+        var owner = new ColonyOwner("Before", 0);
+        server.factions.owners[10] = owner;
+        server.worldData.hostFactionId = 10;
+        server.worldData.spectatorFactionId = 11;
+        var returning = server.playerManager.OnConnected(new DummyConnection("After"));
+        server.playerManager.OnJoin(returning, "Before");
+        Assert.That(returning.FactionId, Is.EqualTo(10));
+        persistence.WriteJoinPoint(server.worldData, 10);
+        var loaded = MultiplayerServer.instance = new MultiplayerServer(server.settings) { IsStandaloneServer = true };
+        var info = persistence.LoadInto(loaded);
+        Assert.That(info?.protocol, Is.EqualTo(MpVersion.Protocol));
+        Assert.That(info?.name, Is.EqualTo("Legacy"));
+        Assert.That(loaded.factions.Home(new ColonyOwner("After", 0)), Is.EqualTo(10));
+        Assert.That(loaded.factions.Home(owner), Is.EqualTo(loaded.worldData.spectatorFactionId));
+    }
+
+    [Test]
     public void RestoresSavedOwnersAndLaterTransfersBeforeFirstConnection()
     {
         var persistence = new StandalonePersistence(tempDir);

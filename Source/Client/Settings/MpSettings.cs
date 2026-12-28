@@ -11,6 +11,7 @@ namespace Multiplayer.Client
     public class MpSettings : ModSettings
     {
         public string username;
+        public string lastMultiplayerName;
         public bool showCursors = true;
         public bool autoAcceptSteam;
         public bool transparentChat = true;
@@ -58,6 +59,7 @@ namespace Multiplayer.Client
             // Remember to mirror the default values
 
             Scribe_Values.Look(ref username, "username");
+            Scribe_Values.Look(ref lastMultiplayerName, "lastMultiplayerName", username, forceSave: true);
             Scribe_Values.Look(ref showCursors, "showCursors", true);
             Scribe_Values.Look(ref autoAcceptSteam, "autoAcceptSteam");
             Scribe_Values.Look(ref transparentChat, "transparentChat", true);

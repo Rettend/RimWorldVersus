@@ -36,6 +36,7 @@ public abstract class AbstractTextInputWindow : Window
         }
         else
         {
+            GUI.SetNextControlName("RenameField");
             string text = Widgets.TextField(new Rect(0, 25 + 15f, inRect.width, 35f), curText);
             if ((curText != text || !opened) && Validate(text))
                 curText = text;

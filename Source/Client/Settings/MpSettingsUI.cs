@@ -234,24 +234,30 @@ public static class MpSettingsUI
         return false;
     }
 
-    const string UsernameField = "UsernameField";
+    private static string nameDraft;
+    private static int? draftWindow;
 
     private static void DoUsernameField(MpSettings settings, Listing_Standard listing)
     {
-        GUI.SetNextControlName(UsernameField);
-
-        var prevField = settings.username;
-        var fieldStr = listing.TextEntryLabeled("MpUsernameSetting".Translate() + ":  ", settings.username);
-
-        if (prevField != fieldStr && fieldStr.Length <= 15 && MultiplayerServer.UsernamePattern.IsMatch(fieldStr))
+        var enabled = GUI.enabled;
+        var window = Find.WindowStack.focusedWindow?.ID;
+        if (nameDraft == null || Multiplayer.Client != null || draftWindow != window)
         {
-            settings.username = fieldStr;
-            Multiplayer.username = fieldStr;
+            draftWindow = window;
+            nameDraft = Multiplayer.username;
         }
-
-        // Don't allow changing the username while playing
-        if (Multiplayer.Client != null && GUI.GetNameOfFocusedControl() == UsernameField)
-            UI.UnfocusCurrentControl();
+        GUI.enabled = enabled && Multiplayer.Client == null;
+        try { nameDraft = PlayerNameField.Draw(listing.GetRect(30f), nameDraft, 95f); }
+        finally { GUI.enabled = enabled; }
+        listing.Gap(listing.verticalSpacing);
+        if (Multiplayer.Client != null) return;
+        if (MultiplayerServer.ValidateUsername(nameDraft) != null)
+        {
+            using (MpStyle.Set(ColorLibrary.RedReadable))
+                listing.Label("MpVersusInvalidName".Translate());
+        }
+        else if (nameDraft != Multiplayer.username)
+            settings.username = Multiplayer.username = nameDraft;
     }
 
     private static void DoHideOtherPlayersInColonistBarField(MpSettings settings, Listing_Standard listing)

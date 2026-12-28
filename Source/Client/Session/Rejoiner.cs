@@ -11,6 +11,7 @@ public static class Rejoiner
     public static void ReturnToEntry(Action onFinished)
     {
         LongEventHandler.ClearQueuedEvents();
+        SaveLoad.QueueDisposeGame();
         LongEventHandler.QueueLongEvent(() =>
         {
             MemoryUtility.ClearAllMapsAndWorld();

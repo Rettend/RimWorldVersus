@@ -23,6 +23,7 @@ namespace Multiplayer.Client
 {
     public class ServerBrowser : Window
     {
+        private string playerName = Multiplayer.username;
         private LanListener lanListener;
 
         public override Vector2 InitialSize => new(800f, 500f);
@@ -73,6 +74,9 @@ namespace Multiplayer.Client
             inRect.yMin += 35f;
 
             TabDrawer.DrawTabs(inRect, tabs);
+
+            playerName = PlayerNameField.Draw(new Rect(inRect.center.x - 210f, inRect.yMin + 10f, 310f, 30f), playerName, 110f);
+            inRect.yMin += 45f;
 
             GUI.BeginGroup(new Rect(0, inRect.yMin, inRect.width, inRect.height));
             {
@@ -264,7 +268,7 @@ namespace Multiplayer.Client
                 {
                     CheckGameVersionAndMods(
                         file,
-                        () => { Close(false); Find.WindowStack.Add(new HostWindow(file) { returnToServerBrowser = true }); }
+                        () => { Close(false); Find.WindowStack.Add(new HostWindow(file, playerName) { returnToServerBrowser = true }); }
                     );
                 }
 
@@ -482,7 +486,7 @@ namespace Multiplayer.Client
                 if (friend.serverHost != CSteamID.Nil)
                 {
                     Rect playButton = new Rect(entryRect.xMax - 85, entryRect.y + 5, 80, 40 - 10);
-                    if (Widgets.ButtonText(playButton, "MpJoinButton".Translate()))
+                    if (Widgets.ButtonText(playButton, "MpJoinButton".Translate()) && SaveName())
                     {
                         Close(false);
                         ClientUtil.TryConnectWithWindow(ConnectorRegistry.Steam(friend.serverHost));
@@ -512,8 +516,16 @@ namespace Multiplayer.Client
                 Close(false);
         }
 
-        private static bool DirectConnect(string addr)
+        private bool SaveName()
         {
+            if (!PlayerNameField.Check(playerName)) return false;
+            PlayerNameField.Save(playerName);
+            return true;
+        }
+
+        private bool DirectConnect(string addr)
+        {
+            if (!SaveName()) return false;
             var port = MultiplayerServer.DefaultPort;
 
             // If IPv4 or IPv6 address with optional port
@@ -536,7 +548,6 @@ namespace Multiplayer.Client
             try
             {
                 ClientUtil.TryConnectWithWindow(ConnectorRegistry.LiteNet(addr, port));
-                Multiplayer.settings.Write();
                 return true;
             }
             catch (Exception e)
@@ -575,7 +586,7 @@ namespace Multiplayer.Client
                     Widgets.Label(entryRect.Right(5), "" + server.endpoint);
 
                 Rect playButton = new Rect(entryRect.xMax - 75, entryRect.y + 5, 70, 40 - 10);
-                if (Widgets.ButtonText(playButton, ">>"))
+                if (Widgets.ButtonText(playButton, ">>") && SaveName())
                 {
                     Close(false);
                     Log.Message("Connecting to lan server");
@@ -639,11 +650,8 @@ namespace Multiplayer.Client
 
         public override void OnAcceptKeyPressed()
         {
-            if (tab == Tabs.Direct)
-            {
-                DirectConnect(Multiplayer.settings.serverAddress.Trim());
+            if (tab == Tabs.Direct && DirectConnect(Multiplayer.settings.serverAddress.Trim()))
                 Close(false);
-            }
         }
     }
 

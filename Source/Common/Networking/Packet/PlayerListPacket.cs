@@ -15,7 +15,8 @@ public enum PlayerListAction : byte
     /// Updates latencies (and some other related data) of players
     Latencies,
     /// Update a player's status
-    Status
+    Status,
+    Rename
 }
 
 [PacketDefinition(Packets.Server_PlayerList)]
@@ -23,8 +24,9 @@ public record struct ServerPlayerListPacket : IPacket
 {
     public PlayerListAction action;
 
-    /// Available when action is: Remove, Status
+    /// Available when action is: Remove, Status, Rename
     public int playerId;
+    public string username;
 
     /// Available when action is: List, Add
     public PlayerInfo[] players;
@@ -45,6 +47,9 @@ public record struct ServerPlayerListPacket : IPacket
 
     public static ServerPlayerListPacket Latencies(IEnumerable<PlayerLatency> latencies) =>
         new() { action = PlayerListAction.Latencies, latencies = latencies.ToArray() };
+
+    public static ServerPlayerListPacket Rename(int playerId, string username) =>
+        new() { action = PlayerListAction.Rename, playerId = playerId, username = username };
 
     public static ServerPlayerListPacket Status(int playerId, PlayerStatus status) =>
         new() { action = PlayerListAction.Status, playerId = playerId, status = status };
@@ -69,6 +74,11 @@ public record struct ServerPlayerListPacket : IPacket
         {
             buf.Bind(ref playerId);
             buf.BindEnum(ref status);
+        }
+        else if (action == PlayerListAction.Rename)
+        {
+            buf.Bind(ref playerId);
+            buf.Bind(ref username, maxLength: MultiplayerServer.MaxUsernameLength);
         }
         else if (action == PlayerListAction.List)
         {

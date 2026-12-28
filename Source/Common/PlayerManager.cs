@@ -50,6 +50,9 @@ namespace Multiplayer.Common
 
         public MpDisconnectReason? ReserveName(ServerPlayer incoming, string username)
         {
+            if (Players.Any(p => p != incoming && p.Username != username && SameName(p.Username, username)))
+                return MpDisconnectReason.UsernameAlreadyOnline;
+
             var previous = GetPlayer(username);
             if (previous != null && previous != incoming)
             {
@@ -70,6 +73,36 @@ namespace Multiplayer.Common
             incoming.conn.username = username;
             return null;
         }
+
+        internal string? Rename(ServerPlayer player, string name)
+        {
+            if (!Players.Contains(player) || !player.hasJoined || !player.IsPlaying || player.status != PlayerStatus.Playing || player.IsArbiter)
+                return "Only players who have finished joining can change names.";
+            if (MultiplayerServer.ValidateUsername(name) != null)
+                return "Use 3–15 letters, numbers or underscores.";
+
+            var previous = new ColonyOwner(player);
+            if (previous.Name == name) return "That's already your name.";
+            if (server.factions.Creating(previous)) return "Finish creating your colony first.";
+            if (Players.Any(p => p != player && SameName(p.Username, name)) ||
+                !player.IsHost && SameName(server.hostUsername, name) || server.factions.Reserved(name, previous))
+                return "That name is taken.";
+
+            bool host = player.IsHost;
+            if (host) server.hostUsername = name;
+            player.conn.username = name;
+            givenColors.Remove(previous.Name);
+            givenColors[name] = player.color;
+            server.factions.Rename(previous, name, host);
+            server.SendToPlaying(ServerPlayerListPacket.Rename(player.id, name));
+            var message = ServerChatPacket.Create($"{previous.Name} is now {name}.");
+            foreach (var recipient in JoinedPlayers)
+                recipient.SendPacket(message);
+            return null;
+        }
+
+        internal static bool SameName(string? left, string right) =>
+            string.Equals(left, right, System.StringComparison.OrdinalIgnoreCase);
 
         private int nextPlayerId;
 
@@ -151,8 +184,11 @@ namespace Multiplayer.Common
 
         public static Dictionary<string, ColorRGB> givenColors = new();
 
-        public void OnJoin(ServerPlayer player)
+        public void OnJoin(ServerPlayer player, string? previousName = null)
         {
+            if (server.settings.multifaction && !server.BootstrapMode && !player.IsArbiter && previousName != player.Username &&
+                MultiplayerServer.ValidateUsername(previousName) == null)
+                server.factions.RenameOnJoin(player, previousName!);
             InitializePlayer(player);
             server.SendNotification("MpPlayerConnected", player.Username);
             server.SendChat($"{player.Username} has joined.");
