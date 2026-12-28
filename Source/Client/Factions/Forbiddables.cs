@@ -94,7 +94,7 @@ namespace Multiplayer.Client
         }
     }
 
-    // todo handle conversion to singleplayer and PostSplitOff
+    // todo handle conversion to singleplayer
 
     [HarmonyPatch(typeof(ForbidUtility), nameof(ForbidUtility.IsForbidden),
     typeof(Thing), typeof(Faction))]
@@ -213,7 +213,24 @@ namespace Multiplayer.Client
         static void Prefix(Thing __instance)
         {
             if (Multiplayer.Client == null) return;
+            if (__instance is ThingWithComps { compForbiddable: { } comp })
+                comp.forbiddenInt = ForbiddenForEveryone(__instance);
             __instance.Map.MpComp().Notify_ThingDespawned(__instance);
+        }
+
+        // forbiddenInt holds whichever colony changed it last, so it can't be carried along as is.
+        internal static bool ForbiddenForEveryone(Thing thing) =>
+            !thing.Map.MpComp().customFactionData.Values.Any(data => data.unforbidden.Contains(thing));
+    }
+
+    [HarmonyPatch(typeof(CompForbiddable), nameof(CompForbiddable.PostSplitOff))]
+    static class SplitOffForbidden
+    {
+        static bool Prefix(Thing ___parent, Thing piece)
+        {
+            if (Multiplayer.Client == null || !___parent.Spawned) return true;
+            piece.SetForbidden(ThingDespawnUnsetForbidden.ForbiddenForEveryone(___parent));
+            return false;
         }
     }
 }
