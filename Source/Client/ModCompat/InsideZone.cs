@@ -25,11 +25,13 @@ internal static class InsideZone
     {
         if (SinglePlayer()) return true;
         var map = __instance.map;
-        if ((Find.TickManager.TicksGame + map.uniqueID) % 250 != 0) return false;
+        var colonies = map.MpComp().factionData;
+        int turn = (Find.TickManager.TicksGame + map.uniqueID) % 250, index = 0;
 
-        // Creating an area allocates an ID. Only do it in a tick, in faction ID order.
-        foreach (var id in map.MpComp().factionData.Keys)
+        // Creating an area allocates an ID. Only do it in a tick. Colonies take turns so no single tick is slow.
+        foreach (var id in colonies.Keys)
         {
+            if (index++ * 250 / colonies.Count != turn) continue;
             var faction = Find.FactionManager.GetById(id);
             if (!PlayerRelations.Player(faction)) continue;
             using var scope = new FactionMapScope(map, faction);
