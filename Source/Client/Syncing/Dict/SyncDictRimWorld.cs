@@ -1155,7 +1155,7 @@ namespace Multiplayer.Client
                     int zoneId = data.ReadInt32();
                     if (zoneId == -1)
                         return null;
-                    return data.MpContext().map.zoneManager.AllZones.Find(zone => zone.ID == zoneId);
+                    return Factions.ColonyMapView.Resolve(data.MpContext().map, zoneId);
                 }, true
             },
             {

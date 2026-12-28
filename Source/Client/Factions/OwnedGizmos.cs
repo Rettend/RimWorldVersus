@@ -24,6 +24,7 @@ static class OwnedGizmos
 
     static IEnumerable<Gizmo> Get(ISelectable selected)
     {
+        if (selected is Zone zone && ForeignZones.Foreign(zone)) return ForeignZones.Settings(zone);
         if (!PlayerRelations.Active || selected is not Thing thing) return selected.GetGizmos();
         var actor = Faction.OfPlayer;
         var owner = CommandTarget.Owner(thing);

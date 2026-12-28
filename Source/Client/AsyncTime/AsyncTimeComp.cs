@@ -423,7 +423,7 @@ namespace Multiplayer.Client
                 if (designator is Designator_Zone)
                 {
                     Zone zone = SyncSerialization.ReadSync<Zone>(data);
-                    if (zone != null)
+                    if (zone != null && zone.zoneManager == map.zoneManager)
                         Find.Selector.selected.Add(zone);
                 }
 

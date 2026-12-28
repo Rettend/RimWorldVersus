@@ -21,6 +21,7 @@ namespace Multiplayer.Client
         // SortedDictionary to ensure determinism
         public SortedDictionary<int, FactionMapData> factionData = new();
         public SortedDictionary<int, CustomFactionMapData> customFactionData = new();
+        internal readonly ColonyMapView colonyView = new();
         internal bool sharedItemsInitialized = true;
 
         public SessionManager sessionManager;
