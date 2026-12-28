@@ -273,7 +273,9 @@ static class PreventPlayerGoodwill
 [HarmonyPatch(typeof(FactionRelation), nameof(FactionRelation.CheckKindThresholds))]
 static class PreventAutomaticRelations
 {
-    static bool Prefix(FactionRelation __instance, Faction faction) => !PlayerRelations.Pair(faction, __instance.other);
+    // Includes the spectators, who would otherwise drift into an alliance with every colony.
+    static bool Prefix(FactionRelation __instance, Faction faction) =>
+        !PlayerRelations.Active || !faction.IsPlayer || !__instance.other.IsPlayer;
 }
 
 [HarmonyPatch(typeof(FactionUtility), nameof(FactionUtility.ResetAllFactionRelations))]

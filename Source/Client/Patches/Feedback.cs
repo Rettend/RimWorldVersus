@@ -103,10 +103,36 @@ namespace Multiplayer.Client.Patches
     [HarmonyPatch(typeof(ResearchManager), nameof(ResearchManager.FinishProject))]
     static class ResearchDialogOnlyForOwnColony
     {
-        static void Prefix(ref bool doCompletionDialog)
+        static void Prefix(ref bool doCompletionDialog, out bool __state)
         {
-            if (Multiplayer.Client != null && Faction.OfPlayer != Multiplayer.RealPlayerFaction)
-                doCompletionDialog = false;
+            __state = false;
+            if (Multiplayer.Client == null || Multiplayer.InInterface) return;
+            __state = doCompletionDialog && Faction.OfPlayer == Multiplayer.RealPlayerFaction;
+            doCompletionDialog = false;
+        }
+
+        // The native dialog is saved with the map and takes a shared ID, so opening it for one colony desyncs.
+        static void Postfix(ResearchProjectDef proj, bool __state)
+        {
+            if (__state) OnMainThread.Enqueue(() => Show(proj));
+        }
+
+        static void Show(ResearchProjectDef project)
+        {
+            if (Multiplayer.Client == null) return;
+            Find.WindowStack.Add(new Dialog_MessageBox(
+                "ResearchFinished".Translate(project.LabelCap) + "\n\n" + project.description,
+                buttonBText: "ResearchScreen".Translate(),
+                buttonBAction: () =>
+                {
+                    Find.MainTabsRoot.SetCurrentTab(MainButtonDefOf.Research);
+                    if (project.tab != null && MainButtonDefOf.Research.TabWindow is MainTabWindow_Research window)
+                        window.CurTab = project.tab;
+                })
+            {
+                closeOnCancel = true,
+                doCloseX = true
+            });
         }
     }
 
