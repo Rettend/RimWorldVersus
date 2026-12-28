@@ -58,7 +58,7 @@ static class LetterClock
     internal static Map Source(LetterWithTimeout letter) =>
         clocks.TryGetValue(letter, out var clock) && clock.mapId >= 0 ? Find.Maps.GetById(clock.mapId) : null;
 
-    internal static int Now(Map map) => map?.AsyncTime().mapTicks ?? Multiplayer.AsyncWorldTime.worldTicks;
+    internal static int Now(Map map) => map?.AsyncTime()?.mapTicks ?? Multiplayer.AsyncWorldTime.worldTicks;
 
     internal static void Bind(LetterWithTimeout letter, Map map)
     {

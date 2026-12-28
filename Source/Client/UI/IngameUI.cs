@@ -43,10 +43,8 @@ namespace Multiplayer.Client
             //     IngameDebug.DoDebugPrintout();
             // }
 
-            if (Multiplayer.Client != null && Find.CurrentMap != null && Time.time - lastTicksAt > 0.5f)
+            if (Multiplayer.Client != null && Time.time - lastTicksAt > 0.5f && Find.CurrentMap?.AsyncTime() is { } async)
             {
-                var async = Find.CurrentMap.AsyncTime();
-
                 if (lastTicksMapId != Find.CurrentMap.uniqueID)
                 {
                     lastTicksMapId = Find.CurrentMap.uniqueID;

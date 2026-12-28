@@ -68,6 +68,7 @@ namespace Multiplayer.Client
             Client != null
             && !Ticking
             && !ExecutingCmds
+            && !LongEventSimulation.running
             && !reloading
             && Current.ProgramState == ProgramState.Playing
             && LongEventHandler.currentEvent == null;

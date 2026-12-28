@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using Multiplayer.Client.Factions;
+using Multiplayer.Client.Patches;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
@@ -58,10 +59,10 @@ namespace Multiplayer.Client.AsyncTime
             if (Multiplayer.Client == null) return;
 
             Map map = __instance.FindPlayerHomeWithMinTimezone();
-            if (map == null) return;
+            if (map?.AsyncTime() is not { } time) return;
 
             __state = Find.TickManager.TicksGame;
-            Find.TickManager.DebugSetTicksGame(map.AsyncTime().mapTicks);
+            Find.TickManager.DebugSetTicksGame(time.mapTicks);
         }
 
         static void Finalizer(int? __state)
@@ -106,7 +107,7 @@ namespace Multiplayer.Client.AsyncTime
         {
             if (Multiplayer.Client == null || t.Map == null) return true;
 
-            AsyncTimeComp comp = t.Map.AsyncTime();
+            if (t.Map.AsyncTime() is not { } comp) return true;
             TickerType tickerType = t.def.tickerType;
 
             if (t is IThingHolder || tickerType == TickerType.Normal)
@@ -127,7 +128,7 @@ namespace Multiplayer.Client.AsyncTime
         {
             if (Multiplayer.Client == null || t.Map == null) return true;
 
-            AsyncTimeComp comp = t.Map.AsyncTime();
+            if (t.Map.AsyncTime() is not { } comp) return true;
             TickerType tickerType = t.def.tickerType;
 
             if (tickerType == TickerType.Normal)
@@ -150,17 +151,29 @@ namespace Multiplayer.Client.AsyncTime
         static void Finalizer() => calculating = null;
     }
 
+    internal static class SimulationTime
+    {
+        internal static bool Active => Multiplayer.Ticking || Multiplayer.ExecutingCmds || LongEventSimulation.running ||
+            Current.ProgramState == ProgramState.MapInitializing || MapGenerator.mapBeingGenerated != null ||
+            FactionCreator.generatingMap ||
+            MarkLongEvents.IsTickMarked(LongEventHandler.currentEvent?.eventAction);
+    }
+
     [HarmonyPatch(typeof(TickManager), nameof(TickManager.TickRateMultiplier), MethodType.Getter)]
     static class TickRateMultiplierPatch
     {
         static void Postfix(ref float __result)
         {
-            if (PreDrawCalcMarker.calculating == null) return;
             if (Multiplayer.Client == null) return;
-            if (WorldRendererUtility.WorldSelected) return;
+            if (SimulationTime.Active)
+            {
+                __result = 1f;
+                return;
+            }
+            if (PreDrawCalcMarker.calculating == null) return;
 
             var map = PreDrawCalcMarker.calculating.Map ?? Find.CurrentMap;
-            var asyncTime = map.AsyncTime();
+            if (map?.AsyncTime() is not { } asyncTime || WorldRendererUtility.WorldSelected) return;
             var timeSpeed = Multiplayer.IsReplay ? TickPatch.replayTimeSpeed : asyncTime.DesiredTimeSpeed;
 
             __result = TickPatch.Simulating ? 6 : asyncTime.ActualRateMultiplier(timeSpeed);
@@ -170,16 +183,19 @@ namespace Multiplayer.Client.AsyncTime
     [HarmonyPatch(typeof(TickManager), nameof(TickManager.Paused), MethodType.Getter)]
     static class TickManagerPausedPatch
     {
-        static void Postfix(ref bool __result)
+        static bool Prefix(ref bool __result)
         {
-            if (Multiplayer.Client == null) return;
-            if (WorldRendererUtility.WorldSelected) return;
-            if (FactionCreator.generatingMap) return;
+            if (Multiplayer.Client == null) return true;
+            if (SimulationTime.Active)
+            {
+                __result = false;
+                return false;
+            }
+            if (Find.CurrentMap?.AsyncTime() is not { } asyncTime || WorldRendererUtility.WorldSelected) return true;
 
-            var asyncTime = Find.CurrentMap.AsyncTime();
             var timeSpeed = Multiplayer.IsReplay ? TickPatch.replayTimeSpeed : asyncTime.DesiredTimeSpeed;
-
             __result = asyncTime.ActualRateMultiplier(timeSpeed) == 0;
+            return false;
         }
     }
 
@@ -193,7 +209,7 @@ namespace Multiplayer.Client.AsyncTime
             if (Multiplayer.Client == null) return;
 
             // The newly generated map
-            Find.Maps.LastOrDefault()?.AsyncTime().slower.SignalForceNormalSpeedShort();
+            Find.Maps.LastOrDefault()?.AsyncTime()?.slower?.SignalForceNormalSpeedShort();
         }
     }
 

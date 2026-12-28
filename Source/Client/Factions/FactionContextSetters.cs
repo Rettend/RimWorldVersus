@@ -1,4 +1,5 @@
 using HarmonyLib;
+using Multiplayer.Client.Patches;
 using RimWorld;
 using RimWorld.Planet;
 using System;
@@ -57,6 +58,9 @@ static class MapGenFactionPatch
         var mapParent = worldObjectsHolder.MapParentAt(tile);
         if (mapParent != null && mapParent.Faction is { IsPlayer: true })
             return mapParent.Faction;
+
+        if (LongEventSimulation.Capturing && LongEventSimulation.Actor is { } actor && PlayerRelations.Player(actor))
+            return actor;
 
         var caravan = worldObjectsHolder.PlayerControlledCaravanAt(tile);
         if (caravan != null)

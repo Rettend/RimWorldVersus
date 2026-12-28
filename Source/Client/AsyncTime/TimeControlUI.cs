@@ -22,8 +22,8 @@ public static class TimeControlPatch
     private static bool ShouldReset => Event.current.shift && Multiplayer.GameComp.IsLowestWins;
 
     private static ITickable Tickable =>
-        !WorldRendererUtility.WorldSelected && Multiplayer.GameComp.asyncTime
-            ? Find.CurrentMap.AsyncTime()
+        !WorldRendererUtility.WorldSelected && Multiplayer.GameComp.asyncTime && Find.CurrentMap?.AsyncTime() is { } time
+            ? time
             : Multiplayer.AsyncWorldTime;
 
     private static TimeVote CurTimeSpeedGame =>
@@ -392,7 +392,7 @@ public static class ColonistBarTimeControl
     static List<FloatMenuOption> GetBlockingWindowOptions(ColonistBar.Entry entry, ITickable tickable)
     {
         var sessions = Multiplayer.WorldComp.sessionManager.AllSessions
-            .ConcatIfNotNull(entry.map?.MpComp().sessionManager.AllSessions);
+            .ConcatIfNotNull(entry.map?.MpComp()?.sessionManager.AllSessions);
         var options = sessions.Select(s => s.GetBlockingWindowOptions(entry)).AllNotNull().ToList();
         if (Multiplayer.LocalServer != null && Factions.PlayerRelations.Active)
             options.AddRange(sessions.Select(Persistent.CancelColonySessions.HostOption).AllNotNull());

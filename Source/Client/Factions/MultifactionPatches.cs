@@ -317,10 +317,20 @@ static class SettlementRelationGizmo
 [HarmonyPatch(typeof(SettlementDefeatUtility), nameof(SettlementDefeatUtility.CheckDefeated))]
 static class CheckDefeatedPatch
 {
-    static bool Prefix(Settlement factionBase)
+    static bool Prefix(Settlement factionBase, ref FactionMapScope __state)
     {
-        return factionBase.Faction is not { IsPlayer: true };
+        if (factionBase.Faction is { IsPlayer: true }) return false;
+        if (!PlayerRelations.Active || factionBase.Map is not { } map) return true;
+
+        // Vanilla destroys the base once. Credit the largest raiding party, breaking ties by faction ID.
+        var raider = Battlefield.Raiders(map, factionBase.Faction)
+            .OrderByDescending(f => map.mapPawns.FreeHumanlikesSpawnedOfFaction(f).Count).FirstOrDefault();
+        if (raider == null) return false;
+        __state = new FactionMapScope(map, raider);
+        return true;
     }
+
+    static void Finalizer(FactionMapScope __state) => __state?.Dispose();
 }
 
 [HarmonyPatch(typeof(MapParent), nameof(MapParent.CheckRemoveMapNow))]

@@ -114,12 +114,17 @@ internal static partial class DialogSessions
         return false;
     }
 
-    static IEnumerable<CodeInstruction> NoBiotech(IEnumerable<CodeInstruction> instructions)
+    static IEnumerable<CodeInstruction> NoExpansions(IEnumerable<CodeInstruction> instructions)
     {
         foreach (var instruction in instructions)
-            if (instruction.operand is MethodInfo { Name: "get_BiotechActive" })
-                yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Ldc_I4_0);
-            else yield return instruction;
+        {
+            if (instruction.operand is MethodInfo { Name: "get_BiotechActive" or "get_AnomalyActive" })
+            {
+                instruction.opcode = System.Reflection.Emit.OpCodes.Ldc_I4_0;
+                instruction.operand = null;
+            }
+            yield return instruction;
+        }
     }
 
     internal static void Check(Assembly game, Assembly mp, object caravan, object own, object rival, Harmony harmony)
@@ -282,6 +287,7 @@ internal static partial class DialogSessions
         Console.WriteLine("DIALOG parallel splits, vacancy and host cancellation");
 
         CheckWorldObjects(game, mp, current);
+        CheckSimulation(game, mp, current, state, own, rival);
         CheckSavedSessions(game, mp, map, caravan, own, rival, harmony);
         var handlers = RegisterCommands(mp, harmony);
         var negotiator = New("Verse.Pawn");
@@ -468,7 +474,7 @@ internal static partial class DialogSessions
         {
             CheckEncounter(false);
             var ctor = AccessTools.Constructor(caravan.GetType());
-            harmony.Patch(ctor, transpiler: Stub(nameof(NoBiotech)));
+            harmony.Patch(ctor, transpiler: Stub(nameof(NoExpansions)));
             try { CheckEncounter(true); }
             finally { harmony.Unpatch(ctor, HarmonyPatchType.Transpiler, harmony.Id); }
         }

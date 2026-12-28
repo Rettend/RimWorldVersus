@@ -291,7 +291,7 @@ namespace Multiplayer.Client.Persistent
         static bool Prefix(TimedForcedExit __instance)
         {
             if (Multiplayer.Client != null && __instance.parent is MapParent mapParent && mapParent.HasMap)
-                return !mapParent.Map.AsyncTime().Paused;
+                return mapParent.Map.AsyncTime()?.Paused == false;
 
             return true;
         }

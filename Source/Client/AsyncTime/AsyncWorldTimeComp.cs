@@ -51,7 +51,7 @@ public class AsyncWorldTimeComp : IExposable, ITickable
         get => !Find.Maps.Any()
             ? timeSpeedInt
             : Find.Maps.Select(m => m.AsyncTime())
-                .Where(a => a.ActualRateMultiplier(a.DesiredTimeSpeed) != 0f)
+                .Where(a => a != null && a.ActualRateMultiplier(a.DesiredTimeSpeed) != 0f)
                 .Max(a => a?.DesiredTimeSpeed) ?? TimeSpeed.Paused;
         set => timeSpeedInt = value;
     }
@@ -156,7 +156,7 @@ public class AsyncWorldTimeComp : IExposable, ITickable
         {
             FactionExtensions.PushFaction(null, Multiplayer.WorldComp.spectatorFaction, force: true);
             foreach (var map in Find.Maps)
-                map.MpComp().SetFaction(Multiplayer.WorldComp.spectatorFaction);
+                map.MpComp()?.SetFaction(Multiplayer.WorldComp.spectatorFaction);
         }
     }
 
@@ -166,7 +166,7 @@ public class AsyncWorldTimeComp : IExposable, ITickable
         {
             var f = FactionExtensions.PopFaction();
             foreach (var map in Find.Maps)
-                map.MpComp().SetFaction(f);
+                map.MpComp()?.SetFaction(f);
         }
 
         randState = Rand.StateCompressed;
@@ -338,7 +338,8 @@ public class AsyncWorldTimeComp : IExposable, ITickable
     public void SetTimeEverywhere(TimeSpeed speed)
     {
         foreach (var map in Find.Maps)
-            map.AsyncTime().DesiredTimeSpeed = speed;
+            if (map.AsyncTime() is { } time)
+                time.DesiredTimeSpeed = speed;
         DesiredTimeSpeed = speed;
     }
 
