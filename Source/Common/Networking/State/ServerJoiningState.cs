@@ -76,15 +76,9 @@ public class ServerJoiningState : AsyncConnectionState
 
         string username = packet.username;
 
-        if (username.Length < MultiplayerServer.MinUsernameLength || username.Length > MultiplayerServer.MaxUsernameLength)
+        if (MultiplayerServer.ValidateUsername(username, Player.IsArbiter) is { } error)
         {
-            Player.Disconnect(MpDisconnectReason.UsernameLength);
-            return;
-        }
-
-        if (!Player.IsArbiter && !MultiplayerServer.UsernamePattern.IsMatch(username))
-        {
-            Player.Disconnect(MpDisconnectReason.UsernameChars);
+            Player.Disconnect(error);
             return;
         }
 

@@ -72,7 +72,7 @@ public class FactionOwnership(MultiplayerServer server)
         var reader = new ByteReader(cmd.data);
         if (cmd.type == CommandType.CreateFaction)
             pending[cmd.sequence] = ColonyOwner.Read(reader);
-        else if (cmd.type == CommandType.TransferFaction)
+        else if (cmd.type is CommandType.TransferFaction or CommandType.RenameOwner)
         {
             int id = reader.ReadInt32();
             owners[id] = ColonyOwner.Read(reader);
@@ -80,13 +80,40 @@ public class FactionOwnership(MultiplayerServer server)
         }
     }
 
+    internal bool Creating(ColonyOwner owner) => pending.Values.Any(owner.Matches);
+
+    internal bool Reserved(string name, ColonyOwner player) =>
+        owners.Values.Concat(pending.Values).Any(o => !o.Retired && !o.Matches(player) && PlayerManager.SameName(o.Name, name));
+
+    internal void Rename(ColonyOwner previous, string name, bool host)
+    {
+        if (!server.settings.multifaction)
+        {
+            if (host) Publish(server.worldData.hostFactionId, previous with { Name = name }, previous.Name);
+            return;
+        }
+
+        var owned = owners.Where(pair => pair.Value.Matches(previous)).ToArray();
+        foreach (var (id, owner) in owned)
+            owners[id] = owner with { Name = name };
+        foreach (var (id, owner) in owned)
+            Publish(id, owners[id], owner.Name);
+    }
+
     internal void Assign(int factionId, ColonyOwner target)
     {
         owners[factionId] = target;
+        Publish(factionId, target);
+    }
+
+    void Publish(int factionId, ColonyOwner target, string? previousName = null)
+    {
         var writer = new ByteWriter();
         writer.WriteInt32(factionId);
         target.Write(writer);
-        server.commands.Send(CommandType.TransferFaction, ScheduledCommand.NoFaction, ScheduledCommand.Global, writer.ToArray());
+        if (previousName != null) writer.WriteString(previousName);
+        server.commands.Send(previousName == null ? CommandType.TransferFaction : CommandType.RenameOwner,
+            ScheduledCommand.NoFaction, ScheduledCommand.Global, writer.ToArray());
     }
 
     internal bool Begin(ServerPlayer player, int mapId, int sequence, ref byte[] data)
@@ -95,7 +122,7 @@ public class FactionOwnership(MultiplayerServer server)
             return false;
 
         var owner = new ColonyOwner(player);
-        if (pending.Values.Any(owner.Matches))
+        if (Creating(owner))
             return false;
         var writer = new ByteWriter();
         owner.Write(writer);

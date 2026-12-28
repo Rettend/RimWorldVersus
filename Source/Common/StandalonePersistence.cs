@@ -144,7 +144,7 @@ public class StandalonePersistence
             server.factions.RestoreStandalone(server.worldData.savedGame);
             foreach (var stream in server.worldData.mapCmds.Values)
                 foreach (var bytes in stream)
-                    if (bytes[0] is (byte)CommandType.CreateFaction or (byte)CommandType.TransferFaction)
+                    if (bytes[0] is (byte)CommandType.CreateFaction or (byte)CommandType.TransferFaction or (byte)CommandType.RenameOwner)
                         server.factions.RestoreCommand(ScheduledCommand.Deserialize(new ByteReader(bytes)));
         }
 

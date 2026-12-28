@@ -20,4 +20,5 @@ public enum CommandType : byte
     CreateFaction,
     TransferFaction,
     CancelSessions,
+    RenameOwner,
 }
