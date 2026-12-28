@@ -233,6 +233,8 @@ public class AsyncWorldTimeComp : IExposable, ITickable
                 CancelColonySessions.Cancel(id);
                 ColonyOwnership.Instance.Set(id, ColonyOwner.Read(data));
             }
+            if (cmdType == CommandType.RenameOwner)
+                ColonyOwnership.Instance.Rename(data.ReadInt32(), ColonyOwner.Read(data), data.ReadString());
             if (cmdType == CommandType.CancelSessions)
                 CancelColonySessions.Cancel(data.ReadInt32(), data.ReadBool());
 

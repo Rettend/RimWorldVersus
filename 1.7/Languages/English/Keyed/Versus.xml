@@ -11,6 +11,10 @@
   <MpVersusEnableMultipleFactions>Enable multiple factions to settle on this map.</MpVersusEnableMultipleFactions>
   <MpVersusSwitchToSpectator>Switch to spectator mode first.</MpVersusSwitchToSpectator>
   <MpVersusSelectSurfaceColony>Select an existing player colony on the surface.</MpVersusSelectSurfaceColony>
+  <MpVersusYourName>Your name</MpVersusYourName>
+  <MpVersusNameTaken>That name is taken.</MpVersusNameTaken>
+  <MpVersusChangeName>Change name</MpVersusChangeName>
+  <MpVersusInvalidName>Use 3–15 letters, numbers or underscores.</MpVersusInvalidName>
   <MpVersusValidUsernameRequired>Choose a valid multiplayer username first.</MpVersusValidUsernameRequired>
   <MpVersusFactionAlreadySettled>You already have a surviving colony.</MpVersusFactionAlreadySettled>
   <MpVersusWaitForJoinPoint>Wait for the next join point before starting a colony on this map.</MpVersusWaitForJoinPoint>

@@ -32,7 +32,16 @@ namespace Multiplayer.Common
         public const char EndpointSeparator = '&';
         public const int NetTicksPerSecond = 30; // Not an exact amount. The net loop isn't particularly precise.
 
-        public static readonly Regex UsernamePattern = new(@"^[a-zA-Z0-9_]+$");
+        public static readonly Regex UsernamePattern = new(@"^[a-zA-Z0-9_]+\z");
+
+        public static MpDisconnectReason? ValidateUsername(string? name, bool arbiter = false)
+        {
+            if (name == null || name.Length < MinUsernameLength || name.Length > MaxUsernameLength)
+                return MpDisconnectReason.UsernameLength;
+            if (!arbiter && !UsernamePattern.IsMatch(name))
+                return MpDisconnectReason.UsernameChars;
+            return null;
+        }
 
         public WorldData worldData;
         public FreezeManager freezeManager;

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using Multiplayer.Client.Factions;
 using Multiplayer.Client.Networking;
 using Multiplayer.Client.Util;
 using Multiplayer.Common;
@@ -24,8 +25,10 @@ namespace Multiplayer.Client
             Connecting, Gameplay
         }
 
-        public override Vector2 InitialSize => new(550f, 460f);
+        public override Vector2 InitialSize => new(550f, 500f);
 
+        private readonly string previousName = Multiplayer.settings.lastMultiplayerName ?? Multiplayer.username;
+        private string playerName;
         private SaveFile file;
         public bool returnToServerBrowser;
         private Tab tab;
@@ -47,15 +50,20 @@ namespace Multiplayer.Client
             );
         }
 
-        public HostWindow(SaveFile file = null)
+        public HostWindow(SaveFile file = null) : this(file, Multiplayer.username) { }
+
+        internal HostWindow(SaveFile file, string playerName)
         {
+            this.playerName = playerName;
             closeOnAccept = false;
             doCloseX = true;
 
             serverSettings = Multiplayer.settings.PreferredLocalServerSettings;
 
             this.file = file;
-            serverSettings.gameName = file?.gameName ?? Multiplayer.session?.gameName ?? $"{Multiplayer.username}'s game";
+            serverSettings.gameName = file?.gameName ?? Multiplayer.session?.gameName ?? $"{playerName}'s game";
+            if (serverSettings.gameName == $"{Multiplayer.username}'s game")
+                serverSettings.gameName = $"{playerName}'s game";
 
             serverSettings.asyncTime = file?.asyncTime ?? Multiplayer.game?.gameComp.asyncTime ?? false;
             serverSettings.multifaction = file?.multifaction ?? Multiplayer.game?.gameComp.multifaction ?? false;
@@ -96,9 +104,14 @@ namespace Multiplayer.Client
             var entry = new Rect(0, 45, inRect.width, 30f);
             entry.xMin += 4;
 
+            var automatic = serverSettings.gameName == $"{playerName}'s game";
+            playerName = PlayerNameField.Draw(entry, playerName, LabelWidth);
+            if (automatic) serverSettings.gameName = $"{playerName}'s game";
+            entry = entry.Down(40f);
+
             // Game name
             serverSettings.gameName = MpUI.TextEntryLabeled(entry, $"{"MpGameName".Translate()}:  ", serverSettings.gameName, LabelWidth);
-            if (serverSettings.gameName.Length > MaxGameNameLength)
+            if (serverSettings.gameName.Length > MaxGameNameLength && serverSettings.gameName != $"{playerName}'s game")
                 serverSettings.gameName = serverSettings.gameName.Substring(0, MaxGameNameLength);
 
             entry = entry.Down(50);
@@ -413,6 +426,7 @@ namespace Multiplayer.Client
 
         private void TryHost()
         {
+            if (!PlayerNameField.Check(playerName)) return;
             var settings = MpUtil.ShallowCopy(serverSettings, new ServerSettings());
 
             if (settings.direct && !TryParseEndpoints(settings))
@@ -440,16 +454,19 @@ namespace Multiplayer.Client
             if (!TryStartLocalServer(settings))
                 return;
 
+            returnToServerBrowser = false;
+            Close();
             if (file?.replay ?? Multiplayer.IsReplay)
+            {
                 HostFromReplay(settings);
-            else if (file == null)
+                return;
+            }
+
+            Multiplayer.username = playerName;
+            if (file == null)
                 HostFromSpIngame(settings);
             else
                 HostFromSpSaveFile(settings);
-
-            // No need to return to the server browser since we successfully started a local server.
-            returnToServerBrowser = false;
-            Close();
         }
 
         static bool TryParseEndpoints(ServerSettings settings)
@@ -605,7 +622,21 @@ namespace Multiplayer.Client
 
         private void HostFromReplay(ServerSettings settings)
         {
-            void ReplayLoaded() => HostUtil.HostServer(settings, true);
+            void ReplayLoaded()
+            {
+                if (settings.multifaction && !ColonyOwnership.Instance.TryRenameHost(HostUtil.HostOwner(playerName), previousName))
+                {
+                    Multiplayer.LocalServer.TryStop();
+                    Multiplayer.LocalServer = null;
+                    file = null;
+                    Find.WindowStack.Add(this);
+                    Messages.Message("MpVersusNameTaken".Translate(), MessageTypeDefOf.RejectInput, false);
+                    return;
+                }
+
+                Multiplayer.username = playerName;
+                HostUtil.HostServer(settings, true);
+            }
 
             if (file != null)
             {

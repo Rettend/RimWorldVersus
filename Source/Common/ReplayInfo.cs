@@ -48,7 +48,8 @@ public class ReplayInfo
     {
         if (xml == null) throw new InvalidDataException(Incompatible);
         var info = Read(xml);
-        if (info.protocol != MpVersion.Protocol) throw new InvalidDataException(Incompatible);
+        // 17010 adds RenameOwner without changing any existing saved commands.
+        if (info.protocol is < 17009 or > MpVersion.Protocol) throw new InvalidDataException(Incompatible);
         return info;
     }
 

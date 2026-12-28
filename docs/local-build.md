@@ -21,7 +21,7 @@ compatibility. Keep game and Harmony DLLs out of the mod.
 
 The helper exports translations from Multiplayer-Locale revision `c5dfc61`
 in the initialized submodule, then adds `1.7/Languages` from this repository.
-Both clients need the same Versus build (protocol 17009, package `rwmt.Multiplayer`).
+Both clients need the same Versus build (protocol 17010, package `rwmt.Multiplayer`).
 Disable any other copy of Multiplayer.
 
 ## Headless tests

@@ -82,7 +82,7 @@ namespace Multiplayer.Client
 
             Text.Font = GameFont.Small;
 
-            if (Event.current.type == EventType.KeyDown)
+            if (Event.current.type == EventType.KeyDown && Find.WindowStack.focusedWindow == this)
             {
                 if (Event.current.keyCode == KeyCode.Return)
                 {
@@ -97,16 +97,20 @@ namespace Multiplayer.Client
 
             GUI.BeginGroup(new Rect(chat.xMax + 10f, chat.y, infoWidth, inRect.height));
 
+            float bottom = inRect.height;
             if (Multiplayer.GameComp.multifaction)
             {
-                DrawInfo(new Rect(0, 0, infoWidth, inRect.height - 30f));
-                if (Widgets.ButtonText(new Rect(50f, inRect.height - 25f, infoWidth - 50f, 25f), "Factions"))
+                bottom -= 30f;
+                if (Widgets.ButtonText(new Rect(50f, bottom + 5f, infoWidth - 50f, 25f), "Factions"))
                     Find.WindowStack.Add(new FactionsWindow());
             }
-            else
+            if (Comms.Live)
             {
-                DrawInfo(new Rect(0, 0, infoWidth, inRect.height));
+                bottom -= 30f;
+                if (Widgets.ButtonText(new Rect(0, bottom + 5f, infoWidth, 25f), "MpVersusChangeName".Translate()))
+                    Find.WindowStack.Add(new ChangeNameWindow());
             }
+            DrawInfo(new Rect(0, 0, infoWidth, bottom));
 
             GUI.EndGroup();
 
