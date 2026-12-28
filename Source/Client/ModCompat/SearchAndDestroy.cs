@@ -111,7 +111,7 @@ internal static class SearchAndDestroy
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void SetEnabled(Pawn pawn, bool desired, bool ranged)
     {
-        if (!Controlled(pawn, TickPatch.currentExecutingCmdFaction) || pawn.Downed || ranged != Ranged(pawn)) return;
+        if (!Controlled(pawn, TickPatch.currentExecutingCmdFaction) || pawn.Downed || desired && ranged != Ranged(pawn)) return;
         if (desired && ranged)
         {
             var verb = pawn.equipment.PrimaryEq?.PrimaryVerb;
