@@ -13,11 +13,31 @@ function Check-Game($dir) {
     if (![IO.File]::Exists("$dir\Version.txt")) { throw "No Version.txt in $dir. Choose the folder containing RimWorld.exe." }
     $version = [IO.File]::ReadAllText("$dir\Version.txt").Trim()
     if ($version -notmatch '^1\.7\.5028(?:\.1140)?(?:\s|$)') { throw "Found $version. You need RimWorld 1.7.5028." }
-    foreach ($item in 'RimWorld.exe','RimWorldWin64_Data') {
-        if (!(Test-Path -LiteralPath "$dir\$item")) { throw "Missing $item. Check the Windows 64-bit game files." }
+    foreach ($item in 'RimWorld.exe','RimWorld.dll','Assembly-CSharp.dll','Assets.zip') {
+        if (![IO.File]::Exists("$dir\$item")) { throw "Missing $item in $dir. Repair or reinstall RimWorld 1.7.5028 for 64-bit Windows." }
     }
     foreach ($dlc in 'Core','Royalty','Biotech','Odyssey') {
         if (![IO.File]::Exists("$dir\Data\$dlc\About\About.xml")) { throw "Missing $dlc. Install it in $dir\Data and try again." }
+    }
+}
+function Find-Game {
+    $folders = @()
+    foreach ($key in 'HKLM:\SOFTWARE\WOW6432Node\GOG.com\Games\1094900565','HKLM:\SOFTWARE\GOG.com\Games\1094900565') {
+        $folders += (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).path
+    }
+    $steamRoot = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
+    if ($steamRoot) {
+        $folders += "$steamRoot\steamapps\common\RimWorld"
+        $libraries = "$steamRoot\steamapps\libraryfolders.vdf"
+        if ([IO.File]::Exists($libraries)) {
+            foreach ($match in [regex]::Matches([IO.File]::ReadAllText($libraries),'"path"\s+"([^"]+)"')) {
+                $folders += $match.Groups[1].Value.Replace('\\','\') + '\steamapps\common\RimWorld'
+            }
+        }
+    }
+    foreach ($folder in $folders) {
+        if (!$folder) { continue }
+        try { Check-Game $folder; return (Get-Item -LiteralPath $folder).FullName } catch { }
     }
 }
 function Copy-Tree($from,$to,$options) {
@@ -39,6 +59,10 @@ if (Test-Path -LiteralPath $root) {
 }
 if (![IO.File]::Exists("$root\game.ready")) {
     if (!$GameFolder) {
+        $GameFolder = Find-Game
+        if ($GameFolder) { Write-Host "Found RimWorld in $GameFolder" }
+    }
+    if (!$GameFolder) {
         $GameFolder = (Read-Host 'Paste the folder containing RimWorld.exe, then press Enter').Trim().Trim('"')
         if (!$GameFolder) { throw 'No folder selected.' }
         $GameFolder = (Get-Item -LiteralPath $GameFolder).FullName
@@ -51,7 +75,7 @@ if (![IO.File]::Exists("$root\game.ready")) {
     Make $game
     Get-ChildItem -LiteralPath $GameFolder -File | Where-Object { $_.Name -notmatch '^(unins|goggame|RimBridge)|\.(lnk|cmd|bat|ps1)$' } |
         Copy-Item -Destination $game -Force
-    foreach ($part in 'RimWorldWin64_Data','MonoBleedingEdge','vulkan','Data\Core','Data\Royalty','Data\Biotech','Data\Odyssey') {
+    foreach ($part in 'vulkan','Data\Core','Data\Royalty','Data\Biotech','Data\Odyssey') {
         if ([IO.Directory]::Exists("$GameFolder\$part")) { Copy-Tree "$GameFolder\$part" "$game\$part" @() }
     }
     Check-Game $game
@@ -104,7 +128,7 @@ foreach ($mod in $todo) {
     Make $temp
     $id = $key
     if ($key -eq 'Versus') {
-        [IO.Compression.ZipFile]::ExtractToDirectory("$PSScriptRoot\Versus.zip",$temp)
+        Copy-Tree "$PSScriptRoot\Versus" $temp @()
         if ((Fingerprint $temp) -ne $expected.Versus) { throw 'Versus is damaged. Extract the package again.' }
     } elseif ($key -eq 'versus.local.vtetextures') {
         $id = '2016436324'

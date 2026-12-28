@@ -18,24 +18,27 @@ This is an unofficial fork. Please report Versus problems [here](https://github.
 
 Everyone needs the same game version, expansions and mods. Versus has been tested with GOG copies of the game. The Steam version hasn't been tested. Ideology and Anomaly haven't been tested either, and the modpack turns them off.
 
-## Install the modpack
+## Install
+
+Download `RimWorld-Versus.zip` from the [latest release](https://github.com/Rettend/RimWorldVersus/releases/latest) and extract it. It has Versus and a setup for the modpack.
+
+### With the modpack
 
 The modpack has Versus and [64 other mods](modpack/MODS.md) that work with it. Setup makes a separate copy of RimWorld, so your usual game, mods and saves stay as they are.
 
-1. Download `RimWorld-Versus-modpack.zip` from the [latest release](https://github.com/Rettend/RimWorldVersus/releases/latest) and extract it.
-2. Double-click `Setup.cmd`. If Windows shows a warning, choose **More info**, then **Run anyway**.
-3. Paste the folder that contains `RimWorld.exe`, such as `C:\GOG Games\RimWorld`.
-4. If you're joining a friend, paste the address they gave you. If you're the host, press Enter.
-5. Wait for **Everything matches**, then start the game from the **RimWorld Versus** shortcut on your desktop.
+1. Double-click `Setup.cmd`. If Windows shows a warning, choose **More info**, then **Run anyway**.
+2. Setup finds GOG and Steam installations of RimWorld. If it can't find yours, paste the folder that contains `RimWorld.exe`.
+3. If you're joining a friend, paste the address they gave you. If you're the host, press Enter.
+4. Wait for **Everything matches**, then start the game from the **RimWorld Versus** shortcut on your desktop.
 
 Setup downloads the other mods from the Steam Workshop. You don't need a Steam account. If a download fails, run Setup again.
 
 If Setup lists mods that differ from testing, those mods have been updated since. They may still work, but everyone needs the same versions, so compare the list with your friends before you play.
 
-## Install only the mod
+### With your own mods
 
 1. Install [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077).
-2. Download `Versus-mod-only.zip` from the [latest release](https://github.com/Rettend/RimWorldVersus/releases/latest) and extract the `Versus` folder into RimWorld's `Mods` folder.
+2. Copy the `Versus` folder from the zip into RimWorld's `Mods` folder.
 3. Turn off the original Multiplayer mod. Versus replaces it, and they can't be used together.
 4. Turn on Harmony and Versus, with Versus after Harmony.
 
@@ -54,7 +57,7 @@ Mods outside the modpack haven't been tested and can cause desyncs.
    New-NetFirewallRule -DisplayName "RimWorld Versus" -Direction Inbound -Program "$env:LOCALAPPDATA\VersusPlay\Game\RimWorld.exe" -Protocol UDP -LocalPort 30502 -RemoteAddress 100.64.0.0/10 -Action Allow
    ```
 
-   If you installed only the mod, use the path of your own `RimWorld.exe`.
+   If you use your own mods, use the path of your own `RimWorld.exe`.
 
 ## Play
 
@@ -81,7 +84,7 @@ Keep the same player name every time, because your colony is saved under it. To 
 
 ## Build from source
 
-See [Build Versus](docs/local-build.md). To make the release files from a build, run `powershell -ExecutionPolicy Bypass -File modpack\Package.ps1 artifacts\local-mod\Multiplayer`.
+See [Build Versus](docs/local-build.md). To make the release zip from a build, run `powershell -ExecutionPolicy Bypass -File modpack\Package.ps1 artifacts\local-mod\Multiplayer`.
 
 ## Credits
 
