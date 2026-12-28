@@ -84,7 +84,7 @@ internal static class CaravanItems
     {
         if (SinglePlayer() || !selectEverything || __0 is not CaravanFormingProxy proxy || proxy != CaravanFormingProxy.drawing)
             return true;
-        if (Multiplayer.ShouldSync && proxy.Session is { } session && TransferEdits.Flush(session, true)) SetCounts(session, true);
+        if (proxy.Session is { } session) MpTransferableReference.Reset(session, () => SetCounts(session, true));
         return false;
     }
 
@@ -94,10 +94,10 @@ internal static class CaravanItems
         var actor = TickPatch.currentExecutingCmdFaction;
         if (widgets == null || !PlayerRelations.Player(actor) || actor != Faction.OfPlayer || session.faction != actor ||
             session.map.MpComp().sessionManager.GetFirstWithId<CaravanFormingSession>(session.SessionId) != session) return;
+        MpTransferableReference.Discard(session);
         foreach (var row in session.transferables)
         {
-            bool allowed = all && row.HasAnyThing && row.things.TrueForAll(t => !t.DestroyedOrNull() &&
-                (t is Pawn p ? SendablePawns.Allowed(p, actor) : ColonyStock.Available(t)));
+            bool allowed = all && row.HasAnyThing && row.things.TrueForAll(t => SendablePawns.Available(t, actor));
             row.AdjustTo(allowed ? row.GetMaximumToTransfer() : 0);
         }
         session.Notify_CountChanged(null);
@@ -118,7 +118,7 @@ internal static class CaravanItems
     }
 
     private static bool KeepForm(Dialog_FormCaravan __instance) =>
-        __instance is not CaravanFormingProxy proxy || proxy.transferables == null || proxy.transferables != proxy.Session?.transferables;
+        __instance is not CaravanFormingProxy || !Multiplayer.InInterface;
 
     private static bool KeepPods(Dialog_LoadTransporters __instance) =>
         __instance is not TransporterLoadingProxy { itemsReady: true, pawnsTransfer: not null } || !Multiplayer.InInterface;
