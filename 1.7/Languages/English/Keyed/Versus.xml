@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <MpVersusBillOwnerOnly>Only the owning faction can edit bills.</MpVersusBillOwnerOnly>
+  <MpVersusPortalBusy>Another colony is loading this portal.</MpVersusPortalBusy>
   <MpVersusFactionSettled>{0} has settled on this map.</MpVersusFactionSettled>
 
   <MpVersusJoinGameBeforeFactionSetup>Join a multiplayer game first. If you’re out of sync, rejoin.</MpVersusJoinGameBeforeFactionSetup>
@@ -49,5 +50,4 @@
   <MpVersusDecline>Decline</MpVersusDecline>
   <MpVersusWithdraw>Withdraw offer</MpVersusWithdraw>
   <MpVersusSharedMapInUse>Another player still uses this map.</MpVersusSharedMapInUse>
-  <MpVersusPortalBusy>Another colony is loading this portal.</MpVersusPortalBusy>
 </LanguageData>
