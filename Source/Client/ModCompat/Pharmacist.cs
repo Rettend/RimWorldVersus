@@ -21,6 +21,7 @@ internal static class Pharmacist
     private sealed class Policies
     {
         internal Dictionary<int, IExposable> tables = new();
+        internal object baseline;
     }
 
     internal static ModPatches Resolve(Assembly assembly)
@@ -58,18 +59,23 @@ internal static class Pharmacist
         var data = policies.GetOrCreateValue(__instance);
         Scribe_Collections.Look(ref data.tables, "versusCare", LookMode.Value, LookMode.Deep);
         data.tables ??= new();
+        if (Scribe.mode == LoadSaveMode.PostLoadInit) data.baseline = care.GetValue(null);
     }
 
     private static Policies Current => policies.GetOrCreateValue(Find.World.GetComponent(care.DeclaringType));
 
-    private static object Table(Faction owner) =>
-        owner != null && Current.tables.TryGetValue(owner.loadID, out var saved) ? saved : care.GetValue(null);
+    private static object Table(Faction owner)
+    {
+        var current = Current;
+        current.baseline ??= care.GetValue(null);
+        return owner != null && current.tables.TryGetValue(owner.loadID, out var saved) ? saved : current.baseline;
+    }
 
     private static void Begin(Thing __0, out (Map map, object previous) __state)
     {
         __state = default;
-        if (Multiplayer.Client == null) return;
-        var owner = (__0 as Pawn)?.HostFaction ?? __0?.Faction;
+        if (Multiplayer.Client == null || Find.World == null || __0 == null) return;
+        var owner = (__0 as Pawn)?.HostFaction ?? __0.Faction;
         if (!PlayerRelations.Player(owner)) return;
         __state = (__0.MapHeld, care.GetValue(null));
         __state.map.PushFaction(owner, force: true);
@@ -147,7 +153,7 @@ internal static class Pharmacist
         int i = 0;
         foreach (var value in Values(care.GetValue(null)))
         {
-            if (value != __state.before[i]) Change(i, value);
+            if (Math.Abs(value - __state.before[i]) > 0.00001f) Change(i, value);
             i++;
         }
     }
