@@ -10,6 +10,18 @@ public class CustomFactionMapData : IExposable
 
     public HashSet<Thing> claimed = new();
     public HashSet<Thing> unforbidden = new();
+    private HashSet<Thing> borrowed = new();
+
+    internal bool CanShare(Thing item) => unforbidden.Contains(item) && !borrowed.Contains(item);
+
+    internal bool SetAllowed(Thing item, bool allowed, bool fromAlly = false)
+    {
+        if (!allowed || !fromAlly) borrowed.Remove(item);
+        if (!allowed) return unforbidden.Remove(item);
+        if (!unforbidden.Add(item)) return false;
+        if (fromAlly) borrowed.Add(item);
+        return true;
+    }
 
     // Loading ctor
     public CustomFactionMapData(Map map)
@@ -21,6 +33,8 @@ public class CustomFactionMapData : IExposable
     {
         Scribe_Values.Look(ref factionId, "factionId");
         Scribe_Collections.Look(ref unforbidden, "unforbidden", LookMode.Reference);
+        Scribe_Collections.Look(ref borrowed, "borrowedItems", LookMode.Reference);
+        borrowed ??= new();
     }
 
     public static CustomFactionMapData New(int factionId, Map map)

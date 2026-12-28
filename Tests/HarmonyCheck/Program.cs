@@ -65,6 +65,7 @@ foreach (var attr in patch.GetCustomAttributes(mpPatch, false))
     catch (Exception ex) { Fail($"FAIL {type.FullName} {patch.Name} {ex.GetBaseException()}"); }
 }
 
+AllianceChecks.Items(game, mp);
 if (args.Length == 3) ModMetadata.Check(mp, args[1], args[2]);
 MintGear.Check(game, mp);
 LongMethods.Check(mp);

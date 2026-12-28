@@ -21,6 +21,7 @@ namespace Multiplayer.Client
         // SortedDictionary to ensure determinism
         public SortedDictionary<int, FactionMapData> factionData = new();
         public SortedDictionary<int, CustomFactionMapData> customFactionData = new();
+        internal bool sharedItemsInitialized = true;
 
         public SessionManager sessionManager;
         public List<PersistentDialog> mapDialogs = new();
@@ -174,7 +175,7 @@ namespace Multiplayer.Client
         public void Notify_ThingDespawned(Thing t)
         {
             foreach (var data in customFactionData.Values)
-                data.unforbidden.Remove(t);
+                data.SetAllowed(t, false);
         }
 
         public void ExposeData()
@@ -194,6 +195,7 @@ namespace Multiplayer.Client
 
             ExposeFactionData();
             ExposeCustomFactionData();
+            Scribe_Values.Look(ref sharedItemsInitialized, "sharedItemsInitialized");
 
             // Do not create empty ledgers (including with zero-value floor mods),
             // but retain saved attribution when such a mod is temporarily enabled.

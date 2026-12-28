@@ -62,7 +62,9 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
             foreach (var other in Find.FactionManager.AllFactions.Where(f => Pair(old, f)).OrderBy(f => f.loadID))
             {
                 if (old.RelationKindWith(other) == FactionRelationKind.Neutral) continue;
+                bool allied = Allied(old, other);
                 RelationOffers.Set(old, other, FactionRelationKind.Neutral);
+                if (allied) AlliedItems.Change(old, other, false);
                 Refresh(old, other);
             }
         }
@@ -86,6 +88,9 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
         if (result == RelationOffers.Result.Unchanged) return;
         if (result == RelationOffers.Result.Changed)
         {
+            bool allied = Allied(actor, other);
+            if (allied != (previous == FactionRelationKind.Ally))
+                AlliedItems.Change(actor, other, allied);
             Refresh(actor, other);
             // No existing jobs target a new colony. Lord transitions cannot be rolled back.
             if (notifications == null)
@@ -100,6 +105,9 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
         if (notifications == null) Send();
         else notifications.Add(Send);
     }
+
+    internal static bool Allied(Faction a, Faction b) =>
+        Pair(a, b) && a.RelationWith(b, allowNull: true)?.kind == FactionRelationKind.Ally;
 
     internal static void Refresh(Faction actor, Faction other)
     {

@@ -164,8 +164,7 @@ namespace Multiplayer.Client
 
             if (Multiplayer.Client != null && ___parent.Spawned)
             {
-                var set = ___parent.Map.MpComp().GetCurrentCustomFactionData().unforbidden;
-                changed = value ? set.Remove(___parent) : set.Add(___parent);
+                changed = AlliedItems.Set(___parent.Map, ___parent, !value);
             }
 
             // After the prefix the method early returns if (value == forbiddenInt)
@@ -208,7 +207,7 @@ namespace Multiplayer.Client
             if (ThingContext.stack.Any(p => p.Item1?.def == ThingDefOf.ActiveDropPod)) return;
 
             if (__instance is ThingWithComps t && t.GetComp<CompForbiddable>() != null && !t.GetComp<CompForbiddable>().forbiddenInt)
-                map.MpComp().GetCurrentCustomFactionData().unforbidden.Add(__instance);
+                AlliedItems.Set(map, __instance, true);
         }
     }
 
