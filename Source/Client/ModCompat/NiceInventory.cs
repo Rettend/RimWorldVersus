@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
@@ -30,8 +32,7 @@ internal static class NiceInventory
         plan.Add(root + "BillFinished_Patch", "Postfix", "static Void(Toil&)", nameof(SinglePlayer));
         plan.Add(commands, "CommandCreate", "static Void(Building_WorkTable,ThingDef,RecipeDef,ApparelLayerDef)", nameof(Create));
         plan.Add(commands, "CommandWear", "static Void(Pawn,Thing)", nameof(Loose));
-        plan.Add(optimizer, "CommandWear", "Void(Thing)", nameof(OptimizeWear));
-        plan.Add(optimizer, "CommandDrop", "Void(Thing)", nameof(OptimizeDrop));
+        plan.Add(optimizer, "CommandWear", "Void()", nameof(Optimize));
         plan.Add(commands, "CommandRemoveToInventory", "static Void(Pawn,Thing,Boolean)", nameof(Remove));
         remove = plan.targets[^1].method;
         plan.Add(commands, "CommandWearFromInventory", "static Void(Pawn,Thing)", nameof(Wear));
@@ -93,8 +94,42 @@ internal static class NiceInventory
         return false;
     }
 
-    private static bool OptimizeWear(Pawn ___pawn, Thing __0) => Loose(___pawn, __0);
-    private static bool OptimizeDrop(Pawn ___pawn, Thing __0) => Drop(___pawn, __0);
+    private static bool Optimize(Pawn ___pawn, List<Apparel> ___FinalApparel)
+    {
+        if (SinglePlayer()) return true;
+        if (Multiplayer.ShouldSync && ___pawn.apparel != null && ___FinalApparel != null)
+            Outfit(___pawn, ___pawn.apparel.WornApparel.ToArray(), ___FinalApparel.ToArray());
+        return false;
+    }
+
+    [SyncMethod(cancelIfAnyArgNull = true)]
+    private static void Outfit(Pawn pawn, Apparel[] before, Apparel[] after)
+    {
+        if (!Active || !Controlled(pawn) || pawn.apparel == null ||
+            !pawn.apparel.WornApparel.SequenceEqual(before) || after.Any(a => a == null) ||
+            after.Distinct().Count() != after.Length) return;
+        var removeItems = before.Except(after).OrderBy(a => a.thingIDNumber).ToList();
+        var putOn = after.Except(before).OrderBy(a => a.thingIDNumber).ToList();
+        if (removeItems.Any(a => !MintMenus.CanRemove(pawn, a, pawn.Faction) || a.def.destroyOnDrop) ||
+            putOn.Any(a => !a.Spawned || a.Map != pawn.Map || a.Fogged() || a.IsBurning() ||
+                !ColonyStock.Available(a) || !CommandTarget.Allowed(a, pawn.Faction) || !CanWear(pawn, a) ||
+                !pawn.CanReserveAndReach(a, PathEndMode.ClosestTouch, Danger.Deadly) ||
+                after.Any(b => b != a && !ApparelUtility.CanWearTogether(a.def, b.def, pawn.RaceProps.body)))) return;
+
+        bool first = true;
+        foreach (var item in removeItems.Concat(putOn))
+        {
+            var job = JobMaker.MakeJob(item.Wearer == pawn ? JobDefOf.RemoveApparel : JobDefOf.Wear, item);
+            job.playerForced = true;
+            if (first)
+            {
+                if (!pawn.jobs.TryTakeOrderedJob(job, JobTag.Misc)) return;
+                first = false;
+            }
+            else pawn.jobs.jobQueue.EnqueueLast(job, JobTag.Misc);
+        }
+    }
+
     private static bool Remove(Pawn __0, Thing __1) => Send(__0, __1, Action.Remove);
     private static bool Wear(Pawn __0, Thing __1) => Send(__0, __1, Action.Wear);
     private static bool Drop(Pawn __0, Thing __1) => Send(__0, __1, Action.Drop);
