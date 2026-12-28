@@ -29,7 +29,7 @@ namespace Multiplayer.Client
         private int traderWait = -1;
         private const int TradeTimeout = 6 * GenDate.TicksPerHour;
         private int idleDeadline = -1;
-        private int lastRefresh = -1;
+        internal int lastRefresh = -1;
 
         public Faction NegotiatorFaction => owner;
 
@@ -302,8 +302,7 @@ namespace Multiplayer.Client
                 }
 
                 int tick = Find.TickManager.TicksGame;
-                if (tick == lastRefresh || (tick + SessionId) % (deal.ShouldRecache ? 15 : 120) != 0) return;
-                lastRefresh = tick;
+                if (!Persistent.TradeTerms.RefreshDue(tick, lastRefresh, deal.ShouldRecache)) return;
                 SetTradeSession(this);
                 try { deal.Recache(); }
                 finally { SetTradeSession(null); }
@@ -351,10 +350,10 @@ namespace Multiplayer.Client
             SetTradeSession(this);
             try
             {
-                int requested = row.CountToTransfer;
-                deal.Recache();
-                if (row.CountToTransfer != requested)
-                    Persistent.MpTransferableReference.Discard(this, t => t == row);
+                int count = row.Interactive && row.TraderWillTrade ? row.ClampAmount(row.CountToTransfer) : 0;
+                if (count == row.CountToTransfer) return;
+                row.ForceTo(count);
+                Persistent.MpTransferableReference.Discard(this, t => t == row);
             }
             finally { SetTradeSession(null); }
         }
@@ -431,6 +430,7 @@ namespace Multiplayer.Client
 
         internal void RebuildStock(bool executing)
         {
+            session.lastRefresh = Find.TickManager.TicksGame;
             var previous = tradeables;
             tradeables = new List<Tradeable>();
             cannotSellReasons.Clear();
