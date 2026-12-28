@@ -19,6 +19,8 @@ internal static class ForcedRearmament
         Stable("GetLastTryTick", "Int32(Pawn)");
         Stable("SetLastTryTick", "Void(Pawn,Int32)");
         plan.Add(giver, "TryGiveJob", "Job(Pawn)", postfix: nameof(CheckStock));
+        plan.Add("seekiworks_ForcedRearmament.JobDriver_PickupAndEquipDroppedWeapon", "<MakeNewToils>b__2_0", "Void()", nameof(Equip));
+        plan.Add("seekiworks_ForcedRearmament.JobDriver_PickupAndEquipOffHandEquipment", "<MakeNewToils>b__2_0", "Void()", nameof(Equip));
         return plan;
     }
 
@@ -27,7 +29,16 @@ internal static class ForcedRearmament
     private static void CheckStock(Pawn __0, ref Job __result)
     {
         if (Multiplayer.Client == null || __result == null) return;
-        if (__0.Faction != RimWorld.Faction.OfPlayer || !ColonyStock.Available(__result.targetA.Thing))
-            __result = null;
+        if (!Available(__0, __result.targetA.Thing)) __result = null;
+    }
+
+    private static bool Available(Pawn pawn, Thing weapon) => pawn.Faction == RimWorld.Faction.OfPlayer &&
+        weapon is { Spawned: true } && weapon.Map == pawn.Map && ColonyStock.Available(weapon);
+
+    private static bool Equip(JobDriver __instance)
+    {
+        if (Multiplayer.Client == null || Available(__instance.pawn, __instance.job.targetA.Thing)) return true;
+        __instance.EndJobWith(JobCondition.Incompletable);
+        return false;
     }
 }
