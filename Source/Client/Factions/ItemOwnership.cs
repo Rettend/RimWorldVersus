@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using System.Reflection;
+using System.Reflection.Emit;
+using Multiplayer.Client.Util;
+using Verse.AI;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using RimWorld;
@@ -79,29 +82,84 @@ static class ItemOwnership
     [HarmonyPatch(typeof(Thing), nameof(Thing.CanStackWith))]
     static class Stack
     {
+        [System.ThreadStatic] internal static Thing planned;
+
         static void Postfix(Thing __instance, Thing other, ref bool __result)
         {
             if (!__result || !PlayerRelations.Active) return;
-            __result = Merges(Get(__instance), Get(other), Faction.OfPlayerSilentFail);
+            var a = Get(__instance);
+            var b = Get(other);
+            if (a == b) return;
+            if (__instance.ParentHolder is Pawn_CarryTracker hands)
+                __result = CanCollect(a, b, hands.pawn.Faction);
+            else if (other == planned)
+                __result = CanCollect(a, b, Faction.OfPlayerSilentFail);
+            else if (a != null && b != null && __instance.Spawned)
+                __result = other.ParentHolder is Pawn_CarryTracker carrier &&
+                    carrier.pawn.Faction == b && PlayerRelations.Allied(a, b) && __instance.GetSlotGroup() != null;
+            else
+                __result = Merges(a, b, Faction.OfPlayerSilentFail);
         }
 
-        // Unclaimed goods have to fit on a colony's own stacks, or full storage could never take them.
+        static bool CanCollect(Faction destination, Faction incoming, Faction actor) =>
+            PlayerRelations.Player(actor) && (destination == null || destination == actor || PlayerRelations.Allied(actor, destination)) &&
+            !NeutralItems.Neutral(actor, incoming);
+
         static bool Merges(Faction a, Faction b, Faction actor) => a == b || PlayerRelations.Allied(a, b) ||
             actor != null && (a == null || b == null) && ((a ?? b) == actor || PlayerRelations.Allied(actor, a ?? b));
     }
 
     [HarmonyPatch]
-    static class Absorb
+    static class HaulStacks
     {
         static IEnumerable<MethodBase> TargetMethods()
         {
-            yield return AccessTools.Method(typeof(Thing), nameof(Thing.TryAbsorbStack));
-            yield return AccessTools.Method(typeof(ThingWithComps), nameof(Thing.TryAbsorbStack));
+            yield return AccessTools.Method(typeof(StoreUtility), "NoStorageBlockersIn");
+            yield return AccessTools.Method(typeof(GenPlace), nameof(GenPlace.HaulPlaceBlockerIn));
+            yield return AccessTools.Method(typeof(WorkGiver_Merge), nameof(WorkGiver_Merge.JobOnThing));
+            yield return MpMethodUtil.GetLocalFunc(typeof(Toils_Haul), nameof(Toils_Haul.CheckForGetOpportunityDuplicate),
+                localFunc: "DupeValidator");
+            yield return MpMethodUtil.GetLambda(typeof(JobDriver_DoBill), nameof(JobDriver_DoBill.JumpToCollectNextIntoHandsForBill));
         }
 
-        static void Prefix(Thing __instance, Thing other)
+        // Storage search runs before pickup changes the incoming stack's owner.
+        static bool Fits(Thing destination, Thing incoming)
         {
-            if (PlayerRelations.Active && Get(__instance) == null && Get(other) is { } owner && __instance.CanStackWith(other))
+            if (!PlayerRelations.Active || destination.GetSlotGroup() == null) return destination.CanStackWith(incoming);
+            var previous = Stack.planned;
+            Stack.planned = incoming;
+            try { return destination.CanStackWith(incoming); }
+            finally { Stack.planned = previous; }
+        }
+
+        static bool FitsHands(Thing incoming, Thing held) => PlayerRelations.Active && held != null
+            ? held.CanStackWith(incoming) : incoming.CanStackWith(held);
+
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            var method = AccessTools.Method(typeof(Thing), nameof(Thing.CanStackWith));
+            bool storage = original.DeclaringType == typeof(StoreUtility) || original.DeclaringType == typeof(GenPlace) ||
+                original.DeclaringType == typeof(WorkGiver_Merge);
+            foreach (var code in instructions)
+            {
+                if (code.Calls(method))
+                {
+                    code.opcode = OpCodes.Call;
+                    code.operand = AccessTools.Method(typeof(HaulStacks), storage ? nameof(Fits) : nameof(FitsHands));
+                }
+                yield return code;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Thing), nameof(Thing.TryAbsorbStack))]
+    static class Absorb
+    {
+        static void Prefix(Thing __instance, out int __state) => __state = __instance.stackCount;
+
+        static void Postfix(Thing __instance, Thing other, int __state)
+        {
+            if (PlayerRelations.Active && __instance.stackCount > __state && Get(__instance) == null && Get(other) is { } owner)
                 Set(__instance, owner);
         }
     }

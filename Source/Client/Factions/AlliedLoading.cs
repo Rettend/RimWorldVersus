@@ -29,6 +29,10 @@ static class AlliedLoading
                 yield return AccessTools.Method(dialog, "CalculateAndRecacheTransferables");
             yield return AccessTools.Method(typeof(TradeDeal), "AddAllTradeables");
             yield return AccessTools.Method(typeof(TradeUtility), nameof(TradeUtility.LaunchThingsOfType));
+            yield return AccessTools.Method(typeof(TradeUtility), nameof(TradeUtility.ColonyHasEnoughSilver));
+            yield return AccessTools.Method(typeof(TradeUtility), nameof(TradeUtility.PlayerHomeMapWithMostLaunchableSilver));
+            yield return AccessTools.Method(typeof(FactionDialogMaker), "AmountSendableSilver");
+            yield return AccessTools.Method(typeof(CaravanFormingSession), "RefreshStock");
             yield return AccessTools.Method(typeof(SendablePawns), nameof(SendablePawns.Validate));
         }
 

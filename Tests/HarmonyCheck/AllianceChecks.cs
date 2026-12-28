@@ -34,9 +34,11 @@ internal static class AllianceChecks
             AccessTools.Field(comp.GetType(), "multifaction").SetValue(comp, true);
             var faction = game.GetType("RimWorld.Faction", true);
             var relations = AccessTools.Field(faction, "relations");
+            int nextId = 1;
             object Colony()
             {
                 var colony = New(faction);
+                AccessTools.Field(faction, "loadID").SetValue(colony, nextId++);
                 var def = Init(colony, "def");
                 AccessTools.Field(def.GetType(), "isPlayer").SetValue(def, true);
                 relations.SetValue(colony, Activator.CreateInstance(relations.FieldType));
@@ -103,6 +105,60 @@ internal static class AllianceChecks
             current.SetValue(null, oldGame);
             session.SetValue(null, oldSession);
         }
+    }
+
+    static void StoredItems(Assembly game, Assembly mp, object actor, object ally, object neutral,
+        object def, MethodInfo get, MethodInfo record)
+    {
+        object New(string name) => RuntimeHelpers.GetUninitializedObject(game.GetType(name, true));
+        FieldInfo Field(object obj, string name) => AccessTools.Field(obj.GetType(), name);
+        var map = New("Verse.Map");
+        var lister = New("Verse.ListerThings");
+        Field(map, "listerThings").SetValue(map, lister);
+        var groups = Field(lister, "listsByGroup");
+        var lists = Array.CreateInstance(groups.FieldType.GetElementType(), 3);
+        var buildings = (IList)Activator.CreateInstance(groups.FieldType.GetElementType());
+        lists.SetValue(buildings, 2);
+        groups.SetValue(lister, lists);
+        object Store(string name)
+        {
+            var building = New("RimWorld.Building_" + name);
+            buildings.Add(building);
+            Field(building, "factionInt").SetValue(building, actor);
+            var field = Field(building, "innerContainer");
+            var type = field.FieldType.IsGenericType ? field.FieldType :
+                game.GetType("Verse.ThingOwner`1").MakeGenericType(game.GetType("Verse.Thing"));
+            var container = RuntimeHelpers.GetUninitializedObject(type);
+            field.SetValue(building, container);
+            var inner = Field(container, "innerList");
+            var items = (IList)Activator.CreateInstance(inner.FieldType);
+            inner.SetValue(container, items);
+            var item = RuntimeHelpers.GetUninitializedObject(type.GetGenericArguments()[0]);
+            Field(item, "def").SetValue(item, def);
+            items.Add(item);
+            return item;
+        }
+        var book = Store("Bookcase");
+        var gear = Store("OutfitStand");
+        var buried = Store("Grave");
+        var assign = AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.AlliedItems"), "AssignContents");
+        record.Invoke(null, [gear, neutral]);
+        assign.Invoke(null, [map, null, actor]);
+        if (get.Invoke(null, [book]) != actor || get.Invoke(null, [gear]) != neutral || get.Invoke(null, [buried]) != null)
+            throw new Exception("Hosted storage claimed unrelated contents");
+        record.Invoke(null, [gear, null]);
+        assign.Invoke(null, [map, null, null]);
+        if (get.Invoke(null, [gear]) != actor) throw new Exception("Stored gear missed by migration");
+        var changes = (IList)Activator.CreateInstance(assign.GetParameters()[1].ParameterType);
+        var kind = game.GetType("RimWorld.FactionRelationKind");
+        changes.Add(Activator.CreateInstance(changes.GetType().GetGenericArguments()[0],
+            [Field(actor, "loadID").GetValue(actor), Field(ally, "loadID").GetValue(ally),
+             Enum.Parse(kind, "Ally"), Enum.Parse(kind, "Neutral")]));
+        foreach (var item in new[] { book, gear, buried }) record.Invoke(null, [item, ally]);
+        assign.Invoke(null, [map, changes, null]);
+        if (get.Invoke(null, [book]) != actor || get.Invoke(null, [gear]) != actor || get.Invoke(null, [buried]) != ally)
+            throw new Exception("Stored ownership after separation");
+        Console.WriteLine("ALLIES hosting, migration and separation: books, outfit stands and graves");
     }
 
     static void Ownership(Assembly game, Assembly mp, object actor, object ally, object neutral, object enemy)
@@ -173,7 +229,112 @@ internal static class AllianceChecks
                 pickup.Invoke(null, [container, second]);
                 if (get.Invoke(null, [second]) != actor) throw new Exception("Hauling did not transfer ownership");
             }
-            Console.WriteLine("ALLIES read-only interface, split inheritance, sale, purchase and pickup");
+            var count = AccessTools.Field(first.GetType(), "stackCount");
+            harmony.Patch(AccessTools.Method(game.GetType("RimWorld.ReliquaryUtility"), "IsRelic"),
+                prefix: new HarmonyMethod(typeof(AllianceChecks), nameof(SkipRelicCheck)));
+            var absorb = type.GetNestedType("Absorb", BindingFlags.NonPublic);
+            harmony.Patch(AccessTools.Method(first.GetType(), "TryAbsorbStack"),
+                prefix: new HarmonyMethod(absorb, "Prefix"), postfix: new HarmonyMethod(absorb, "Postfix"));
+            AccessTools.Field(def.GetType(), "stackLimit").SetValue(def, 10);
+            foreach (var item in new[] { first, second })
+                AccessTools.Field(item.GetType(), "mapIndexOrState").SetValue(item, (sbyte)-1);
+            record.Invoke(null, [first, null]);
+            count.SetValue(first, 10);
+            count.SetValue(second, 5);
+            void Absorb() => AccessTools.Method(first.GetType(), "TryAbsorbStack").Invoke(first, [second, true]);
+            Absorb();
+            if (get.Invoke(null, [first]) != null) throw new Exception("Full stack claimed");
+            count.SetValue(first, 8);
+            Absorb();
+            if (get.Invoke(null, [first]) != actor || (int)count.GetValue(second) != 3)
+                throw new Exception("Partial transfer lost ownership");
+            var canStack = AccessTools.Method(first.GetType(), "CanStackWith");
+            harmony.Patch(canStack, postfix: new HarmonyMethod(stack.DeclaringType, "Postfix"));
+            AccessTools.Field(first.GetType(), "holdingOwner").SetValue(first, container);
+            var hands = AccessTools.Method(type.GetNestedType("HaulStacks", BindingFlags.NonPublic), "FitsHands");
+            foreach (var owner in new[] { null, actor, ally, neutral, enemy })
+            {
+                record.Invoke(null, [second, owner]);
+                if ((bool)hands.Invoke(null, [second, first]) != (owner != neutral))
+                    throw new Exception("Haul selection disagrees with pickup");
+            }
+            count.SetValue(first, 9);
+            Absorb();
+            if ((int)count.GetValue(second) != 2 || get.Invoke(null, [first]) != actor || get.Invoke(null, [second]) != enemy)
+                throw new Exception("Hostile remainder changed hands");
+            var current = AccessTools.Field(game.GetType("Verse.Current"), "gameInt");
+            var previous = current.GetValue(null);
+            try
+            {
+                var world = RuntimeHelpers.GetUninitializedObject(current.FieldType);
+                var maps = AccessTools.Field(current.FieldType, "maps");
+                var list = (IList)Activator.CreateInstance(maps.FieldType);
+                var map = RuntimeHelpers.GetUninitializedObject(game.GetType("Verse.Map"));
+                list.Add(map);
+                maps.SetValue(world, list);
+                current.SetValue(null, world);
+                AccessTools.Field(first.GetType(), "holdingOwner").SetValue(first, null);
+                AccessTools.Field(first.GetType(), "mapIndexOrState").SetValue(first, (sbyte)0);
+                foreach (var owner in new[] { actor, ally, enemy, neutral })
+                {
+                    record.Invoke(null, [second, owner]);
+                    if ((bool)canStack.Invoke(first, [second]) != (owner == actor))
+                        throw new Exception("Nearby placement merged colonies");
+                }
+                var loading = mp.GetType("Multiplayer.Client.Factions.AlliedLoading");
+                var refresh = loading.GetNestedType("Refresh", BindingFlags.NonPublic);
+                var begin = AccessTools.Method(refresh, "Prefix");
+                var end = AccessTools.Method(refresh, "Finalizer");
+                var active = AccessTools.Field(refresh, "current");
+                var previousScope = new object[1];
+                begin.Invoke(null, previousScope);
+                try
+                {
+                    var scope = active.GetValue(null);
+                    AccessTools.Field(scope.GetType(), "map").SetValue(scope, map);
+                    AccessTools.Field(scope.GetType(), "actor").SetValue(scope, actor);
+                    var field = AccessTools.Field(scope.GetType(), "committed");
+                    var committed = Activator.CreateInstance(field.FieldType);
+                    AccessTools.Method(field.FieldType, "Add").Invoke(committed, [first]);
+                    field.SetValue(scope, committed);
+                    var nested = new object[1];
+                    begin.Invoke(null, nested);
+                    if (active.GetValue(null) == scope) throw new Exception("Refresh reused stale commitments");
+                    end.Invoke(null, nested);
+                    if (!(bool)AccessTools.Method(loading, "Committed").Invoke(null, [first, actor]))
+                        throw new Exception("Nested refresh lost commitments");
+                }
+                finally { end.Invoke(null, previousScope); }
+                Console.WriteLine("ALLIES nearby placement and nested loading refresh");
+            }
+            finally { current.SetValue(null, previous); }
+            var dispenser = RuntimeHelpers.GetUninitializedObject(game.GetType("RimWorld.Building_NutrientPasteDispenser"));
+            AccessTools.Field(dispenser.GetType(), "factionInt").SetValue(dispenser, actor);
+            var ingestible = AccessTools.Field(def.GetType(), "ingestible");
+            var food = RuntimeHelpers.GetUninitializedObject(ingestible.FieldType);
+            ingestible.SetValue(def, food);
+            AccessTools.Field(food.GetType(), "cachedNutrition").SetValue(food, 1f);
+            var preference = AccessTools.Field(food.GetType(), "preferability");
+            preference.SetValue(food, Enum.Parse(preference.FieldType, "RawBad"));
+            var feed = AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.ItemSources+Feedstock"), "Accepts");
+            foreach (var owner in new[] { null, actor, ally, neutral, enemy })
+            {
+                record.Invoke(null, [second, owner]);
+                if ((bool)feed.Invoke(null, [second, dispenser]) != (owner != neutral))
+                    throw new Exception("Dispenser ignored ingredient ownership");
+            }
+            var made = AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.ItemSources+Production"), "Made");
+            var permit = RuntimeHelpers.GetUninitializedObject(game.GetType("RimWorld.RoyalTitlePermitWorker_DropResources"));
+            AccessTools.Field(permit.GetType(), "caller").SetValue(permit, pawn);
+            foreach (var source in new[] { dispenser, permit, pawn })
+            {
+                var product = Item();
+                made.Invoke(null, [product, source]);
+                if (get.Invoke(null, [product]) != actor) throw new Exception("Product lost its producer");
+            }
+            Console.WriteLine("ALLIES hopper access, dispenser production and permit caller");
+            StoredItems(game, mp, actor, ally, neutral, def, get, record);
+            Console.WriteLine("ALLIES read-only interface, split inheritance, sale, purchase, pickup and partial absorption");
         }
         finally
         {
@@ -197,6 +358,8 @@ internal static class AllianceChecks
     }
 
     static bool reading;
+    static bool SkipRelicCheck() => false;
+
     static bool Interface(ref bool __result)
     {
         __result = reading;

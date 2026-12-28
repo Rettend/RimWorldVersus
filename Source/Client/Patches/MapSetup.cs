@@ -100,6 +100,7 @@ public static class MapSetup
             if (item.def.category == ThingCategory.Item && (item.GetSlotGroup() != null ||
                 !item.def.designateHaulable && customData.unforbidden.Contains(item)))
                 ItemOwnership.Migrate(item, f);
+        AlliedItems.AssignContents(map, null, f);
     }
 
     public static void InitNewFactionData(Map map, Faction f)

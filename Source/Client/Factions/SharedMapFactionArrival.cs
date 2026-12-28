@@ -216,6 +216,7 @@ public static class SharedMapFactionArrival
                     var thing = stacks[i];
                     if (thing.def.CanHaveFaction)
                         thing.SetFactionDirect(faction);
+                    ItemOwnership.Set(thing, faction);
                     GenSpawn.Spawn(thing, cells[i], map);
                     thing.SetForbidden(false, warnOnFail: false);
                 }

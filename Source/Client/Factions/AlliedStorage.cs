@@ -95,10 +95,7 @@ static class AlliedStorage
                     Place(data, group, cell);
             using var scope = new FactionMapScope(comp.map, data.colony);
             foreach (var group in manager.allGroupsInOrder)
-            {
                 manager.map.listerHaulables.RecalcAllInCells(group.CellsList);
-                manager.map.listerMergeables.Notify_SlotGroupChanged(group);
-            }
             manager.map.resourceCounter.UpdateResourceCounts();
             manager.map.listerHaulables.RecalculateAllInHaulSources(containers);
         }

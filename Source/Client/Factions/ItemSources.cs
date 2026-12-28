@@ -6,6 +6,7 @@ using HarmonyLib;
 using Multiplayer.Client.Util;
 using RimWorld;
 using Verse;
+using Verse.AI;
 
 namespace Multiplayer.Client.Factions;
 
@@ -52,34 +53,105 @@ static class ItemSources
             yield return AccessTools.Method(typeof(CompEggLayer), nameof(CompEggLayer.ProduceEgg));
             yield return AccessTools.Method(typeof(CompWasteProducer), nameof(CompWasteProducer.ProduceWaste));
             yield return AccessTools.Method(typeof(Building_FermentingBarrel), nameof(Building_FermentingBarrel.TakeOutBeer));
+            yield return AccessTools.Method(typeof(Building_GeneExtractor), "Finish");
+            yield return AccessTools.Method(typeof(Building_GeneAssembler), nameof(Building_GeneAssembler.Finish));
+            yield return AccessTools.Method(typeof(Building_SubcoreScanner), "Tick");
+            yield return AccessTools.Method(typeof(Building_BioferriteHarvester), nameof(Building_BioferriteHarvester.TakeOutBioferrite));
+            yield return AccessTools.Method(typeof(Building_NutrientPasteDispenser), nameof(Building_NutrientPasteDispenser.TryDispenseFood));
+            yield return AccessTools.Method(typeof(CompPollutionPump), "Pump");
+            yield return AccessTools.Method(typeof(CompHatcher), nameof(CompHatcher.CompTick));
+            yield return AccessTools.Method(typeof(CompGoldenCube), nameof(CompGoldenCube.Notify_Killed));
+            yield return AccessTools.Method(typeof(CompUseEffect_DestroySelf), "DoDestroy");
+            yield return AccessTools.Method(typeof(CompCerebrexCore), "DeactivateCore");
+            yield return AccessTools.Method(typeof(Building_TurretGun), "ExtractShell");
+            yield return AccessTools.Method(typeof(CompSpawnerItems), "SpawnItems");
+            yield return AccessTools.Method(typeof(CompRefuelable), nameof(CompRefuelable.EjectFuel));
+            yield return AccessTools.Method(typeof(CompRefuelable), nameof(CompRefuelable.PostDestroy));
+            yield return AccessTools.Method(typeof(RoyalTitlePermitWorker_DropResources), "CallResources");
+            yield return AccessTools.Method(typeof(RoyalTitlePermitWorker_DropResources), "CallResourcesToCaravan");
+            foreach (var effect in new[] { typeof(CompAbilityEffect_PsychicSlaughter), typeof(CompAbilityEffect_Transmute) })
+                yield return AccessTools.Method(effect, "Apply", [typeof(LocalTargetInfo), typeof(LocalTargetInfo)]);
+
+            yield return MpMethodUtil.GetLambda(typeof(Toils_Recipe), nameof(Toils_Recipe.MakeUnfinishedThingIfNeeded));
+            yield return MpMethodUtil.GetLambda(typeof(Toils_Interpersonal), nameof(Toils_Interpersonal.ExtractHemogen));
+            yield return MpMethodUtil.GetLambda(typeof(JobDriver_Forage), "CompleteForageToil");
+            yield return MpMethodUtil.GetLambda(typeof(JobDriver_DisassembleMech), "MakeNewToils", lambdaOrdinal: 1);
+            yield return MpMethodUtil.GetLambda(typeof(JobDriver_ExtractBioferrite), "MakeNewToils", lambdaOrdinal: 2);
+            yield return MpMethodUtil.GetLambda(typeof(JobDriver_ExtractSkull), "MakeNewToils", lambdaOrdinal: 2);
+            yield return MpMethodUtil.GetLambda(typeof(JobDriver_RemoveMechlink), "MakeNewToils", lambdaOrdinal: 2);
+            yield return MpMethodUtil.GetLambda(typeof(JobDriver_RemovePaintBuilding), "MakeNewToils", lambdaOrdinal: 1);
+            yield return MpMethodUtil.GetLambda(typeof(JobDriver_RemovePaintFloor), "MakeNewToils", lambdaOrdinal: 2);
         }
 
         static Thing Made(Thing item, object source)
         {
-            var faction = source is Thing thing ? thing.Faction : (source as ThingComp)?.parent.Faction;
+            if (!PlayerRelations.Active) return item;
+            var faction = source switch
+            {
+                Thing thing => thing.Faction,
+                CompCerebrexCore core => core.interactedPawn?.Faction,
+                ThingComp comp => comp.parent.Faction ?? ItemOwnership.Get(comp.parent),
+                JobDriver driver => driver.pawn.Faction,
+                Toil toil => toil.actor.Faction,
+                RoyalTitlePermitWorker_DropResources permit => permit.CasterPawn?.Faction,
+                CompAbilityEffect effect => effect.parent.pawn.Faction,
+                _ => null
+            };
             if (faction != null) ItemOwnership.Set(item, faction);
             return item;
         }
 
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
-            var make = AccessTools.Method(typeof(ThingMaker), nameof(ThingMaker.MakeThing));
+            var make = original.DeclaringType == typeof(Building_TurretGun)
+                ? AccessTools.Method(typeof(CompChangeableProjectile), nameof(CompChangeableProjectile.RemoveShell))
+                : AccessTools.Method(typeof(ThingMaker), nameof(ThingMaker.MakeThing));
             foreach (var code in instructions)
             {
                 yield return code;
                 if (!code.Calls(make)) continue;
                 if (original.DeclaringType == typeof(Mineable))
                     yield return new CodeInstruction(OpCodes.Ldarg_3);
-                else if (original.DeclaringType == typeof(CompHasGatherableBodyResource))
+                else if (original.DeclaringType == typeof(CompHasGatherableBodyResource) ||
+                         original.Name == "CallResourcesToCaravan")
                     yield return new CodeInstruction(OpCodes.Ldarg_1);
-                else if (typeof(ThingComp).IsAssignableFrom(original.DeclaringType) ||
-                    original.DeclaringType == typeof(Building_FermentingBarrel))
-                    yield return new CodeInstruction(OpCodes.Ldarg_0);
                 else
-                    yield return CodeInstruction.LoadLocal(original.GetMethodBody().LocalVariables
-                        .First(v => v.LocalType == typeof(Pawn)).LocalIndex);
+                {
+                    yield return new CodeInstruction(OpCodes.Ldarg_0);
+                    var outer = original.DeclaringType.DeclaringType;
+                    if (outer == typeof(Toils_Recipe) || outer == typeof(Toils_Interpersonal))
+                        yield return CodeInstruction.LoadField(original.DeclaringType, "toil");
+                    else if (outer == typeof(JobDriver_PlantWork))
+                        yield return CodeInstruction.LoadField(original.DeclaringType, "<>4__this");
+                }
                 yield return CodeInstruction.Call(typeof(Production), nameof(Made));
             }
+        }
+    }
+
+    [HarmonyPatch]
+    static class Feedstock
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(Building_NutrientPasteDispenser), "FindFeedInAnyHopper");
+            yield return AccessTools.Method(typeof(Building_NutrientPasteDispenser), "HasEnoughFeedstockInHoppers");
+        }
+
+        static bool Accepts(Thing food, Building_NutrientPasteDispenser dispenser) =>
+            Building_NutrientPasteDispenser.IsAcceptableFeedstock(food.def) &&
+            NeutralItems.Owner(food, dispenser.Faction) == null;
+
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var accept = AccessTools.Method(typeof(Building_NutrientPasteDispenser), "IsAcceptableFeedstock");
+            var codes = instructions.ToList();
+            int i = codes.FindIndex(code => code.Calls(accept));
+            if (i < 1 || !codes[i - 1].LoadsField(AccessTools.Field(typeof(Thing), nameof(Thing.def))))
+                throw new System.InvalidOperationException("Missing hopper feedstock check");
+            codes[i - 1] = CodeInstruction.LoadArgument(0).MoveLabelsFrom(codes[i - 1]);
+            codes[i].operand = AccessTools.Method(typeof(Feedstock), nameof(Accepts));
+            return codes;
         }
     }
 

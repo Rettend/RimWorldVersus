@@ -50,18 +50,7 @@ static class NeutralItems
                 var actor = data.colony ?? Find.FactionManager.GetById(data.factionId);
                 if (!PlayerRelations.Player(actor) || !changes.Exists(c => c.After == FactionRelationKind.Neutral &&
                     (c.A == actor.loadID || c.B == actor.loadID))) continue;
-                if (!comp.customFactionData.TryGetValue(actor.loadID, out var permissions)) continue;
                 using var scope = new FactionMapScope(map, actor);
-                foreach (var item in map.listerThings.AllThings)
-                {
-                    if (Owner(item, actor) is not { } owner ||
-                        !changes.Exists(c => c.After == FactionRelationKind.Neutral &&
-                            (c.A == actor.loadID && c.B == owner.loadID || c.B == actor.loadID && c.A == owner.loadID))) continue;
-                    permissions.SetAllowed(item, false);
-                    map.listerHaulables.Check(item);
-                    map.listerMergeables.Check(item);
-                    (item as ThingWithComps)?.compForbiddable?.UpdateOverlayHandle();
-                }
                 AlliedLoading.Separate(map, actor);
                 foreach (var pawn in map.mapPawns.SpawnedPawnsInFaction(actor).OrderBy(p => p.thingIDNumber).ToList())
                 {
@@ -186,6 +175,21 @@ static class NeutralItems
             if (!PlayerRelations.Active) return true;
             return Owner(item, __instance.pawn.Faction) == null &&
                 (__instance.CarriedThing is not { } held || held.CanStackWith(item));
+        }
+    }
+
+    [HarmonyPatch(typeof(JobDriver_UseOutfitStand), "DoTransfer")]
+    static class Outfit
+    {
+        static bool Prefix(JobDriver_UseOutfitStand __instance)
+        {
+            if (!PlayerRelations.Active) return true;
+            var actor = __instance.pawn.Faction;
+            var stand = __instance.OutfitStand;
+            if (stand is not { Spawned: true } || Neutral(actor, stand.Faction)) return false;
+            foreach (var item in __instance.standApparelToTransferToPawn)
+                if (item.ParentHolder != stand || Owner(item, actor) != null) return false;
+            return Owner(stand.HeldWeapon, actor) == null;
         }
     }
 

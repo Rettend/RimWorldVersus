@@ -75,6 +75,24 @@ static class ColonyStock
     static bool Prefix(Thing t) => Available(t) && (!PlayerRelations.Active || !AlliedLoading.Committed(t, Faction.OfPlayer));
 }
 
+[HarmonyPatch]
+static class RansomPayment
+{
+    static MethodBase TargetMethod() => MpMethodUtil.GetLambda(typeof(ChoiceLetter_RansomDemand),
+        nameof(ChoiceLetter_RansomDemand.Choices), MethodType.Getter);
+
+    static bool Prefix(ChoiceLetter_RansomDemand __instance) => !PlayerRelations.Active ||
+        TradeUtility.ColonyHasEnoughSilver(__instance.map, __instance.fee);
+}
+
+[HarmonyPatch]
+static class CorePayment
+{
+    static MethodBase TargetMethod() => MpMethodUtil.GetLambda(typeof(FactionDialogMaker), "RequestAICoreQuest");
+
+    static bool Prefix(Map ___map) => !PlayerRelations.Active || TradeUtility.ColonyHasEnoughSilver(___map, 1500);
+}
+
 [HarmonyPatch(typeof(TradeUtility), nameof(TradeUtility.LaunchThingsOfType))]
 static class ColonyPayments
 {
