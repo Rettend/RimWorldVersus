@@ -45,7 +45,6 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         Install("lebek.insidezone", "Inside Zone", "InsideZone", InsideZone.Resolve);
         Install("sicafe.chair.overhaul", "Graphic Chair Overhaul 2", "DoubleGraphicLayer", GraphicChairs.Resolve);
         Install("sicefe.senseofdepth", "Sense Of Depth", "SenseOfDepthForTallBuilding", SenseOfDepth.Resolve);
-        Install("Andromeda.NicePlantsMenu", "Nice Plants Menu", "NicePlantsMenu", NicePlants.Resolve);
         Install("bellodhr.SeamlessDoors", "Seamless Doors", "SeamlessDoors", SeamlessDoors.Resolve);
         Install("MRK.architectmenuoptimizer", "Architect Menu Optimizer", "ArchitectMenuOptimizer", ArchitectOptimizer.Resolve);
         Install("Uuugggg.MiningPriority", "Mining Priority", "Mining_Priority", MiningPriority.Resolve);

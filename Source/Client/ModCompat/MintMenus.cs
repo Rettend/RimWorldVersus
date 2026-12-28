@@ -85,8 +85,7 @@ internal static partial class MintMenus
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
     private static int Recipes(int tab) => SinglePlayer() ? tab : 0;
-    private static bool UsePlantPicker(bool enabled) => SinglePlayer() ? enabled : !NicePlants.Active;
-    internal static bool MintPlantShortcut => mint != null && UnityEngine.Input.GetKey(UnityEngine.KeyCode.LeftControl);
+    private static bool UsePlantPicker(bool enabled) => !SinglePlayer() || enabled;
 
     private static bool AllowOriginal(ref bool __result)
     {
@@ -118,7 +117,7 @@ internal static partial class MintMenus
     private static bool Patient(Pawn __1, Thing __2) => SinglePlayer() ||
         __1 is { Spawned: true, Dead: false } && __1 == __2 && Captivity.CanOperate(__1, Faction.OfPlayer);
 
-    internal static bool CanPlant(IPlantToGrowSettable __0, ThingDef __1)
+    private static bool CanPlant(IPlantToGrowSettable __0, ThingDef __1)
     {
         if (SinglePlayer()) return true;
         var actor = Multiplayer.InInterface ? Faction.OfPlayer : TickPatch.currentExecutingCmdFaction;
