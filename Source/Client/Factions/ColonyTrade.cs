@@ -37,14 +37,15 @@ static class ColonyStock
         return stockOwner < 0 || AlliedStorage.InGroup(thing.Map, actor, stockOwner);
     }
 
-    static bool Prefix(Thing t) => Available(t);
+    static bool Prefix(Thing t) => Available(t) && (!PlayerRelations.Active || !AlliedLoading.Committed(t, Faction.OfPlayer));
 }
 
 [HarmonyPatch(typeof(TradeUtility), nameof(TradeUtility.LaunchThingsOfType))]
 static class ColonyPayments
 {
     static IEnumerable<Thing> PaymentStock(ThingGrid grid, IntVec3 cell) =>
-        grid.ThingsAt(cell).Where(ColonyStock.Available);
+        grid.ThingsAt(cell).Where(t => ColonyStock.Available(t) &&
+            (!PlayerRelations.Active || !AlliedLoading.Committed(t, Faction.OfPlayer)));
 
     static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {

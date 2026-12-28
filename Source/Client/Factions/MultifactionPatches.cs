@@ -824,7 +824,8 @@ static class Pawn_TraderTracker_ColonyThingsWillingToBuy_Patch
     public static List<Building> AllBuildingsColonistOfDefOfPlayer(this ListerBuildings lister, ThingDef def)
     {
         if (def.CanHaveFaction)
-            return lister.AllBuildingsColonistOfDef(def).FindAll(building => building.Faction == Faction.OfPlayer);
+            return lister.AllBuildingsColonistOfDef(def).FindAll(building => building.Faction == Faction.OfPlayer ||
+                PlayerRelations.Allied(Faction.OfPlayer, building.Faction));
         else
             return lister.AllBuildingsColonistOfDef(def);
     }
@@ -832,7 +833,8 @@ static class Pawn_TraderTracker_ColonyThingsWillingToBuy_Patch
     {
         return lister.AllColonistBuildingsOfType<T>().Where(t =>
         {
-            if (t is Building building && (!building.def.CanHaveFaction || building.Faction == Faction.OfPlayer))
+            if (t is Building building && (!building.def.CanHaveFaction || building.Faction == Faction.OfPlayer ||
+                PlayerRelations.Allied(Faction.OfPlayer, building.Faction)))
                 return true;
             return false;
         });

@@ -146,7 +146,7 @@ namespace Multiplayer.Client
             var dialog = PrepareDummyDialog();
             dialog.autoSelectTravelSupplies = false;
             dialog.CalculateAndRecacheTransferables();
-            if (LiveTransferables.Restore(request, dialog.transferables, faction))
+            if (LiveTransferables.Restore(request, dialog.transferables, faction, loading: true))
             {
                 var restored = LiveTransferables.Snapshot(dialog.transferables);
                 Recalculate(dialog);

@@ -121,7 +121,7 @@ namespace Multiplayer.Client
                         return null;
                     }
                 }
-                if (LiveTransferables.Restore(request, dialog.transferables, faction))
+                if (LiveTransferables.Restore(request, dialog.transferables, faction, loading: true))
                 {
                     dialog.CountToTransferChanged();
                     return dialog;

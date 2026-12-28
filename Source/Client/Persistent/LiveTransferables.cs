@@ -113,7 +113,7 @@ internal static class LiveTransferables
                 yield return thing.DestroyedOrNull() ? (-1, 0, i) : (thing.thingIDNumber, thing.stackCount, i);
     }
 
-    internal static bool Restore(int[] request, List<TransferableOneWay> rows, Faction owner)
+    internal static bool Restore(int[] request, List<TransferableOneWay> rows, Faction owner, bool loading = false)
     {
         var counts = new int[rows.Count];
         if (!TransferPlan.Match(request, Stock(rows), counts)) return false;
@@ -122,7 +122,18 @@ internal static class LiveTransferables
             if (counts[i] != rows[i].ClampAmount(counts[i])) return false;
             rows[i].ForceTo(counts[i]);
         }
-        return Factions.SendablePawns.Validate(rows, owner);
+        if (!Factions.SendablePawns.Validate(rows, owner)) return false;
+        if (loading && Factions.PlayerRelations.Active)
+            foreach (var row in rows)
+            {
+                if (row.CountToTransfer <= 0 || row.AnyThing is Pawn ||
+                    Factions.AlliedStorage.Current(row.AnyThing.MapHeld) is not { allies.Length: > 0 }) continue;
+                int left = row.CountToTransfer;
+                int end = 0;
+                while (left > 0) left -= row.things[end++].stackCount;
+                if (end < row.things.Count) row.things.RemoveRange(end, row.things.Count - end);
+            }
+        return true;
     }
 
     internal static bool Unchanged(int[] request, List<TransferableOneWay> rows) =>

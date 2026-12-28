@@ -18,10 +18,22 @@ static class AlliedJobs
             if (!map.MpComp().factionData.TryGetValue(former.loadID, out var other) ||
                 !map.MpComp().factionData.ContainsKey(actor.loadID)) return;
             using var scope = new FactionMapScope(map, actor);
+            AlliedLoading.Separate(map, actor);
             foreach (var table in map.listerBuildings.allBuildingsColonist.OfType<Building_WorkTable>())
                 if (table.Faction == actor)
-                    foreach (var bill in table.BillStack.Bills.OfType<Bill_ProductionWithUft>())
-                        if (bill.BoundUft?.Creator?.Faction == former) bill.SetBoundUft(null);
+                    foreach (var bill in table.BillStack.Bills.OfType<Bill_Production>())
+                    {
+                        if (bill is Bill_ProductionWithUft uft && uft.BoundUft?.Creator?.Faction == former)
+                            uft.SetBoundUft(null);
+                        if (!AlliedBills.Accessible(bill.GetSlotGroup(), actor))
+                            bill.SetStoreMode(BillStoreModeDefOf.DropOnFloor);
+                        if (!AlliedBills.Accessible(bill.GetIncludeSlotGroup(), actor))
+                            bill.SetIncludeGroup(null);
+                    }
+
+            bool LostZone(LocalTargetInfo spot) => spot.Cell.InBounds(map) &&
+                (other.zoneManager.ZoneAt(spot.Cell) is Zone_Growing or Zone_Fishing ||
+                 spot.Cell.GetEdifice(map)?.Faction == former);
 
             foreach (var pawn in map.mapPawns.SpawnedPawnsInFaction(actor).OrderBy(p => p.thingIDNumber).ToList())
             {
@@ -36,12 +48,11 @@ static class AlliedJobs
                     job.def == JobDefOf.CarryGenepackToContainer || job.def == JobDefOf.HaulToTransporter ||
                     job.def == JobDefOf.HaulToPortal || job.def == JobDefOf.PrepareCaravan_GatherItems;
                 if (work && target.Thing?.Faction == former ||
-                    zone && target.Cell.InBounds(map) && (other.zoneManager.ZoneAt(target.Cell) is Zone_Growing or Zone_Fishing ||
-                        target.Cell.GetEdifice(map)?.Faction == former) ||
+                    zone && (LostZone(target) || job.targetQueueA?.Exists(LostZone) == true) ||
                     haul && (job.targetB.Thing?.Faction == former || job.targetB.Cell.InBounds(map) &&
                         other.haulDestinationManager.SlotGroupAt(job.targetB.Cell) != null ||
                         target.Thing is { Spawned: true } item && !ColonyStock.Available(item)) ||
-                    (job.def == JobDefOf.TendPatient || job.def == JobDefOf.Rescue ) &&
+                    (job.def == JobDefOf.TendPatient || job.def == JobDefOf.Rescue) &&
                         target.Thing?.Faction == former ||
                     job.def == JobDefOf.FeedPatient && job.targetB.Thing?.Faction == former)
                     pawn.jobs.EndCurrentJob(JobCondition.InterruptForced, startNewJob: false);
