@@ -20,19 +20,21 @@ static class AlliedItems
     {
         var comp = map.MpComp();
         var actor = comp.GetCurrentCustomFactionData();
-        if (actor.unforbidden.Contains(thing) == allowed) return false;
-        bool changed = actor.SetAllowed(thing, allowed);
-        if (!PlayerRelations.Active || thing.def.category != ThingCategory.Item) return changed;
+        if (!PlayerRelations.Active || thing.def.category != ThingCategory.Item)
+            return actor.SetAllowed(thing, allowed);
 
-        var source = Find.FactionManager.GetById(actor.factionId);
+        var faction = Faction.OfPlayer;
+        var source = thing.Spawned ? AlliedStock.OwnerAlly(faction, thing) ?? faction : faction;
+        bool changed = actor.Toggle(thing, allowed, source != faction);
         foreach (var data in comp.customFactionData.Values)
         {
-            var ally = Find.FactionManager.GetById(data.factionId);
-            if (PlayerRelations.Allied(source, ally) && data.SetAllowed(thing, allowed, true) && thing.Spawned)
-            {
-                using var scope = new FactionMapScope(map, ally);
-                Notify(thing, allowed);
-            }
+            if (data == actor) continue;
+            var target = Find.FactionManager.GetById(data.factionId);
+            if (target != source && !PlayerRelations.Allied(source, target)) continue;
+            if (!data.SetAllowed(thing, allowed, target != source) || !thing.Spawned) continue;
+            using var scope = new FactionMapScope(map, target);
+            Notify(thing, allowed);
+            changed = true;
         }
         return changed;
     }
@@ -53,15 +55,27 @@ static class AlliedItems
         Update(first, second, b);
         Update(second, first, a);
 
+        bool StillShared(Thing item, Faction faction)
+        {
+            foreach (var relation in faction.relations)
+                if (relation.kind == FactionRelationKind.Ally && PlayerRelations.Pair(faction, relation.other) &&
+                    comp.customFactionData.TryGetValue(relation.other.loadID, out var other) && other.CanShare(item))
+                    return true;
+            return false;
+        }
+
         void Update(CustomFactionMapData source, CustomFactionMapData data, Faction faction)
         {
             using var scope = new FactionMapScope(map, faction);
             foreach (var item in items)
             {
-                if (allied ? !source.CanShare(item) :
-                    LooseItemWealth.Owner(item.Position, comp.factionData.Values) != source.factionId) continue;
-                if (!data.SetAllowed(item, allied, true)) continue;
-                Notify(item, allied);
+                bool changed = allied
+                    ? source.CanShare(item) && data.SetAllowed(item, true, true)
+                    : data.Separate(item, LooseItemWealth.Owner(item.Position, comp.factionData.Values),
+                        source.factionId, StillShared(item, faction));
+                map.listerHaulables.Check(item);
+                map.listerMergeables.Check(item);
+                if (!changed) continue;
                 (item as ThingWithComps)?.compForbiddable?.UpdateOverlayHandle();
             }
         }

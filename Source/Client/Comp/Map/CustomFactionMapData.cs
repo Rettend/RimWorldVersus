@@ -23,6 +23,21 @@ public class CustomFactionMapData : IExposable
         return true;
     }
 
+    internal bool Toggle(Thing item, bool allowed, bool borrower)
+    {
+        bool changed = SetAllowed(item, allowed, borrower);
+        if (borrower && allowed) borrowed.Add(item);
+        return changed;
+    }
+
+    internal bool Separate(Thing item, int owner, int formerAlly, bool stillShared)
+    {
+        if (owner == factionId) return SetAllowed(item, true);
+        if (owner == formerAlly || !stillShared && borrowed.Contains(item))
+            return SetAllowed(item, false);
+        return false;
+    }
+
     // Loading ctor
     public CustomFactionMapData(Map map)
     {

@@ -109,6 +109,23 @@ internal static class AllianceChecks
             Set(a, true, true) || !Shares(a) || !Set(b, false, true) || !Shares(a) ||
             !Set(b, true) || !Shares(b) || !Set(b, false) || Shares(b))
             throw new Exception("Wrong direct-alliance item access");
-        Console.WriteLine("ALLIES corpse access, no relay, owner retention, revoke and reuse");
+        AccessTools.Field(type, "factionId").SetValue(a, 1);
+        AccessTools.Field(type, "factionId").SetValue(b, 2);
+        void Borrow(object data) => AccessTools.Method(type, "Toggle").Invoke(data, [item, true, true]);
+        void Split(object data, int owner, int former, bool other = false) =>
+            AccessTools.Method(type, "Separate").Invoke(data, [item, owner, former, other]);
+        Borrow(a);
+        Borrow(b);
+        if (Shares(a) || Shares(b)) throw new Exception("Borrower gained independent access");
+        Split(a, 1, 2);
+        Split(b, 1, 1);
+        if (!Shares(a) || !Set(b, true)) throw new Exception("Breakup lost owner or kept borrower");
+        Borrow(b);
+        Split(b, -1, 1, true);
+        if (Set(b, true, true) || Shares(b)) throw new Exception("Lost other ally's permission");
+        Split(b, 3, 1);
+        Split(a, -1, 2);
+        if (!Set(b, true) || !Shares(a)) throw new Exception("Breakup outside owned territory");
+        Console.WriteLine("ALLIES item flags: borrower toggle, ownership, third-party and independent access");
     }
 }

@@ -10,14 +10,22 @@ namespace Multiplayer.Client.Factions;
 
 static class AlliedStock
 {
-    internal static bool Protected(Pawn pawn, Thing item)
+    internal static Faction OwnerAlly(Faction faction, Thing item)
     {
-        if (!PlayerRelations.Active || !PlayerRelations.Player(pawn.Faction) ||
-            item is not { Spawned: true, def.category: ThingCategory.Item }) return false;
-        int owner = LooseItemWealth.Owner(item.Position, item.Map.MpComp().factionData.Values);
-        return owner >= 0 && owner != pawn.Faction.loadID &&
-            PlayerRelations.Allied(pawn.Faction, Find.FactionManager.GetById(owner));
+        if (!PlayerRelations.Active || !PlayerRelations.Player(faction) ||
+            item?.def.category != ThingCategory.Item || item.SpawnedParentOrMe is not { } parent) return null;
+        if (parent is Building { Faction: { } owner })
+            return PlayerRelations.Allied(faction, owner) ? owner : null;
+        if (parent != item && parent is not Building) return null;
+        int id = LooseItemWealth.Owner(parent.Position, parent.Map.MpComp().factionData.Values);
+        if (id < 0 || id == faction.loadID) return null;
+        foreach (var relation in faction.relations)
+            if (relation.other.loadID == id && relation.kind == FactionRelationKind.Ally &&
+                PlayerRelations.Pair(faction, relation.other)) return relation.other;
+        return null;
     }
+
+    internal static bool Protected(Pawn pawn, Thing item) => OwnerAlly(pawn.Faction, item) != null;
 
     // Construction also uses this method, with checkReachability disabled.
     [HarmonyPatch(typeof(HaulAIUtility), nameof(HaulAIUtility.PawnCanAutomaticallyHaulFast_NewTemp))]
