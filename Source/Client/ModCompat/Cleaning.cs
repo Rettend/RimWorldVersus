@@ -61,7 +61,7 @@ internal static class Cleaning
         return null;
     }
 
-    private static Area Selected(FactionMapData data) =>
+    internal static Area Selected(FactionMapData data) =>
         FindArea(data.areaManager, data.cleaningAreaId) ?? data.areaManager.Home;
 
     private static bool Get(Map __0, ref Area __result)

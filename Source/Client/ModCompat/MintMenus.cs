@@ -125,8 +125,8 @@ internal static partial class MintMenus
         bool owned = __0 switch
         {
             Zone_Growing { zoneManager: { } zones } zone => zones.map?.MpComp() is { } comp &&
-                comp.factionData.TryGetValue(actor.loadID, out var data) && data.zoneManager == zones &&
-                zones.AllZones.Contains(zone),
+                zones.AllZones.Contains(zone) && (comp.factionData.TryGetValue(actor.loadID, out var data) &&
+                    data.zoneManager == zones || PlayerRelations.Active && PlayerRelations.Allied(actor, ColonyMapView.Owner(zone))),
             Building { Spawned: true } building => building.Faction == actor,
             _ => false
         };

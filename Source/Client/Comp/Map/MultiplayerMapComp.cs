@@ -57,6 +57,7 @@ namespace Multiplayer.Client
 
         public SortedDictionary<int, FactionMapData> factionData = new();
         public SortedDictionary<int, CustomFactionMapData> customFactionData = new();
+        internal readonly ColonyMapView colonyView = new();
 
         public SessionManager sessionManager;
         public List<PersistentDialog> mapDialogs = new();
