@@ -196,7 +196,7 @@ namespace Multiplayer.Client
             try
             {
                 SetTradeSession(this);
-                deal.Recache(executing: true);
+                deal.RebuildStock(executing: true);
                 if (quote == null || deal.Quote() is not { } current || !quote.SequenceEqual(current)) return;
                 if (deal.TryExecute(out bool traded))
                 {
@@ -213,8 +213,9 @@ namespace Multiplayer.Client
         [SyncMethod]
         public void Reset()
         {
+            Persistent.MpTransferableReference.Discard(this);
             deal.tradeables.ForEach(t => t.ForceTo(0));
-            deal.uiShouldReset = UIShouldReset.Silent;
+            deal.revision++;
         }
 
         [SyncMethod]
@@ -231,14 +232,18 @@ namespace Multiplayer.Client
             finally { SetTradeSession(null); }
         }
 
-        public static void SetTradeSession(MpTradeSession session)
+        public static void SetTradeSession(MpTradeSession session) => SetContext(session, null);
+
+        internal static void SetPreview(MpTradeDeal preview) => SetContext(preview.session, preview);
+
+        private static void SetContext(MpTradeSession session, MpTradeDeal preview)
         {
-            SyncSessionWithTransferablesMarker.DrawnSessionWithTransferables = session;
+            SyncSessionWithTransferablesMarker.DrawnSessionWithTransferables = preview == null ? session : null;
             current = session;
             TradeSession.trader = session?.trader;
             TradeSession.playerNegotiator = session?.playerNegotiator;
             TradeSession.giftMode = session?.giftMode ?? false;
-            TradeSession.deal = session?.deal;
+            TradeSession.deal = preview ?? session?.deal;
         }
 
         public void OpenWindow(bool sound = true)
@@ -324,25 +329,16 @@ namespace Multiplayer.Client
 
         public void Notify_CountChanged(Transferable tr)
         {
-            if (tr is Tradeable row && !ShouldCancel())
+            if (tr is not Tradeable row || ShouldCancel()) return;
+            SetTradeSession(this);
+            try
             {
-                SetTradeSession(this);
-                try
-                {
-                    if (row.Interactive)
-                    {
-                        int clamped = row.TraderWillTrade ? row.ClampAmount(row.CountToTransfer) : 0;
-                        if (row.CountToTransfer != clamped)
-                        {
-                            row.ForceTo(clamped);
-                            Persistent.MpTransferableReference.Discard(this, tr => tr == row);
-                        }
-                    }
-                    deal.UpdateCurrencyCount();
-                }
-                finally { SetTradeSession(null); }
+                int requested = row.CountToTransfer;
+                deal.Recache();
+                if (row.CountToTransfer != requested)
+                    Persistent.MpTransferableReference.Discard(this, t => t == row);
             }
-            deal.caravanDirty = true;
+            finally { SetTradeSession(null); }
         }
 
         public override bool IsCurrentlyPausing(Map map) => false;
@@ -380,13 +376,12 @@ namespace Multiplayer.Client
     {
         public MpTradeSession session;
 
-        public UIShouldReset uiShouldReset;
+        internal int revision;
 
         public HashSet<Thing> recacheThings = new HashSet<Thing>();
         public bool recacheColony;
         public bool recacheTrader;
         public bool ShouldRecache => recacheColony || recacheTrader || recacheThings.Count > 0;
-        public bool caravanDirty;
 
         public Thing permanentSilver;
 
@@ -395,7 +390,28 @@ namespace Multiplayer.Client
             this.session = session;
         }
 
-        public void Recache(bool executing = false)
+        private static readonly MethodInfo clone = AccessTools.Method(typeof(object), "MemberwiseClone");
+
+        internal MpTradeDeal CreatePreview()
+        {
+            // Dialog_Trade writes currency and initializes prices even on a repaint.
+            var view = (MpTradeDeal)MemberwiseClone();
+            view.tradeables = new List<Tradeable>(tradeables.Count);
+            view.cannotSellReasons = new List<string>(cannotSellReasons);
+            view.recacheThings = new HashSet<Thing>();
+            foreach (var row in tradeables)
+            {
+                var copy = (Tradeable)clone.Invoke(row, null);
+                copy.thingsColony = new List<Thing>(row.thingsColony);
+                copy.thingsTrader = new List<Thing>(row.thingsTrader);
+                view.tradeables.Add(copy);
+            }
+            return view;
+        }
+
+        public void Recache() => RebuildStock(executing: false);
+
+        internal void RebuildStock(bool executing)
         {
             var previous = tradeables;
             tradeables = new List<Tradeable>();
@@ -407,8 +423,9 @@ namespace Multiplayer.Client
             var rows = new Dictionary<Thing, Tradeable>();
             foreach (var row in tradeables)
             {
-                row.thingsColony.RemoveAll(t => t.DestroyedOrNull() || !rows.TryAdd(t, row));
-                row.thingsTrader.RemoveAll(t => t.DestroyedOrNull() || !rows.TryAdd(t, row));
+                bool Invalid(Thing t) => t.DestroyedOrNull() || t != permanentSilver && t.stackCount <= 0 || !rows.TryAdd(t, row);
+                row.thingsColony.RemoveAll(Invalid);
+                row.thingsTrader.RemoveAll(Invalid);
             }
             tradeables.RemoveAll(t => t.IsThing && t.thingsColony.Count + t.thingsTrader.Count == 0);
 
@@ -459,7 +476,7 @@ namespace Multiplayer.Client
                 if (executing || row.CountToTransfer != 0) row.InitPriceDataIfNeeded();
             }
             UpdateCurrencyCount();
-            uiShouldReset = UIShouldReset.Full;
+            revision++;
             recacheThings.Clear();
             recacheColony = recacheTrader = false;
         }
@@ -496,17 +513,10 @@ namespace Multiplayer.Client
             {
                 if (tradeables.RemoveAll(t => t.IsThing && t.thingsColony.All(x => x.Destroyed) && t.thingsTrader.All(x => x.Destroyed)) > 0)
                     Persistent.MpTransferableReference.Discard(session, t => !tradeables.Contains(t));
-                uiShouldReset = UIShouldReset.Full;
+                revision++;
             }
             Scribe_Collections.Look(ref tradeables, "tradeables", LookMode.Deep);
         }
-    }
-
-    public enum UIShouldReset
-    {
-        None,
-        Silent,
-        Full
     }
 
     [HarmonyPatch(typeof(TradeDeal), nameof(TradeDeal.Reset))]

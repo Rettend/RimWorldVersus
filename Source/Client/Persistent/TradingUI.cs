@@ -6,6 +6,7 @@ using HarmonyLib;
 using Multiplayer.API;
 using Multiplayer.Client.Util;
 using Multiplayer.Client.Factions;
+using Multiplayer.Client.Persistent;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -67,30 +68,31 @@ namespace Multiplayer.Client
             map.PushFaction(session.NegotiatorFaction);
             try
             {
-                if (session.SessionId != selectedSession)
+                bool switched = selectedSession != session.SessionId || preview?.session != session;
+                bool refresh = switched || preview.revision != session.deal.revision;
+                if (refresh)
                 {
-                    RecreateDialog();
-                    selectedSession = session.SessionId;
+                    if (switched)
+                    {
+                        selectedSession = session.SessionId;
+                        dialog = MpUtil.NewObjectNoCtor<Dialog_Trade>();
+                        dialog.quickSearchWidget = new QuickSearchWidget();
+                        dialog.giftsOnly = session.giftsOnly;
+                        dialog.sorter1 = TransferableSorterDefOf.Category;
+                        dialog.sorter2 = TransferableSorterDefOf.MarketValue;
+                        offer = null;
+                        added.Clear();
+                    }
+                    RebuildPreview(session, switched);
                 }
 
-                MpTradeSession.SetTradeSession(session);
+                MpTradeSession.SetPreview(preview);
                 drawingTrade = this;
-
-                if (session.deal.uiShouldReset != UIShouldReset.None)
+                RefreshCounts();
+                if (refresh)
                 {
-                    if (session.deal.uiShouldReset != UIShouldReset.Silent)
-                        BeforeCache();
-
                     dialog.CacheTradeables();
                     dialog.CountToTransferChanged();
-
-                    session.deal.uiShouldReset = UIShouldReset.None;
-                }
-
-                if (session.deal.caravanDirty)
-                {
-                    dialog.CountToTransferChanged();
-                    session.deal.caravanDirty = false;
                 }
 
                 GUI.BeginGroup(inRect);
@@ -150,29 +152,48 @@ namespace Multiplayer.Client
             return null;
         }
 
-        private void RecreateDialog()
+        private readonly Dictionary<Tradeable, MpTransferableReference> sources = new();
+        internal MpTradeDeal preview;
+        internal bool validCounts;
+
+        private void RebuildPreview(MpTradeSession session, bool switched)
         {
-            var session = Multiplayer.WorldComp.trading[selectedTab];
-
-            try
+            var previous = switched ? null : new HashSet<Transferable>(sources.Values.Select(s => s.transferable));
+            preview = session.deal.CreatePreview();
+            sources.Clear();
+            for (int i = 0; i < preview.tradeables.Count; ++i)
             {
-                MpTradeSession.SetTradeSession(session);
-
-                dialog = MpUtil.NewObjectNoCtor<Dialog_Trade>();
-                dialog.quickSearchWidget = new QuickSearchWidget();
-                dialog.giftsOnly = session.giftsOnly;
-                dialog.sorter1 = TransferableSorterDefOf.Category;
-                dialog.sorter2 = TransferableSorterDefOf.MarketValue;
-                dialog.CacheTradeables();
-                session.deal.uiShouldReset = UIShouldReset.None;
-
-                offer = null;
-                added.Clear();
+                var row = preview.tradeables[i];
+                var original = session.deal.tradeables[i];
+                sources[row] = new MpTransferableReference(session, original);
+                if (previous != null && !previous.Contains(original) && row.IsThing) added[row] = Time.time;
             }
-            finally
+        }
+
+        private void RefreshCounts()
+        {
+            validCounts = true;
+            foreach (var (row, source) in sources)
             {
-                MpTradeSession.SetTradeSession(null);
+                if (!row.Interactive) continue;
+                int count = source.EditedCount;
+                if (count != 0 && (!row.TraderWillTrade || row.ClampAmount(count) != count ||
+                    row.thingsTrader.Any(t => t.Destroyed) || row.thingsColony.Any(t => t.Destroyed)))
+                {
+                    validCounts = false;
+                    count = 0;
+                }
+                if (row.CountToTransfer == count) continue;
+                row.ForceTo(count);
+                dialog.CountToTransferChanged();
             }
+        }
+
+        internal void Edit(Tradeable row)
+        {
+            if (preview.session.NegotiatorFaction == Multiplayer.RealPlayerFaction && row.Interactive &&
+                sources.TryGetValue(row, out var source))
+                source.Edit(row.CountToTransfer);
         }
 
         public void Notify_RemovedSession(int index)
@@ -188,13 +209,6 @@ namespace Multiplayer.Client
         }
 
         public Dictionary<Tradeable, float> added = new Dictionary<Tradeable, float>();
-        private void BeforeCache()
-        {
-            var old = new HashSet<Tradeable>(dialog.cachedTradeables.Where(t => t.HasAnyThing));
-            foreach (var row in TradeSession.deal.AllTradeables)
-                if (!row.IsCurrency && !old.Contains(row)) added[row] = Time.time;
-        }
-
         public static List<Tradeable> AllTradeables()
         {
             var list = new List<Tradeable>();
@@ -315,7 +329,7 @@ namespace Multiplayer.Client
             if (TradingWindow.drawingTrade is { } window && __instance is MpTradeDeal deal)
             {
                 window.offer = deal;
-                window.quote = Persistent.MpTransferableReference.Pending(deal.session) ? null : deal.Quote();
+                window.quote = window.validCounts ? deal.Quote() : null;
             }
         }
     }
@@ -328,8 +342,9 @@ namespace Multiplayer.Client
             if (TradingWindow.drawingTrade != null)
             {
                 var window = TradingWindow.drawingTrade;
-                if (window.offer == __instance && window.quote != null)
-                    MpTradeSession.current.TryExecute(window.quote);
+                if (window.offer == __instance && window.offer.session.NegotiatorFaction == Multiplayer.RealPlayerFaction &&
+                    SyncFieldUtil.FlushSession(window.offer.session) && window.quote != null)
+                    window.offer.session.TryExecute(window.quote);
                 window.offer = null;
                 return false;
             }
@@ -345,7 +360,7 @@ namespace Multiplayer.Client
         {
             if (TradingWindow.drawingTrade != null)
             {
-                MpTradeSession.current.Reset();
+                MpTransferableReference.Reset(MpTradeSession.current, MpTradeSession.current.Reset);
                 return false;
             }
 
@@ -356,8 +371,14 @@ namespace Multiplayer.Client
     [HarmonyPatch(typeof(TradeUI), nameof(TradeUI.DrawTradeableRow))]
     static class TradeableDrawPatch
     {
-        static void Prefix(Tradeable trad, Rect rect)
+        static void Postfix(Tradeable trad, int __state)
         {
+            if (trad.CountToTransfer != __state) TradingWindow.drawingTrade?.Edit(trad);
+        }
+
+        static void Prefix(Tradeable trad, Rect rect, out int __state)
+        {
+            __state = trad.CountToTransfer;
             if (TradingWindow.drawingTrade != null)
             {
                 if (TradingWindow.drawingTrade.added.TryGetValue(trad, out float added))
@@ -412,7 +433,7 @@ namespace Multiplayer.Client
         static bool ToggleGiftMode()
         {
             if (TradingWindow.drawingTrade == null) return false;
-            MpTradeSession.current.ToggleGiftMode();
+            MpTransferableReference.Reset(MpTradeSession.current, MpTradeSession.current.ToggleGiftMode);
             return true;
         }
     }
@@ -439,9 +460,9 @@ namespace Multiplayer.Client
         static void Prefix(ref bool __state)
         {
             TradingWindow trading = Find.WindowStack.WindowOfType<TradingWindow>();
-            if (trading != null && Multiplayer.WorldComp.trading.ElementAtOrDefault(trading.selectedTab) is { } session)
+            if (trading?.preview is { } preview && Multiplayer.WorldComp.trading.ElementAtOrDefault(trading.selectedTab) == preview.session)
             {
-                MpTradeSession.SetTradeSession(session);
+                MpTradeSession.SetPreview(preview);
                 __state = true;
             }
         }
@@ -463,12 +484,12 @@ namespace Multiplayer.Client
             if (Multiplayer.Client == null) return true;
             TradingWindow trading = Find.WindowStack.WindowOfType<TradingWindow>();
             if (trading == null || Multiplayer.WorldComp.trading.ElementAtOrDefault(trading.selectedTab) is not { } session ||
-                !session.deal.tradeables.Contains(__instance))
+                trading.preview?.session != session || !trading.preview.tradeables.Contains(__instance))
             {
                 __result = "";
                 return false;
             }
-            MpTradeSession.SetTradeSession(session);
+            MpTradeSession.SetPreview(trading.preview);
             __state = true;
             return true;
         }
@@ -522,7 +543,7 @@ namespace Multiplayer.Client
             if (trading?.offer == null || trading.offer.session != Multiplayer.WorldComp.trading.ElementAtOrDefault(trading.selectedTab))
                 return false;
             TradingWindow.drawingTrade = trading;
-            MpTradeSession.SetTradeSession(trading.offer.session);
+            MpTradeSession.SetPreview(trading.offer);
             __state = true;
             return true;
         }
