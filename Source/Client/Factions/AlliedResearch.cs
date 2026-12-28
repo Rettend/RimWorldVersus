@@ -40,23 +40,34 @@ internal static class AlliedResearch
         return null;
     }
 
-    static void Share(ResearchManager manager, ResearchProjectDef project, Amount change)
+    internal static List<Faction> Connected(Faction actor, List<Faction> players)
     {
-        if (change.progress <= 0 && change.prints <= 0 || Source(manager) is not { } actor) return;
-        foreach (var pair in Multiplayer.WorldComp.factionData)
-        {
-            var ally = Find.FactionManager.GetById(pair.Key);
-            if (!PlayerRelations.Allied(actor, ally)) continue;
-            Apply(ally, pair.Value.researchManager, project, change, true);
-        }
+        var group = new List<Faction> { actor };
+        for (int i = 0; i < group.Count; i++)
+            foreach (var other in players)
+                if (!group.Contains(other) && PlayerRelations.Allied(group[i], other))
+                    group.Add(other);
+        group.Sort((a, b) => a.loadID.CompareTo(b.loadID));
+        return group;
     }
 
-    static void Apply(Faction ally, ResearchManager manager, ResearchProjectDef project, Amount incoming, bool notify)
+    static List<Faction> Players() => Multiplayer.WorldComp.factionData.Keys
+        .Select(id => Find.FactionManager.GetById(id)).Where(PlayerRelations.Player).ToList();
+
+    static void Share(ResearchManager manager, ResearchProjectDef project, Amount change, bool completed = false)
+    {
+        if (change.progress <= 0 && change.prints <= 0 || Source(manager) is not { } actor) return;
+        foreach (var ally in Connected(actor, Players()))
+            if (ally != actor)
+                Apply(ally, Multiplayer.WorldComp.factionData[ally.loadID].researchManager, project, change, true, completed);
+    }
+
+    static void Apply(Faction ally, ResearchManager manager, ResearchProjectDef project, Amount incoming, bool notify, bool completed)
     {
         var old = Read(manager, project);
         if (incoming.prints > old.prints) manager.techprints[project] = incoming.prints;
         if (incoming.progress <= old.progress || old.progress >= project.Cost) return;
-        if (incoming.progress < project.Cost)
+        if (!completed || incoming.progress < project.Cost)
         {
             var values = project.baseCost > 0 ? manager.progress : manager.anomalyKnowledge;
             values[project] = incoming.progress;
@@ -83,36 +94,39 @@ internal static class AlliedResearch
         }
     }
 
-    internal static void Merge(IEnumerable<(Faction, Faction)> pairs)
+    static bool Complete(ResearchManager manager, ResearchProjectDef project)
     {
-        // Read every edge before applying any, including simultaneous alliances on arrival.
-        var pending = new SortedDictionary<int, Dictionary<ResearchProjectDef, Amount>>();
-        var data = Multiplayer.WorldComp.factionData;
-        foreach (var (a, b) in pairs)
-        {
-            if (!PlayerRelations.Allied(a, b) || !data.ContainsKey(a.loadID) || !data.ContainsKey(b.loadID)) continue;
-            Collect(a, b);
-            Collect(b, a);
-        }
-        foreach (var pair in pending)
-        {
-            var ally = Find.FactionManager.GetById(pair.Key);
-            foreach (var project in DefDatabase<ResearchProjectDef>.AllDefsListForReading)
-                if (pair.Value.TryGetValue(project, out var value))
-                    Apply(ally, data[pair.Key].researchManager, project, value, false);
-        }
+        bool Missing(ResearchProjectDef required) => Read(manager, required).progress < required.Cost;
+        return Read(manager, project).progress >= project.Cost &&
+            project.prerequisites?.Exists(Missing) != true && project.hiddenPrerequisites?.Exists(Missing) != true;
+    }
 
-        void Collect(Faction from, Faction to)
+    internal static void Merge(Faction start = null)
+    {
+        var remaining = Players();
+        var data = Multiplayer.WorldComp.factionData;
+        while (remaining.Count > 0)
         {
-            if (!pending.TryGetValue(to.loadID, out var amounts)) pending[to.loadID] = amounts = new();
-            var manager = data[from.loadID].researchManager;
-            foreach (var project in DefDatabase<ResearchProjectDef>.AllDefsListForReading)
-            {
-                var value = Read(manager, project);
-                if (value.progress <= 0 && value.prints <= 0) continue;
-                amounts.TryGetValue(project, out var previous);
-                amounts[project] = previous.Union(value);
-            }
+            var group = Connected(start ?? remaining[0], remaining);
+            foreach (var member in group) remaining.Remove(member);
+            if (group.Count > 1)
+                foreach (var project in DefDatabase<ResearchProjectDef>.AllDefsListForReading)
+                {
+                    Amount best = default;
+                    bool completed = false;
+                    foreach (var member in group)
+                    {
+                        var manager = data[member.loadID].researchManager;
+                        var value = Read(manager, project);
+                        best = best.Union(value);
+                        if (value.progress > 0 && value.progress >= project.Cost)
+                            completed |= Complete(manager, project);
+                    }
+                    if (best.progress <= 0 && best.prints <= 0) continue;
+                    foreach (var member in group)
+                        Apply(member, data[member.loadID].researchManager, project, best, false, completed);
+                }
+            if (start != null) return;
         }
     }
 
@@ -171,7 +185,7 @@ internal static class AlliedResearch
         static void Postfix(ResearchManager __instance, ResearchProjectDef proj, bool __runOriginal)
         {
             if (__runOriginal && !Receiving && PlayerRelations.Active && !Multiplayer.InInterface)
-                Share(__instance, proj, Read(__instance, proj));
+                Share(__instance, proj, Read(__instance, proj), completed: true);
         }
     }
 

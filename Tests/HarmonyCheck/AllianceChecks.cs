@@ -53,14 +53,22 @@ internal static class AllianceChecks
             var b = Colony();
             var c = Colony();
             Link(a, b, "Ally");
-            Link(b, c, "Ally");
+            Link(b, a, "Ally");
             Link(a, c, "Neutral");
+            var players = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(faction));
+            foreach (var player in new[] { a, b, c }) players.Add(player);
+            IList Connected(object actor) => (IList)AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.AlliedResearch"),
+                "Connected").Invoke(null, [actor, players]);
+            if (Connected(a).Count != 2) throw new Exception("Research reached a neutral player");
+            Link(b, c, "Ally");
+            Link(c, b, "Ally");
+            if (Connected(a).Count != 3 || !Connected(c).Contains(a)) throw new Exception("Disconnected research");
             if (!Allied(a, b) || !Allied(b, c) || Allied(a, c) || Allied(a, a))
                 throw new Exception("Alliance followed an indirect relationship");
             var useLetter = AccessTools.Method(mp.GetType("Multiplayer.Client.ModCompat.Yart"), "UseLetter");
             if ((bool)useLetter.Invoke(null, [true]) || (bool)useLetter.Invoke(null, [false]))
                 throw new Exception("YART replaced the researcher's dialog");
-            Console.WriteLine("ALLIES direct pairs only and native researcher dialog with either YART setting");
+            Console.WriteLine("ALLIES A-B then B-C: connected research, direct relations, YART setting filter");
         }
         finally
         {
@@ -82,7 +90,7 @@ internal static class AllianceChecks
             !Change(pooled, a).Equals(Amount(0, 2)) || !Change(pooled, b).Equals(Amount(80, 0)) ||
             !Change(pooled, pooled).Equals(Amount(0, 0)) || !Change(b, pooled).Equals(Amount(0, 0)))
             throw new Exception("Research merge or outgoing change included unrelated progress");
-        Console.WriteLine("ALLIES progress and techprint maxima, no relay on unchanged fields");
+        Console.WriteLine("ALLIES progress and techprint maxima, change detection");
     }
 
     internal static void Items(Assembly game, Assembly mp)

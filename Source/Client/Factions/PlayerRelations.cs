@@ -23,7 +23,7 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
     public override void ExposeData()
     {
         offers.ExposeData();
-        Scribe_Values.Look(ref sharedResearchInitialized, "sharedResearchInitialized");
+        Scribe_Values.Look(ref sharedResearchInitialized, "connectedResearchInitialized");
         if (Active && Scribe.mode == LoadSaveMode.PostLoadInit)
             RelationOffers.Normalize(Find.FactionManager.AllFactions, Multiplayer.WorldComp.spectatorFaction);
     }
@@ -31,7 +31,7 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
     internal void InitializeResearch()
     {
         if (sharedResearchInitialized) return;
-        AlliedResearch.Merge(Pairs());
+        AlliedResearch.Merge();
         sharedResearchInitialized = true;
     }
 
@@ -85,7 +85,7 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
             if (CanNegotiate(actor, other))
                 Update(actor, other, (FactionRelationKind)choices[i + 1], Action.Choose, notifications);
         }
-        AlliedResearch.Merge(Pairs().Where(pair => pair.Item1 == actor || pair.Item2 == actor));
+        AlliedResearch.Merge(actor);
         foreach (var notify in notifications)
             notify();
     }
@@ -102,7 +102,7 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
             if (allied != (previous == FactionRelationKind.Ally))
                 AlliedItems.Change(actor, other, allied);
             if (allied && notifications == null)
-                AlliedResearch.Merge([(actor, other)]);
+                AlliedResearch.Merge(actor);
             Refresh(actor, other);
             // No existing jobs target a new colony. Lord transitions cannot be rolled back.
             if (notifications == null)
