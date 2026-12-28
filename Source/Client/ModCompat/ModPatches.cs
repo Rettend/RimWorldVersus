@@ -26,6 +26,8 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static void Init()
     {
+        Install("dogard.treatdyingfirst", "Treat Dying First", "TreatDyingFirst", TreatDyingFirst.Resolve);
+        Install("tk421storm.prioritytreatmentressurected", "Priority Treatment Ressurected", "PriorityTreatmentRessurected", PriorityTreatment.Resolve);
         Install("sensiblebedownership.1trickpwnyta", "Sensible Bed Ownership", "SensibleBedOwnership", SensibleBeds.Resolve);
         Install("gondragon.defensivepositions", "Defensive Positions", "DefensivePositions", DefensivePositions.Resolve);
         Install("mlie.customprisonerinteractions", "Custom Prisoner Interactions", "CustomPrisonerInteractions", PrisonerInteractions.Resolve);
