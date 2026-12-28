@@ -22,17 +22,10 @@ namespace Multiplayer.Client
     {
         public static TempGameData SaveAndReload()
         {
-            return SaveAndReload(ReloadOptimizationMode.None);
+            return SaveAndReload(regenerateMapDrawers: true);
         }
 
-        public static TempGameData SaveAndReload(ReloadOptimizationMode optimizationMode)
-        {
-            var data = SaveAndReloadCore(optimizationMode);
-            ReloadOptimization.Complete(optimizationMode);
-            return data;
-        }
-
-        private static TempGameData SaveAndReloadCore(ReloadOptimizationMode optimizationMode)
+        private static TempGameData SaveAndReload(bool regenerateMapDrawers)
         {
             Multiplayer.reloading = true;
 
@@ -81,10 +74,9 @@ namespace Multiplayer.Client
             if (musicManager != null)
                 Current.Root_Play.musicManagerPlay = musicManager;
 
-            var reloadPlan = ReloadOptimization.PlanFor(optimizationMode);
             Multiplayer.game.ChangeRealPlayerFaction(
                 Find.FactionManager.GetById(localFactionId),
-                reloadPlan.RegenerateMapDrawersWhenRestoringFaction
+                regenerateMapDrawers
             );
 
             foreach (Map m in Find.Maps)
@@ -115,12 +107,10 @@ namespace Multiplayer.Client
             return gameData;
         }
 
-        public static GameDataSnapshot SaveReloadAndCreateSnapshot(bool removeCurrentMapId, ReloadOptimizationMode optimizationMode)
+        public static GameDataSnapshot SaveReloadAndCreateSnapshot(bool removeCurrentMapId)
         {
-            var data = SaveAndReloadCore(optimizationMode);
-            var snapshot = CreateGameDataSnapshot(data, removeCurrentMapId);
-            ReloadOptimization.Complete(optimizationMode);
-            return snapshot;
+            // Loading inside a long event already redraws every map once the event ends.
+            return CreateGameDataSnapshot(SaveAndReload(regenerateMapDrawers: false), removeCurrentMapId);
         }
 
         public static void LoadInMainThread(TempGameData gameData)

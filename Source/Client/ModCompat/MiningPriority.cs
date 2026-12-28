@@ -12,6 +12,7 @@ internal static class MiningPriority
 {
     private static Func<ModSettings> options;
     private static FieldInfo ignoreBusy, threshold, mining, drilling, priorityMining, priorityDrilling, partial, finish;
+    private static (Pawn pawn, Type giver, int tick, bool best) last;
 
     internal static ModPatches Resolve(Assembly assembly)
     {
@@ -68,22 +69,33 @@ internal static class MiningPriority
     private static bool Best(Pawn __0, Type __1, ref bool __result)
     {
         if (Multiplayer.Client == null) return true;
-        __result = true;
-        if (!__0.Spawned || !PlayerRelations.Player(__0.Faction)) return false;
-        float yield = __0.GetStatValue(StatDefOf.MiningYield);
+        // One work search asks this again for every ore tile.
+        int tick = Find.TickManager.TicksGame;
+        if (!Multiplayer.Ticking || last.pawn != __0 || last.giver != __1 || last.tick != tick)
+        {
+            __result = IsBest(__0, __1);
+            last = Multiplayer.Ticking ? (__0, __1, tick, __result) : default;
+        }
+        else __result = last.best;
+        if (!__result) JobFailReason.Is("TD.JobFailReasonNotBestMiner".Translate());
+        return false;
+    }
+
+    private static bool IsBest(Pawn pawn, Type type)
+    {
+        if (!pawn.Spawned || !PlayerRelations.Player(pawn.Faction)) return true;
+        float yield = pawn.GetStatValue(StatDefOf.MiningYield);
         var settings = options();
         bool busy = (bool)ignoreBusy.GetValue(settings);
         float fraction = (float)threshold.GetValue(settings);
-        foreach (var other in __0.Map.mapPawns.PawnsInFaction(__0.Faction))
+        foreach (var other in pawn.Map.mapPawns.PawnsInFaction(pawn.Faction))
         {
-            if (other == __0 || other.workSettings?.WorkIsActive(WorkTypeDefOf.Mining) != true ||
+            if (other == pawn || other.workSettings?.WorkIsActive(WorkTypeDefOf.Mining) != true ||
                 busy && other.CurJob?.def != JobDefOf.Mine && other.CurJob?.def != JobDefOf.OperateDeepDrill ||
-                !other.workSettings.WorkGiversInOrderNormal.Any(giver => giver.GetType() == __1) ||
+                !other.workSettings.WorkGiversInOrderNormal.Any(giver => giver.GetType() == type) ||
                 other.GetStatValue(StatDefOf.MiningYield) * fraction <= yield) continue;
-            __result = false;
-            JobFailReason.Is("TD.JobFailReasonNotBestMiner".Translate());
-            break;
+            return false;
         }
-        return false;
+        return true;
     }
 }

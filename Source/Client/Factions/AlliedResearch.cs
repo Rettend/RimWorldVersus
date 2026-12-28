@@ -130,15 +130,6 @@ internal static class AlliedResearch
         }
     }
 
-    [HarmonyPatch(typeof(Game), nameof(Game.FinalizeInit))]
-    static class ExistingAlliances
-    {
-        static void Postfix()
-        {
-            if (PlayerRelations.Active) PlayerRelations.Current.InitializeResearch();
-        }
-    }
-
     [HarmonyPatch(typeof(ResearchManager), nameof(ResearchManager.ResearchPerformed))]
     static class Work
     {
