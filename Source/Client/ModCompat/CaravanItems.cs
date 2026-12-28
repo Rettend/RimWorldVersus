@@ -16,7 +16,7 @@ internal static class CaravanItems
     private static MethodInfo widgets, addSelection;
     private static bool selectionEnabled;
     private static readonly ConditionalWeakTable<List<TransferableOneWay>, object> opened = new();
-    private static List<TransferableOneWay> displayed;
+    private static WeakReference<Window> displayed;
     private static bool building, selecting;
 
     internal static ModPatches Resolve(Assembly assembly)
@@ -32,6 +32,7 @@ internal static class CaravanItems
             "static Boolean(List`1&,TransferableOneWayWidget&,TransferableOneWayWidget&,Dialog_LoadTransporters,Map,List`1,Boolean,Single)",
             nameof(VanillaPods));
         plan.Add(root + "Dialog_FormCaravan_Patches", "Postfix", "static Void(Rect,Dialog_FormCaravan)", nameof(Form));
+        plan.Add(root + "Dialog_TabSettings", "PreClose", "Void()", postfix: nameof(Invalidate));
         plan.Add(root + "Dialog_LoadTransporters_Patches", "Postfix", "static Void(Rect,Dialog_LoadTransporters,List`1)", nameof(Load));
         plan.Add(root + "AddSelectedMapItemsAndPawns", "AddSelectedItemsAndPawnsToTransferables", "static Void(List`1)", nameof(Selection));
         addSelection = plan.targets[^1].method;
@@ -48,6 +49,7 @@ internal static class CaravanItems
     }
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
+    private static void Invalidate() => displayed = null;
     private static bool Selection() => SinglePlayer() || selecting;
 
     private static bool VanillaWidgets(ref bool __result)
@@ -77,33 +79,33 @@ internal static class CaravanItems
     {
         if (SinglePlayer()) return true;
         if (__1 is not CaravanFormingProxy proxy || proxy.Session is not { } session) return false;
-        return Display(session, session.transferables, proxy.IgnoreInventoryMode, () => proxy.MassCapacity - proxy.MassUsage,
-            proxy.AutoStripSpawnedCorpses, proxy.CurrentTile, session.mapAboutToBeRemoved);
+        return Display(proxy, session, session.transferables, proxy.IgnoreInventoryMode, () => proxy.MassCapacity - proxy.MassUsage,
+            proxy.AutoStripSpawnedCorpses, proxy.CurrentTile, session.mapAboutToBeRemoved, session.reform);
     }
 
     private static bool Load(Dialog_LoadTransporters __1)
     {
         if (SinglePlayer()) return true;
         if (__1 is not TransporterLoadingProxy proxy || proxy.Session is not { } session) return false;
-        return Display(session, session.transferables, IgnorePawnsInventoryMode.IgnoreIfAssignedToUnload,
+        return Display(proxy, session, session.transferables, IgnorePawnsInventoryMode.IgnoreIfAssignedToUnload,
             () => proxy.MassCapacity - proxy.MassUsage, true, session.map.Tile, false);
     }
 
-    private static bool Display(ISessionWithTransferables session, List<TransferableOneWay> rows, IgnorePawnsInventoryMode mode,
-        Func<float> mass, bool strip, PlanetTile tile, bool readOnly)
+    private static bool Display(Window dialog, ISessionWithTransferables session, List<TransferableOneWay> rows, IgnorePawnsInventoryMode mode,
+        Func<float> mass, bool strip, PlanetTile tile, bool readOnly, bool reform = false)
     {
-        if (displayed == rows) return true;
         if (!Multiplayer.ShouldSync || SyncSessionWithTransferablesMarker.DrawnSessionWithTransferables != session) return false;
+        if (displayed != null && displayed.TryGetTarget(out var current) && current == dialog) return true;
         Rand.PushState();
         try
         {
             building = true;
             widgets.Invoke(null, [rows, "FormCaravanColonyThingCountTip".Translate().ToString(), mode, mass, strip, tile, readOnly]);
-            displayed = rows;
+            displayed = new(dialog);
             if (!opened.TryGetValue(rows, out _))
             {
                 opened.Add(rows, new object());
-                if (selectionEnabled && !readOnly)
+                if (selectionEnabled && !readOnly && !reform && !rows.Exists(row => row.CountToTransfer != 0))
                 {
                     selecting = true;
                     bool watch = false;
