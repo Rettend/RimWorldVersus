@@ -5,7 +5,7 @@ using Verse;
 
 namespace Multiplayer.Client.Factions;
 
-[HarmonyPatch(typeof(Designator_ZoneAdd), nameof(Designator_ZoneAdd.CanDesignateCell))]
+[HarmonyPatch(typeof(Designator_ZoneAdd), nameof(Designator_ZoneAdd.IsZoneableCell))]
 static class ForeignZonePlacement
 {
     internal static bool Occupied(Map map, IntVec3 cell)
@@ -23,9 +23,9 @@ static class ForeignZonePlacement
         return false;
     }
 
-    static void Postfix(Designator_ZoneAdd __instance, IntVec3 c, ref AcceptanceReport __result)
+    static void Postfix(Map map, IntVec3 c, ref AcceptanceReport __result)
     {
-        if (__result.Accepted && PlayerRelations.Active && Occupied(__instance.Map, c)) __result = false;
+        if (__result.Accepted && PlayerRelations.Active && Occupied(map, c)) __result = false;
     }
 }
 
