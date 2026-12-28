@@ -8,6 +8,8 @@ Versus is a RimWorld multiplayer mod where each player runs their own colony on 
 - You can only give orders to your own colonists and buildings.
 - You can ping the map and chat with everyone or only your allies.
 
+See [Multiplayer rules](docs/multiplayer-rules.md) for what's shared, what's separate and how alliances work.
+
 This is an unofficial fork. Please report Versus problems [here](https://github.com/Rettend/RimWorldVersus/issues), not to the Multiplayer team.
 
 ## Requirements
