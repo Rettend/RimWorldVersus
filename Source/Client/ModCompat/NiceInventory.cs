@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Reflection.Emit;
 using HarmonyLib;
 using Multiplayer.API;
@@ -30,6 +31,15 @@ internal static class NiceInventory
         plan.Add(tab, "Prefix", "static Boolean(ITab_Pawn_Gear,Vector2&)", nameof(Begin), finalizer: nameof(End));
         plan.Add(root + "Utils", "get_InDevMode", "static Boolean()", nameof(SinglePlayer));
         plan.Add(root + "BillFinished_Patch", "Postfix", "static Void(Toil&)", nameof(SinglePlayer));
+        var settings = assembly.GetType(root + "Settings", true);
+        autoWear = settings.GetField("EnableAutoWear") ?? throw new MissingFieldException("EnableAutoWear");
+        autoName = settings.GetField("AutoRenameBillLabel") ?? throw new MissingFieldException("AutoRenameBillLabel");
+        plan.Add(root + "CraftableItem", "AddWorkTable", "Void(Building_WorkTable,RecipeDef,Precept_Building,String)", nameof(OwnTable));
+        plan.Add(root + "BillFinished_Patch", "TryGetExistingWearBill", "static Boolean(Pawn,ApparelLayerDef,Bill_ProductionWithUft&)", nameof(Existing));
+        plan.Native(typeof(Bill_Production), nameof(Bill_Production.ExposeData), postfix: nameof(ExposeRequest));
+        plan.Native(typeof(Apparel), nameof(Apparel.ExposeData), postfix: nameof(ExposeRequest));
+        plan.Native(typeof(RecordsUtility), nameof(RecordsUtility.Notify_BillDone), postfix: nameof(Completed));
+        plan.Native(typeof(ThingWithComps), nameof(ThingWithComps.SpawnSetup), postfix: nameof(Placed));
         plan.Add(commands, "CommandCreate", "static Void(Building_WorkTable,ThingDef,RecipeDef,ApparelLayerDef)", nameof(Create));
         plan.Add(commands, "CommandWear", "static Void(Pawn,Thing)", nameof(Loose));
         plan.Add(optimizer, "CommandWear", "Void()", nameof(Optimize));
@@ -73,18 +83,105 @@ internal static class NiceInventory
     private static bool Controlled(Pawn pawn) => MintMenus.Controlled(pawn, TickPatch.currentExecutingCmdFaction) &&
         !pawn.Downed && !pawn.InMentalState && pawn.Faction == Faction.OfPlayer;
 
-    private static bool Create(Building_WorkTable __0, ThingDef __1, RecipeDef __2)
+    private sealed class Request
+    {
+        public int pawn, owner, bench, bill;
+        public ApparelLayerDef layer;
+    }
+
+    private static readonly ConditionalWeakTable<object, Request> requests = new();
+    private static FieldInfo autoWear, autoName;
+
+    private static bool OwnTable(Building_WorkTable __0) => SinglePlayer() || NiceBills.Own(__0, Faction.OfPlayer);
+
+    private static void ExposeRequest(object __instance)
+    {
+        if (SinglePlayer() || Scribe.mode is not (LoadSaveMode.LoadingVars or LoadSaveMode.Saving)) return;
+        if (!requests.TryGetValue(__instance, out var value)) value = new Request();
+        Scribe_Values.Look(ref value.pawn, "versusWearPawn");
+        if (value.pawn == 0) return;
+        Scribe_Values.Look(ref value.owner, "versusWearFaction");
+        Scribe_Values.Look(ref value.bench, "versusWearTable");
+        Scribe_Values.Look(ref value.bill, "versusWearBill");
+        Scribe_Defs.Look(ref value.layer, "versusWearLayer");
+        if (Scribe.mode == LoadSaveMode.LoadingVars) requests.Add(__instance, value);
+    }
+
+    private static Bill_ProductionWithUft Pending(Pawn pawn, ApparelLayerDef layer)
+    {
+        if (pawn?.Map == null || layer == null) return null;
+        foreach (var table in pawn.Map.listerBuildings.AllBuildingsColonistOfClass<Building_WorkTable>())
+            if (table.Faction == pawn.Faction)
+                foreach (var bill in table.BillStack.Bills)
+                    if (bill is Bill_ProductionWithUft production && requests.TryGetValue(bill, out var r) &&
+                        r.owner == pawn.Faction.loadID && r.pawn == pawn.thingIDNumber && r.layer == layer &&
+                        r.bill == bill.loadID && r.bench == table.thingIDNumber) return production;
+        return null;
+    }
+
+    private static bool Existing(Pawn __0, ApparelLayerDef __1, ref Bill_ProductionWithUft __2, ref bool __result)
     {
         if (SinglePlayer()) return true;
-        if (Multiplayer.ShouldSync && lastPawn.GetValue(null) is Pawn pawn) Craft(pawn, __0, __1, __2);
+        __2 = Pending(__0, __1);
+        __result = __2 != null;
         return false;
     }
 
-    [SyncMethod(cancelIfAnyArgNull = true)]
-    private static void Craft(Pawn pawn, Building_WorkTable bench, ThingDef product, RecipeDef def)
+    private static bool Create(Building_WorkTable __0, ThingDef __1, RecipeDef __2, ApparelLayerDef __3)
     {
-        if (lastPawn != null && Controlled(pawn) && NiceBills.CanAdd(bench, def, pawn.Faction) && bench.Map == pawn.Map &&
-            product.IsApparel && def.ProducedThingDef == product) bench.BillStack.AddBill(def.MakeNewBill());
+        if (SinglePlayer()) return true;
+        if (Multiplayer.ShouldSync && lastPawn.GetValue(null) is Pawn pawn && NiceBills.Own(__0, Multiplayer.RealPlayerFaction))
+        {
+            string label = (bool)autoName.GetValue(null) ? "NIT_AutoNameRecipe".Translate(__1.LabelCap, pawn.LabelShortCap).ToString() : "";
+            Craft(pawn, __0, __1, __2, __3, (bool)autoWear.GetValue(null), label);
+        }
+        return false;
+    }
+
+    [SyncMethod]
+    private static void Craft(Pawn pawn, Building_WorkTable bench, ThingDef product, RecipeDef def, ApparelLayerDef layer, bool wearAfter, string label)
+    {
+        if (!Active || pawn == null || !Controlled(pawn) || !NiceBills.CanAdd(bench, def, pawn.Faction) ||
+            bench.Map != pawn.Map || product?.IsApparel != true || def.ProducedThingDef != product ||
+            layer != null && !product.apparel.layers.Contains(layer)) return;
+        if (wearAfter && Pending(pawn, layer) != null)
+        {
+            if (TickPatch.currentExecutingCmdIssuedBySelf)
+                Messages.Message($"{pawn.LabelShortCap} already has a pending bill for this layer.", MessageTypeDefOf.RejectInput, false);
+            return;
+        }
+        var bill = def.MakeNewBill();
+        if (bill is Bill_Production production && !string.IsNullOrEmpty(label)) production.RenamableLabel = label;
+        bench.BillStack.AddBill(bill);
+        if (wearAfter && layer != null && bill is Bill_ProductionWithUft)
+            requests.Add(bill, new Request { pawn = pawn.thingIDNumber, owner = pawn.Faction.loadID,
+                bench = bench.thingIDNumber, bill = bill.loadID, layer = layer });
+        if (TickPatch.currentExecutingCmdIssuedBySelf)
+            Messages.Message("NIT_BillCreatedExpl".Translate(bench.LabelCap, pawn.NameShortColored), MessageTypeDefOf.TaskCompletion, false);
+    }
+
+    private static void Completed(Pawn __0, List<Thing> __1)
+    {
+        if (SinglePlayer() || __0.CurJob?.bill is not { } bill || !requests.TryGetValue(bill, out var request)) return;
+        requests.Remove(bill);
+        if (bill.loadID != request.bill || bill.billStack?.billGiver is not Building_WorkTable bench ||
+            bench.thingIDNumber != request.bench || bench.Faction?.loadID != request.owner || __0.Faction != bench.Faction) return;
+        if (__1.Find(t => t is Apparel && t.def == bill.recipe.ProducedThingDef) is Apparel item)
+            requests.Add(item, request);
+    }
+
+    private static void Placed(ThingWithComps __instance, Map __0, bool __1)
+    {
+        if (SinglePlayer() || __1 || __instance is not Apparel item || !requests.TryGetValue(item, out var request)) return;
+        requests.Remove(item);
+        var pawn = __0.mapPawns.FreeColonistsSpawned.FirstOrDefault(p => p.thingIDNumber == request.pawn);
+        if (pawn?.Faction?.loadID != request.owner || pawn.Faction != Faction.OfPlayer || pawn.Downed ||
+            !pawn.IsColonistPlayerControlled || !CanWear(pawn, item) || !ColonyStock.Available(item) ||
+            !__0.listerBuildings.AllBuildingsColonistOfClass<Building_WorkTable>().Any(b =>
+                b.thingIDNumber == request.bench && b.Faction == pawn.Faction)) return;
+        var job = JobMaker.MakeJob(JobDefOf.Wear, item);
+        job.playerForced = true;
+        pawn.jobs.jobQueue.EnqueueLast(job, JobTag.Misc);
     }
 
     private static bool Loose(Pawn __0, Thing __1)
