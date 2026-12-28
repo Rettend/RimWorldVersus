@@ -61,6 +61,25 @@ internal static class AllianceChecks
             IList Connected(object actor) => (IList)AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.AlliedResearch"),
                 "Connected").Invoke(null, [actor, players]);
             if (Connected(a).Count != 2) throw new Exception("Research reached a neutral player");
+            var access = AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.AlliedJobs"), "CanUse");
+            var fish = AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.AlliedFishing"), "CountsCarrier");
+            foreach (var method in new[] { access, fish })
+                if (!(bool)method.Invoke(null, [a, a]) || !(bool)method.Invoke(null, [a, b]) || (bool)method.Invoke(null, [a, c]))
+                    throw new Exception($"Unsafe {method.Name} permission");
+            var table = New(game.GetType("RimWorld.Building_WorkTable"));
+            var pawn = New(game.GetType("Verse.Pawn"));
+            AccessTools.Field(pawn.GetType(), "factionInt").SetValue(pawn, a);
+            var order = AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.AlliedJobs+BillAccess"), "Prefix");
+            bool Accept(object owner)
+            {
+                AccessTools.Field(table.GetType(), "factionInt").SetValue(table, owner);
+                return (bool)order.Invoke(null, [pawn, table]);
+            }
+            if (!Accept(b) || Accept(c)) throw new Exception("Bill work giver ignored relations");
+            Console.WriteLine("ALLIES bill access and fish carriers: own, allied, neutral");
+            var enemy = Colony();
+            Link(a, enemy, "Hostile");
+            Ownership(game, mp, a, b, c, enemy);
             Link(b, c, "Ally");
             Link(c, b, "Ally");
             ((IList)relations.GetValue(a)).RemoveAt(1);
@@ -76,12 +95,156 @@ internal static class AllianceChecks
             if ((bool)useLetter.Invoke(null, [true]) || (bool)useLetter.Invoke(null, [false]))
                 throw new Exception("YART replaced the researcher's dialog");
             Console.WriteLine("ALLIES two- and three-member research groups, YART setting filter");
+            InterfaceReads(game, mp);
             ColonyChecks.Orders(game, mp, world, a, b);
         }
         finally
         {
             current.SetValue(null, oldGame);
             session.SetValue(null, oldSession);
+        }
+    }
+
+    static void Ownership(Assembly game, Assembly mp, object actor, object ally, object neutral, object enemy)
+    {
+        var type = mp.GetType("Multiplayer.Client.Factions.ItemOwnership", true);
+        var get = AccessTools.Method(type, "Get");
+        var record = AccessTools.Method(type, "Record");
+        var blocked = AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.NeutralItems"), "Owner");
+        var stack = AccessTools.Method(type.GetNestedType("Stack", BindingFlags.NonPublic), "Merges");
+        var stock = AccessTools.Method(type, "Stock");
+        var def = RuntimeHelpers.GetUninitializedObject(game.GetType("Verse.ThingDef"));
+        var category = AccessTools.Field(def.GetType(), "category");
+        category.SetValue(def, Enum.Parse(category.FieldType, "Item"));
+        object Item()
+        {
+            var item = RuntimeHelpers.GetUninitializedObject(game.GetType("Verse.Thing"));
+            AccessTools.Field(item.GetType(), "def").SetValue(item, def);
+            return item;
+        }
+        var first = Item();
+        var second = Item();
+        record.Invoke(null, [first, actor]);
+        foreach (var owner in new[] { null, actor, ally, neutral, enemy })
+        {
+            record.Invoke(null, [second, owner]);
+            bool shared = owner == actor || owner == ally;
+            if ((bool)stack.Invoke(null, [actor, owner, actor]) != (shared || owner == null) ||
+                (bool)stack.Invoke(null, [owner, actor, neutral]) != shared ||
+                (bool)stack.Invoke(null, [null, owner, actor]) != (shared || owner == null) ||
+                (bool)stock.Invoke(null, [second, actor]) != (owner == null || owner == actor || owner == ally) ||
+                (blocked.Invoke(null, [second, actor]) != null) != (owner == neutral) ||
+                get.Invoke(null, [second]) != owner) throw new Exception("Item ownership mismatch");
+        }
+        var harmony = new Harmony("tests.allies.markers");
+        try
+        {
+            harmony.Patch(AccessTools.PropertyGetter(mp.GetType("Multiplayer.Client.Multiplayer"), "InInterface"),
+                prefix: new HarmonyMethod(typeof(AllianceChecks), nameof(Interface)));
+            var set = AccessTools.Method(type, "Set");
+            reading = true;
+            set.Invoke(null, [first, enemy]);
+            if (get.Invoke(null, [first]) != actor) throw new Exception("Interface changed ownership");
+            reading = false;
+            var split = AccessTools.Method(type.GetNestedType("Split", BindingFlags.NonPublic), "Postfix");
+            split.Invoke(null, [first, second]);
+            if (get.Invoke(null, [second]) != actor) throw new Exception("Split did not copy owner");
+            var pawn = RuntimeHelpers.GetUninitializedObject(game.GetType("Verse.Pawn"));
+            AccessTools.Field(pawn.GetType(), "factionInt").SetValue(pawn, actor);
+            var trade = AccessTools.Method(type.GetNestedType("Trade", BindingFlags.NonPublic), "Prefix");
+            var action = trade.GetParameters()[1].ParameterType;
+            trade.Invoke(null, [second, Enum.Parse(action, "PlayerSells"), pawn]);
+            if (get.Invoke(null, [second]) != null) throw new Exception("Trader kept colony marker");
+            trade.Invoke(null, [second, Enum.Parse(action, "PlayerBuys"), pawn]);
+            if (get.Invoke(null, [second]) != actor) throw new Exception("Purchase lost its buyer");
+            var holder = RuntimeHelpers.GetUninitializedObject(game.GetType("Verse.Pawn_CarryTracker"));
+            AccessTools.Field(holder.GetType(), "pawn").SetValue(holder, pawn);
+            var container = RuntimeHelpers.GetUninitializedObject(game.GetType("Verse.ThingOwner`1")
+                .MakeGenericType(game.GetType("Verse.Thing")));
+            AccessTools.Field(container.GetType(), "owner").SetValue(container, holder);
+            record.Invoke(null, [second, neutral]);
+            var accepts = AccessTools.Method(type.GetNestedType("Accept", BindingFlags.NonPublic), "Prefix");
+            if ((bool)accepts.Invoke(null, [container, second])) throw new Exception("Neutral pickup accepted");
+            var pickup = AccessTools.Method(type.GetNestedType("Pickup", BindingFlags.NonPublic), "Postfix");
+            foreach (var owner in new[] { null, enemy })
+            {
+                record.Invoke(null, [second, owner]);
+                if (!(bool)accepts.Invoke(null, [container, second])) throw new Exception("Legal pickup rejected");
+                pickup.Invoke(null, [container, second]);
+                if (get.Invoke(null, [second]) != actor) throw new Exception("Hauling did not transfer ownership");
+            }
+            Console.WriteLine("ALLIES read-only interface, split inheritance, sale, purchase and pickup");
+        }
+        finally
+        {
+            reading = false;
+            harmony.UnpatchAll(harmony.Id);
+        }
+        record.Invoke(null, [second, neutral]);
+        var read = Expression.Lambda<Func<bool>>(Expression.NotEqual(Expression.Call(blocked,
+            Expression.Constant(second), Expression.Constant(actor)), Expression.Constant(null, actor.GetType()))).Compile();
+        NoAllocations("Neutral item access", read);
+        var job = RuntimeHelpers.GetUninitializedObject(game.GetType("Verse.AI.Job"));
+        var queue = AccessTools.Field(job.GetType(), "targetQueueA");
+        var targets = (IList)Activator.CreateInstance(queue.FieldType);
+        targets.Add(Activator.CreateInstance(game.GetType("Verse.LocalTargetInfo"), [second]));
+        queue.SetValue(job, targets);
+        var invalid = AccessTools.Method(blocked.DeclaringType, "Blocked");
+        if (!(bool)invalid.Invoke(null, [job, actor, true])) throw new Exception("Queued ingredient bypassed ownership");
+        record.Invoke(null, [second, null]);
+        if ((bool)invalid.Invoke(null, [job, actor, true])) throw new Exception("Released item remained protected");
+        Console.WriteLine("ALLIES unowned, own, allied, neutral and hostile stock, stack merging and queued ingredients");
+    }
+
+    static bool reading;
+    static bool Interface(ref bool __result)
+    {
+        __result = reading;
+        return false;
+    }
+
+    static void InterfaceReads(Assembly game, Assembly mp)
+    {
+        var harmony = new Harmony("tests.allies.reads");
+        object New(string name) => RuntimeHelpers.GetUninitializedObject(game.GetType(name, true));
+        Type Patch(string name) => mp.GetType("Multiplayer.Client.Factions." + name, true);
+        try
+        {
+            harmony.Patch(AccessTools.PropertyGetter(mp.GetType("Multiplayer.Client.Multiplayer"), "InInterface"),
+                prefix: new HarmonyMethod(typeof(AllianceChecks), nameof(Interface)));
+            foreach (var name in new[] { "AlliedBills+Worker", "AlliedBills+Binding", "AlliedFishing+Pause", "AlliedFishing+Recheck" })
+                harmony.CreateClassProcessor(Patch(name)).Patch();
+            reading = true;
+            var zone = New("RimWorld.Zone_Fishing");
+            var paused = AccessTools.Field(zone.GetType(), "pausedDueToResourceCount");
+            paused.SetValue(zone, true);
+            AccessTools.Method(zone.GetType(), "RecheckPausedDueToResourceCount").Invoke(zone, null);
+            if (!(bool)AccessTools.PropertyGetter(zone.GetType(), "PausedDueToResourceCount").Invoke(zone, null) ||
+                !(bool)paused.GetValue(zone)) throw new Exception("Fishing UI changed the pause state");
+            var bill = New("RimWorld.Bill_ProductionWithUft");
+            var item = New("Verse.UnfinishedThing");
+            var work = AccessTools.Field(bill.GetType(), "boundUftInt");
+            var binding = AccessTools.Field(item.GetType(), "boundBillInt");
+            work.SetValue(bill, item);
+            binding.SetValue(item, bill);
+            AccessTools.Field(bill.GetType(), "deleted").SetValue(bill, true);
+            void Read()
+            {
+                if (AccessTools.PropertyGetter(bill.GetType(), "BoundWorker").Invoke(bill, null) != null ||
+                    AccessTools.PropertyGetter(item.GetType(), "BoundBill").Invoke(item, null) != null)
+                    throw new Exception("Invalid binding returned from a getter");
+            }
+            Read();
+            if (work.GetValue(bill) != item || binding.GetValue(item) != bill) throw new Exception("UI released binding");
+            reading = false;
+            Read();
+            if (work.GetValue(bill) != null || binding.GetValue(item) != null) throw new Exception("Simulation kept invalid binding");
+            Console.WriteLine("ALLIES fishing pause and unfinished work: interface reads and simulation cleanup");
+        }
+        finally
+        {
+            reading = false;
+            harmony.UnpatchAll(harmony.Id);
         }
     }
 
@@ -127,18 +290,18 @@ internal static class AllianceChecks
             Set(Set(member, "haulDestinationManager"), "groupGrid", grids[i]);
             Set(member, "zoneManager");
         }
-        var owner = AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.LooseItemWealth"), "Owner");
+        var owner = AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.LooseItemWealth"), "Storage");
         Func<int> Lookup(int seller) => Expression.Lambda<Func<int>>(Expression.Call(owner,
             Expression.Default(game.GetType("Verse.IntVec3")), Expression.Constant(residents), Expression.Constant(seller))).Compile();
         var territory = Lookup(-1);
-        if (territory() != 1 || Lookup(2)() != 2) throw new Exception("Overlapping homes");
+        if (territory() != -1 || Lookup(2)() != -1) throw new Exception("Overlapping homes");
         var zone = New(game.GetType("RimWorld.Zone_Stockpile"));
         Set(zone, "zoneManager", AccessTools.Field(data, "zoneManager").GetValue(residents.GetValue(2)));
         var group = New(slot);
         Set(group, "parent", zone);
         foreach (var grid in grids) grid.SetValue(group, 0, 0, 0);
         if (territory() != 3 || Lookup(2)() != 3) throw new Exception("Mirrored stockpile changed territory");
-        NoAllocations("LooseItemWealth.Owner with three residents", territory);
+        NoAllocations("LooseItemWealth.Storage with three residents", territory);
 
         var permissions = mp.GetType("Multiplayer.Client.CustomFactionMapData");
         var item = New(game.GetType("Verse.Corpse"));
@@ -158,7 +321,7 @@ internal static class AllianceChecks
             var group = Array.CreateInstance(data, allies.Length);
             for (int j = 0; j < allies.Length; j++) group.SetValue(Member(allies[j]), j);
             Set(Member(i), "allies", group);
-            reconcile.Invoke(null, [Member(i), item, new HashSet<int>(former), residents]);
+            reconcile.Invoke(null, [Member(i), item, new HashSet<int>(former)]);
         }
         bool Allowed(int i) => (bool)AccessTools.Method(AccessTools.Field(permissions, "unforbidden").FieldType,
             "Contains").Invoke(AccessTools.Field(permissions, "unforbidden").GetValue(access[i]), [item]);
@@ -167,6 +330,9 @@ internal static class AllianceChecks
         Apply(1, [0, 2]);
         Apply(2, [0, 1]);
         if (!Allowed(0) || !Allowed(1) || !Allowed(2)) throw new Exception("Group join lost access");
+        var storageOwner = New(game.GetType("RimWorld.Faction"));
+        Set(storageOwner, "loadID", 3);
+        AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.ItemOwnership"), "Record").Invoke(null, [item, storageOwner]);
         Apply(0, [1], 3);
         Apply(1, [0], 3);
         Apply(2, [], 1, 2);
@@ -308,10 +474,11 @@ internal static class AllianceChecks
         Split(a, -1, 2);
         if (!Set(b, true) || !Shares(a)) throw new Exception("Breakup outside owned territory");
         var prefer = AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.AlliedStorage"), "Prefer");
-        bool Wins(int actor, int candidate, int current) => (bool)prefer.Invoke(null, [actor, candidate, current]);
-        if (!Wins(3, 3, 1) || Wins(3, 1, 3) || !Wins(3, 1, 2) || Wins(3, 2, 1))
+        int Winner(params int[] order) => order.Aggregate((current, candidate) =>
+            (bool)prefer.Invoke(null, [candidate, current]) ? candidate : current);
+        if (Winner(3, 1, 2) != 1 || Winner(2, 3, 1) != 1 || Winner(1, 2, 3) != 1)
             throw new Exception("Overlapping stockpile tie breaker");
-        Console.WriteLine("ALLIES overlapping stockpile preference: own, then lowest ID");
+        Console.WriteLine("ALLIES overlapping stockpile preference: lowest ID in each registration order");
         Console.WriteLine("ALLIES item flags: borrower toggle, ownership, third-party and independent access");
     }
 }

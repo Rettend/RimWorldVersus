@@ -124,7 +124,7 @@ internal static partial class MintMenus
     private static bool Loose(Thing item, Faction actor) =>
         item is { Spawned: true } && item.Map == Find.CurrentMap && !item.Fogged() &&
         (item is Apparel || item.def.IsWeapon && item.def != ThingDefOf.WoodLog && item.def != ThingDefOf.Beer) &&
-        PlayerRelations.Player(actor) && actor == Faction.OfPlayer && CommandTarget.Allowed(item, actor) && ColonyStock.Available(item);
+        PlayerRelations.Player(actor) && actor == Faction.OfPlayer && CommandTarget.Allowed(item, actor);
 
     private static void AvailableGear(ref List<Thing> __result)
     {
@@ -226,8 +226,7 @@ internal static partial class MintMenus
         if (source != null)
         {
             // Native Equip and Wear require a spawned target, even when dragging between two pawn rows.
-            int owner = LooseItemWealth.Owner(source.Position, source.Map.MpComp().Residents, actor.loadID);
-            if (owner >= 0 && !AlliedStorage.InGroup(source.Map, actor, owner)) return;
+            if (NeutralItems.Owner(item, actor) != null) return;
             if (item.def.destroyOnDrop || !EquipmentUtility.CanEquip(item, pawn) ||
                 !pawn.CanReach(source, PathEndMode.ClosestTouch, Danger.Deadly)) return;
             if (item is Apparel apparel)

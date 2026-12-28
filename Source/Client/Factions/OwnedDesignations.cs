@@ -22,6 +22,7 @@ static class OwnedDesignations
     internal static bool Allowed(Thing thing, Faction actor)
     {
         if (thing == null) return false;
+        if (thing.def.category == ThingCategory.Item) return NeutralItems.Owner(thing, actor) == null;
         var target = thing is Corpse corpse ? corpse.InnerPawn : thing.GetInnerIfMinified();
         var owner = CommandTarget.Owner(target);
         return owner == actor || !PlayerRelations.Participating(owner);
@@ -36,7 +37,8 @@ static class OwnedDesignations
     static bool Prefix(Thing __0, ref AcceptanceReport __result)
     {
         if (!PlayerRelations.Active || Allowed(__0, TickPatch.currentExecutingCmdFaction ?? Faction.OfPlayer)) return true;
-        __result = false;
+        __result = NeutralItems.Owner(__0, TickPatch.currentExecutingCmdFaction ?? Faction.OfPlayer) is { } owner
+            ? NeutralItems.Reason(owner) : (AcceptanceReport)false;
         return false;
     }
 }

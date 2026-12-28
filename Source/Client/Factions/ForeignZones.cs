@@ -150,26 +150,3 @@ static class ReadOnlyFishingSettings
     static Zone_Fishing Preview(Zone_Fishing zone) =>
         ForeignZones.Foreign(zone) && !ForeignZones.CanEdit(zone) ? Gen.MemberwiseClone(zone) : zone;
 }
-
-// Vanilla's inspection getters memoize decisions used by fishing jobs.
-[HarmonyPatch(typeof(Zone_Fishing), nameof(Zone_Fishing.GetInspectString))]
-static class FishingInspection
-{
-    internal readonly record struct Cache(int PauseTick, bool Paused, int FrozenTick, bool Frozen);
-
-    static void Prefix(Zone_Fishing __instance, out Cache? __state)
-    {
-        __state = Multiplayer.InInterface
-            ? new Cache(__instance.lastPauseCheckTicks, __instance.pausedDueToResourceCount, __instance.cachedFrozenTicks, __instance.cachedIsFrozen)
-            : null;
-    }
-
-    static void Finalizer(Zone_Fishing __instance, Cache? __state)
-    {
-        if (__state is not { } old) return;
-        __instance.lastPauseCheckTicks = old.PauseTick;
-        __instance.pausedDueToResourceCount = old.Paused;
-        __instance.cachedFrozenTicks = old.FrozenTick;
-        __instance.cachedIsFrozen = old.Frozen;
-    }
-}

@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using RimWorld;
 using System;
 using System.Collections.Generic;
@@ -251,7 +251,8 @@ namespace Multiplayer.Client
 
         public static bool IsSaveRock(Thing t)
         {
-            return t.def.saveCompressible && (!t.def.useHitPoints || t.HitPoints == t.MaxHitPoints);
+            return t.def.saveCompressible && (!t.def.useHitPoints || t.HitPoints == t.MaxHitPoints) &&
+                   (t.def.category != ThingCategory.Item || Factions.ItemOwnership.Get(t) == null);
         }
 
         private static readonly HashSet<string> savePlants = new HashSet<string>()

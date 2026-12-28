@@ -41,9 +41,9 @@ internal static class RoomFood
 
         const ThingRequestGroup food = ThingRequestGroup.FoodSourceNotPlantOrTree;
         bool DiningTable(Thing t) => t is Building && t.def.surfaceType == SurfaceType.Eat &&
-            ColonyStock.Available(t) && t.Position.GetDangerFor(getter, map) == Danger.None &&
+            ColonyStock.Usable(t) && t.Position.GetDangerFor(getter, map) == Danger.None &&
             t.GetRoom() is { IsHuge: false, IsPrisonCell: false } &&
-            t.GetDistrict()?.Regions.Any(r => r.ListerThings.ThingsInGroup(food).Any(ColonyStock.Available)) == true;
+            t.GetDistrict()?.Regions.Any(r => r.ListerThings.ThingsInGroup(food).Any(ColonyStock.Usable)) == true;
 
         District district;
         if (getter == eater)
@@ -58,7 +58,7 @@ internal static class RoomFood
         if (district?.Room is not { IsHuge: false }) return false;
         var candidates = district.Regions.SelectMany(r => r.ListerThings.ThingsInGroup(food)).OrderBy(t => t.thingIDNumber);
         __result = GenClosest.ClosestThing_Global(eater.Position, candidates, __4,
-            t => ColonyStock.Available(t) && (__5 == null || __5(t)) &&
+            t => ColonyStock.Usable(t) && (__5 == null || __5(t)) &&
                 map.reachability.CanReach(__2, t, PathEndMode.ClosestTouch, __3),
             t => FoodUtility.FoodOptimality(eater, t, FoodUtility.GetFinalIngestibleDef(t), (__2 - t.Position).LengthManhattan));
         return false;

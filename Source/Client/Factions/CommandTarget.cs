@@ -43,6 +43,7 @@ internal static class CommandTarget
     internal static bool Allowed(object target, Faction actor)
     {
         if (target == null) return true;
+        if (target is Thing item && NeutralItems.Owner(item, actor) != null) return false;
         switch (target)
         {
             case Zone zone: return AlliedStorage.Owner(zone) == actor;

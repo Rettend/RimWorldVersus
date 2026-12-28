@@ -79,7 +79,7 @@ internal static class NiceInventory
     private static bool SinglePlayer() => Multiplayer.Client == null;
     private static void Begin(ref bool __state) => NiceBills.Begin(ref __state);
     private static void End(bool __state) => NiceBills.End(__state);
-    private static bool Available(Thing __1) => SinglePlayer() || __1 != null && ColonyStock.Available(__1);
+    private static bool Available(Thing __1) => SinglePlayer() || __1 != null && ColonyStock.Usable(__1);
     private static bool Controlled(Pawn pawn) => MintMenus.Controlled(pawn, TickPatch.currentExecutingCmdFaction) &&
         !pawn.Downed && !pawn.InMentalState && pawn.Faction == Faction.OfPlayer;
 
@@ -176,7 +176,7 @@ internal static class NiceInventory
         requests.Remove(item);
         var pawn = __0.mapPawns.FreeColonistsSpawned.FirstOrDefault(p => p.thingIDNumber == request.pawn);
         if (pawn?.Faction?.loadID != request.owner || pawn.Faction != Faction.OfPlayer || pawn.Downed ||
-            !pawn.IsColonistPlayerControlled || !CanWear(pawn, item) || !ColonyStock.Available(item) ||
+            !pawn.IsColonistPlayerControlled || !CanWear(pawn, item) || !ColonyStock.Usable(item) ||
             !__0.listerBuildings.AllBuildingsColonistOfClass<Building_WorkTable>().Any(b =>
                 b.thingIDNumber == request.bench && b.Faction == pawn.Faction)) return;
         var job = JobMaker.MakeJob(JobDefOf.Wear, item);
@@ -209,7 +209,7 @@ internal static class NiceInventory
         var putOn = after.Except(before).OrderBy(a => a.thingIDNumber).ToList();
         if (removeItems.Any(a => !MintMenus.CanRemove(pawn, a, pawn.Faction) || a.def.destroyOnDrop) ||
             putOn.Any(a => !a.Spawned || a.Map != pawn.Map || a.Fogged() || a.IsBurning() ||
-                !ColonyStock.Available(a) || !CommandTarget.Allowed(a, pawn.Faction) || !CanWear(pawn, a) ||
+                !ColonyStock.Usable(a) || !CommandTarget.Allowed(a, pawn.Faction) || !CanWear(pawn, a) ||
                 !pawn.CanReserveAndReach(a, PathEndMode.ClosestTouch, Danger.Deadly) ||
                 after.Any(b => b != a && !ApparelUtility.CanWearTogether(a.def, b.def, pawn.RaceProps.body)))) return;
 
@@ -277,7 +277,7 @@ internal static class NiceInventory
             case Action.Force or Action.Clear when worn && item is Apparel apparel:
                 pawn.outfits?.forcedHandler.SetForced(apparel, action == Action.Force);
                 break;
-            case Action.Take when item.Spawned && item.Map == pawn.Map && ColonyStock.Available(item):
+            case Action.Take when item.Spawned && item.Map == pawn.Map && ColonyStock.Usable(item):
                 selected.Invoke(null, [pawn, item, false]);
                 break;
         }

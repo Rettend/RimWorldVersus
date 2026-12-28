@@ -107,22 +107,9 @@ namespace Multiplayer.Client
         {
             if (Multiplayer.Client == null || faction == null || !faction.IsPlayer) return true;  // singleplayer: run vanilla
 
-            ThingWithComps thingWithComps = t as ThingWithComps;
-            if (thingWithComps == null)
+            if (!t.Spawned || t is not ThingWithComps { compForbiddable: not null })
             {
-                __result = false;
-                return false;
-            }
-            CompForbiddable compForbiddable = thingWithComps.compForbiddable;
-
-            if(compForbiddable == null) {
-                __result = false;
-                return false;
-            }
-
-            if(!t.Spawned)
-            {
-                __result = false;
+                __result = NeutralItems.Owner(t, faction) != null;
                 return false;
             }
 
@@ -134,7 +121,8 @@ namespace Multiplayer.Client
 
             if (t is Building && PlayerRelations.Allied(faction, t.Faction))
                 faction = t.Faction;
-            __result = !t.Map.MpComp().GetCustomFactionData(faction).unforbidden.Contains(t);  // use faction-specific data directly
+            __result = !t.Map.MpComp().GetCustomFactionData(faction).unforbidden.Contains(t) ||
+                NeutralItems.Owner(t, faction) != null;
             return false;  // skip vanilla
         }
 
@@ -148,19 +136,20 @@ namespace Multiplayer.Client
             if (Multiplayer.Client == null) return;
 
             if (___parent.Spawned)
-                __result = !___parent.Map.MpComp().GetCurrentCustomFactionData().unforbidden.Contains(___parent);
+                __result = !___parent.Map.MpComp().GetCurrentCustomFactionData().unforbidden.Contains(___parent) ||
+                    NeutralItems.Owner(___parent, Faction.OfPlayer) != null;
             else
-                __result = false; // Keeping track of unspawned things is more difficult, just say it's not forbidden
+                __result = NeutralItems.Owner(___parent, Faction.OfPlayer) != null;
         }
     }
 
     [HarmonyPatch(typeof(CompForbiddable), nameof(CompForbiddable.Forbidden), MethodType.Setter)]
     static class SetForbidPatch
     {
-        static void Prefix(CompForbiddable __instance, Thing ___parent, bool value)
+        static bool Prefix(CompForbiddable __instance, Thing ___parent, bool value)
         {
-            if (Multiplayer.Client == null) return;
-            if (Multiplayer.InInterface) return; // Will get synced
+            if (Multiplayer.Client == null || Multiplayer.InInterface) return true;
+            if (!value && NeutralItems.Owner(___parent, Faction.OfPlayer) != null) return false;
 
             bool changed = false;
 
@@ -172,6 +161,7 @@ namespace Multiplayer.Client
             // After the prefix the method early returns if (value == forbiddenInt)
             // Setting forbiddenInt to !value forces an update (prevents the early return)
             __instance.forbiddenInt = changed ? !value : value;
+            return true;
         }
     }
 
