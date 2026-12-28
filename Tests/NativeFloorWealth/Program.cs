@@ -632,7 +632,7 @@ internal static class FloorChecks
             data.areaManager.areas = [home];
         }
 
-        var residents = comp.factionData.Values.ToList();
+        var residents = comp.factionData.Values.ToArray();
         int Receiver() => LooseItemWealth.Owner(Cell(2), residents);
         Check(Receiver() == -1, "Unclaimed loose items add no colony wealth.");
         residents[1].areaManager.Home.InnerGrid[2] = true;
@@ -641,7 +641,7 @@ internal static class FloorChecks
         Check(Receiver() == 10, "Overlapping homes count once in stable faction order.");
         int Seller(int id) => LooseItemWealth.Owner(Cell(2), residents, id);
         Check(Seller(10) == 10 && Seller(12) == 12 && Seller(15) != 15, "Either overlapping home may sell the item.");
-        Check(LooseItemWealth.Owner(Cell(2), residents.AsEnumerable().Reverse()) == 10, "Wealth attribution is independent of iteration order.");
+        Check(LooseItemWealth.Owner(Cell(2), residents.Reverse().ToArray()) == 10, "Wealth attribution is independent of iteration order.");
         var group = New<SlotGroup>();
         group.parent = New<Zone_Stockpile>();
         residents[2].haulDestinationManager.groupGrid[2, 0, 0] = group;

@@ -19,6 +19,8 @@
     <Publicize Include="Assembly-CSharp" />
     <Compile Include="..\..\Source\Client\Util\CustomXmlWriter.cs" Link="CustomXmlWriter.cs" />
     <Compile Include="..\..\Source\Client\Util\CustomXmlElement.cs" Link="CustomXmlElement.cs" />
+    <Compile Include="..\..\Source\MultiplayerLoader\MpMethodUtil.cs" Link="MpMethodUtil.cs" />
+    <Compile Include="..\..\Source\Client\Factions\AllianceGroups.cs" Link="AllianceGroups.cs" />
     <Compile Include="..\..\Source\Client\Factions\RelationOffers.cs" Link="RelationOffers.cs" />
     <Compile Include="..\..\Source\Client\Versus\VersusStartingSuppliesPodInfo.cs" Link="VersusStartingSuppliesPodInfo.cs" />
     <Compile Include="..\..\Source\Client\Factions\TerrainOwnership.cs" Link="TerrainOwnership.cs" />

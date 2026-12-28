@@ -41,6 +41,7 @@ namespace Multiplayer.Client
     {
         internal int factionId;
         internal AreaManager areaManager;
+        internal ZoneManager zoneManager;
         internal HaulDestinationManager haulDestinationManager;
     }
 
@@ -51,6 +52,7 @@ namespace Multiplayer.Client
         internal SortedDictionary<int, FactionMapData> factionData = new();
         internal int selectedFaction;
         internal HashSet<Thing> unforbidden = new();
+        internal IEnumerable<MultiplayerMapComp> Permissions => [this];
         internal MultiplayerMapComp GetCustomFactionData(Faction faction) => this;
         internal MultiplayerMapComp GetCurrentCustomFactionData() => this;
         internal void Notify_ThingDespawned(Thing thing) { }
@@ -61,6 +63,14 @@ namespace Multiplayer.Client
     {
         internal static MultiplayerMapComp MpComp(this Map map) => Multiplayer.game.mapComps.FirstOrDefault(c => c.map == map);
         internal static Faction GetById(this FactionManager manager, int id) => manager.AllFactionsListForReading.FirstOrDefault(f => f.loadID == id);
+    }
+}
+
+namespace Multiplayer.Client.ModCompat
+{
+    internal static class PersonalDoors
+    {
+        internal static bool IsDoorList(CompAssignableToPawn comp) => false;
     }
 }
 
@@ -104,7 +114,43 @@ namespace Multiplayer.Client.Factions
         internal static bool Active => Multiplayer.game.gameComp.multifaction;
         internal static bool Player(Faction faction) => faction?.IsPlayer == true;
         internal static bool Participating(Faction faction) => Player(faction) && !faction.defeated;
+        internal static bool Allied(Faction a, Faction b) =>
+            Pair(a, b) && a.RelationWith(b, allowNull: true)?.kind == FactionRelationKind.Ally;
         internal static bool Pair(Faction a, Faction b) => Active && a != b && Player(a) && Player(b);
+    }
+
+    internal static class AlliedItems
+    {
+        internal static bool Set(Map map, Thing thing, bool allowed)
+        {
+            var set = map.MpComp().unforbidden;
+            return allowed ? set.Add(thing) : set.Remove(thing);
+        }
+    }
+
+    internal static class AlliedStorage
+    {
+        internal static Faction Owner(object target) => target switch
+        {
+            Thing thing => thing.Faction,
+            ThingComp comp => comp.parent?.Faction,
+            _ => throw new NotSupportedException()
+        };
+    }
+
+    internal static class AlliedBills
+    {
+        internal static bool Accessible(ISlotGroup slot, Faction actor) => throw new NotSupportedException();
+    }
+
+    internal static class ColonyStock
+    {
+        internal static bool Available(Thing thing) => throw new NotSupportedException();
+    }
+
+    internal static class AlliedLoading
+    {
+        internal static bool Committed(Thing thing, Faction actor) => throw new NotSupportedException();
     }
 
     internal static class SharedMapIncidentContext

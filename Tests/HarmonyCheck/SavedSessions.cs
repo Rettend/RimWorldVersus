@@ -148,6 +148,9 @@ internal static partial class DialogSessions
         comps.Add(transporter);
         Set(pod, "comps", comps);
         var negotiator = Thing("Verse.Pawn", 103);
+        var health = New("Verse.Pawn_HealthTracker");
+        Set(health, "healthState", Enum.Parse(G("Verse.PawnHealthState"), "Mobile"));
+        Set(negotiator, "health", health);
         var trader = Thing("Verse.Pawn", 104);
         var letter = New("RimWorld.ChoiceLetter_GrowthMoment");
         Set(letter, "pawn", negotiator);
@@ -198,11 +201,13 @@ internal static partial class DialogSessions
                 {
                     var split = Init("Persistent.CaravanSplittingSession", location);
                     Set(split, "caravan", caravan);
+                    Set(split, "owner", own);
                     Set(split, "transferables", ListOf("RimWorld.TransferableOneWay"));
                     Add(split);
                     var trade = Init("MpTradeSession", location);
                     Set(trade, "trader", trader);
                     Set(trade, "playerNegotiator", negotiator);
+                    Set(trade, "owner", own);
                     var cancel = AccessTools.Field(M("CancelTradeDealReset"), "cancel");
                     cancel.SetValue(null, true);
                     try { Set(trade, "deal", Init("MpTradeDeal", trade)); }
@@ -235,22 +240,23 @@ internal static partial class DialogSessions
                             !(bool)Invoke(portal, "get_Spawned"),
                         "TransporterLoading" => Get(saved, "faction") == own && ((IList)Get(saved, "transporters"))[0] == transporter,
                         "CaravanFormingSession" => Get(saved, "faction") == own && (bool)Get(saved, "autoSelectTravelSupplies"),
-                        "CaravanSplittingSession" => Get(saved, "caravan") == caravan,
+                        "CaravanSplittingSession" => Get(saved, "caravan") == caravan && Get(saved, "owner") == own,
                         "MpTradeSession" => Get(saved, "trader") == trader && Get(saved, "playerNegotiator") == negotiator &&
-                            Get(Get(saved, "deal"), "session") == saved && trading.Contains(saved),
+                            Get(saved, "owner") == own && Get(Get(saved, "deal"), "session") == saved && trading.Contains(saved),
                         "GrowthMomentSession" => Get(saved, "letter") == letter && ((List<int>)Get(saved, "passionIndexes")).Single() == 2,
                         _ => false
                     };
                     Require(valid, "restored data: " + type.Name);
                     if (type.Name == "MapPortalSession")
                     {
-                        Invoke(saved, "TryAccept");
+                        Invoke(saved, "TryAccept", Array.Empty<int>());
                         Set(saved, "owner", null);
                         Require(!(bool)Invoke(saved, "get_IsSessionValid"), "reject ownerless portal");
                         Set(saved, "owner", own);
                     }
                 }
-                Require(((IList)Get(restored, "tickingSessions")).Count == (location == null ? 2 : 1), "ticking sessions");
+                var ticking = (IList)Get(restored, "tickingSessions");
+                Require(ticking.Count == (location == null ? 3 : 4) && open.Values.All(ticking.Contains), "ticking sessions");
                 foreach (var thing in things) Set(thing, "mapIndexOrState", (sbyte)0);
                 if (location != null)
                     CheckBusyPortal(game, mp, portal, open.Values.Single(s => s.GetType().Name == "MapPortalSession"), rival, harmony);

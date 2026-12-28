@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using Multiplayer.Client.Factions;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 
 var managed = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "game-managed-dir.txt")).Trim();
@@ -20,6 +21,9 @@ Assembly.GetExecutingAssembly().GetType(nameof(DoorDefaultsChecks))!.GetMethod(n
 
 static class DoorDefaultsChecks
 {
+    internal static Faction? GetById(this FactionManager manager, int id) =>
+        manager.AllFactionsListForReading.FirstOrDefault(f => f.loadID == id);
+
     public static void Run(string[] saves)
     {
         int checks = 0;
@@ -71,7 +75,22 @@ static class DoorDefaultsChecks
                 new FactionRelation(c, FactionRelationKind.Neutral) { baseGoodwill = 0 }).ToList());
         }
 
+        Current.Game = (Game)RuntimeHelpers.GetUninitializedObject(typeof(Game));
+        Current.Game.World = (World)RuntimeHelpers.GetUninitializedObject(typeof(World));
+        Current.Game.World.factionManager = new FactionManager();
+        Find.FactionManager.AllFactionsListForReading.AddRange(colonies);
+        var byId = colonies.ToDictionary(f => f.loadID);
         var offers = new RelationOffers();
+        void Update(Faction actor, Faction other, FactionRelationKind kind, RelationOffers.Action action)
+        {
+            var groups = new AllianceGroups(byId.Keys, (a, b) => byId[a].RelationKindWith(byId[b]));
+            if (offers.Update(groups, actor, other, kind, action) != RelationOffers.Result.Changed) return;
+            var changes = groups.Changes();
+            foreach (var change in changes)
+                RelationOffers.Set(byId[change.A], byId[change.B], change.After);
+            offers.Prune(groups, changes);
+        }
+
         void Pair(Faction a, Faction b, FactionRelationKind kind, int goodwill)
         {
             Check(a.RelationKindWith(b) == kind && b.RelationKindWith(a) == kind &&
@@ -79,12 +98,20 @@ static class DoorDefaultsChecks
                 $"Expected {a.loadID} and {b.loadID} to be {kind} in both directions.");
         }
 
-        offers.Update(host, third, FactionRelationKind.Ally, RelationOffers.Action.Choose);
-        offers.Update(host, opponent, FactionRelationKind.Hostile, RelationOffers.Action.Choose);
+        Update(host, third, FactionRelationKind.Ally, RelationOffers.Action.Choose);
+        Check(offers.Pending(host, third)?.kind == FactionRelationKind.Ally, "The alliance offer must be pending before war.");
+        Update(host, opponent, FactionRelationKind.Hostile, RelationOffers.Action.Choose);
         Pair(host, opponent, FactionRelationKind.Hostile, -100);
-        offers.Update(host, opponent, FactionRelationKind.Neutral, RelationOffers.Action.Choose);
-        offers.Update(opponent, host, FactionRelationKind.Ally, RelationOffers.Action.Choose);
+        Update(host, opponent, FactionRelationKind.Neutral, RelationOffers.Action.Choose);
+        Update(opponent, host, FactionRelationKind.Ally, RelationOffers.Action.Choose);
         Pair(host, opponent, FactionRelationKind.Hostile, -100);
+        Check(offers.Pending(host, third) == null, "Declaring war invalidates outstanding alliance proposals.");
+        Check(offers.Pending(host, opponent)?.kind == FactionRelationKind.Neutral && offers.Pending(opponent, host) == null,
+            "A counteroffer cannot replace a pending peace proposal.");
+
+        // Legacy saves could contain simultaneous proposals in both directions.
+        offers.Propose(opponent.loadID, host.loadID, FactionRelationKind.Ally);
+        offers.Propose(host.loadID, third.loadID, FactionRelationKind.Ally);
         var saved = Scribe.saver.DebugOutputFor(offers);
         offers = ReadOffers(saved);
         Check(offers.Pending(host, opponent)?.kind == FactionRelationKind.Neutral &&
@@ -100,22 +127,27 @@ static class DoorDefaultsChecks
             offers.Pending(host, third) != null, "Failed creation restores the previous offers.");
         var legacy = ReadOffers("<saveable />");
         Check(legacy.Pending(host, opponent) == null, "Old saves must start without proposals.");
-        offers.Update(host, opponent, FactionRelationKind.Ally, RelationOffers.Action.Decline);
+        Update(host, opponent, FactionRelationKind.Ally, RelationOffers.Action.Decline);
         Check(offers.Pending(opponent, host) == null && offers.Pending(host, opponent)?.kind == FactionRelationKind.Neutral,
             "Declining a counteroffer must leave the original proposal intact.");
-        offers.Update(host, opponent, FactionRelationKind.Neutral, RelationOffers.Action.Withdraw);
-        offers.Update(opponent, host, FactionRelationKind.Neutral, RelationOffers.Action.Accept);
+        Update(host, opponent, FactionRelationKind.Neutral, RelationOffers.Action.Withdraw);
+        Update(opponent, host, FactionRelationKind.Neutral, RelationOffers.Action.Accept);
         Pair(host, opponent, FactionRelationKind.Hostile, -100);
-        offers.Update(opponent, host, FactionRelationKind.Neutral, RelationOffers.Action.Choose);
-        offers.Update(host, opponent, FactionRelationKind.Neutral, RelationOffers.Action.Choose);
+        Update(opponent, host, FactionRelationKind.Neutral, RelationOffers.Action.Choose);
+        Update(host, opponent, FactionRelationKind.Neutral, RelationOffers.Action.Choose);
+        Pair(host, opponent, FactionRelationKind.Hostile, -100);
+        Update(host, opponent, FactionRelationKind.Neutral, RelationOffers.Action.Accept);
         Pair(host, opponent, FactionRelationKind.Neutral, 0);
         Pair(host, third, FactionRelationKind.Neutral, 0);
-        offers.Update(third, host, FactionRelationKind.Ally, RelationOffers.Action.Accept);
+        Check(offers.Pending(host, third) == null, "Making peace invalidates the restored alliance proposal.");
+        Update(host, third, FactionRelationKind.Ally, RelationOffers.Action.Choose);
+        Update(third, host, FactionRelationKind.Ally, RelationOffers.Action.Accept);
         Pair(host, third, FactionRelationKind.Ally, 100);
-        offers.Update(third, host, FactionRelationKind.Neutral, RelationOffers.Action.Choose);
+        Update(third, host, FactionRelationKind.Neutral, RelationOffers.Action.Choose);
         Pair(host, third, FactionRelationKind.Neutral, 0);
-        offers.Update(host, opponent, FactionRelationKind.Ally, RelationOffers.Action.Choose);
-        offers.Update(opponent, host, FactionRelationKind.Hostile, RelationOffers.Action.Choose);
+        Update(host, opponent, FactionRelationKind.Ally, RelationOffers.Action.Choose);
+        Check(offers.Pending(host, opponent)?.kind == FactionRelationKind.Ally, "The new alliance offer must be pending.");
+        Update(opponent, host, FactionRelationKind.Hostile, RelationOffers.Action.Choose);
         Check(offers.Pending(host, opponent) == null, "Declaring hostility must clear previous proposals.");
         Pair(opponent, third, FactionRelationKind.Neutral, 0);
 

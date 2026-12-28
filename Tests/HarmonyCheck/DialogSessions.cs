@@ -6,7 +6,7 @@ using HarmonyLib;
 
 internal static partial class DialogSessions
 {
-    static object lastProxy;
+    static object lastProxy, splitItem;
     static List<string> updates = new();
     static object Get(object obj, string name) => AccessTools.Field(obj.GetType(), name).GetValue(obj);
     static void Set(object obj, string name, object value) => AccessTools.Field(obj.GetType(), name).SetValue(obj, value);
@@ -16,6 +16,16 @@ internal static partial class DialogSessions
     }
 
     // Stand in for world generation, map pathfinding and the native inventory transfer.
+    static bool RecacheSplit(object __instance)
+    {
+        var rows = (IList)Get(__instance, "transferables");
+        Require(rows == Get(Get(__instance, "session"), "transferables"), "proxy starts with restored rows");
+        Set(__instance, "transferables", Activator.CreateInstance(rows.GetType()));
+        if (splitItem != null)
+            AccessTools.Method(__instance.GetType(), "AddToTransferables").Invoke(__instance, [splitItem]);
+        return false;
+    }
+
     static bool Split(object __instance, ref bool __result)
     {
         lastProxy = __instance;
@@ -109,13 +119,14 @@ internal static partial class DialogSessions
         AccessTools.Field(G("Verse.Prefs"), "data").SetValue(null, New("Verse.PrefsData"));
         var scribe = G("Verse.Scribe");
         var mode = AccessTools.Field(scribe, "mode");
-        object Reload(object instance, object[] ctor, object reference = null, Action<object> prepare = null)
+        object Reload(object instance, object[] ctor, object[] references = null, Action<object> prepare = null)
         {
             var xml = new XmlDocument();
             xml.LoadXml((string)Invoke(Static(scribe, "saver"), "DebugOutputFor", instance));
             var loader = Static(scribe, "loader");
             mode.SetValue(null, Enum.Parse(mode.FieldType, "LoadingVars"));
-            if (reference != null) Invoke(Get(Get(loader, "crossRefs"), "loadedObjectDirectory"), "RegisterLoaded", reference);
+            foreach (var reference in references ?? [])
+                Invoke(Get(Get(loader, "crossRefs"), "loadedObjectDirectory"), "RegisterLoaded", reference);
             var read = AccessTools.Method(G("Verse.ScribeExtractor"), "SaveableFromNode").MakeGenericMethod(instance.GetType());
             var loaded = read.Invoke(null, [xml.DocumentElement, ctor]);
             Require(loaded != null, "Scribe load " + instance.GetType());
@@ -176,23 +187,50 @@ internal static partial class DialogSessions
         CheckManualLists(mp);
         Console.WriteLine("DIALOG asymmetric caravan and genepack windows");
 
-        harmony.Patch(AccessTools.Method(G("RimWorld.Planet.Dialog_SplitCaravan"), "TrySplitCaravan"), prefix: Stub(nameof(Split)));
+        var splitDialog = G("RimWorld.Planet.Dialog_SplitCaravan");
+        harmony.Patch(AccessTools.Method(splitDialog, "CalculateAndRecacheTransferables"), prefix: Stub(nameof(RecacheSplit)));
+        harmony.Patch(AccessTools.Method(splitDialog, "TrySplitCaravan"), prefix: Stub(nameof(Split)));
+        var stack = New("Verse.ThingWithComps");
+        var stackDef = New("Verse.ThingDef");
+        Set(stackDef, "defName", "SplitItem");
+        Set(stack, "def", stackDef);
+        Set(stack, "thingIDNumber", 91);
+        Set(stack, "stackCount", 5);
+        Set(stack, "mapIndexOrState", (sbyte)-1);
         object LoadedSplit()
         {
             var session = Activator.CreateInstance(M("Persistent.CaravanSplittingSession"), [null]);
             Set(session, "caravan", caravan);
-            Set(session, "transferables", ListOf("RimWorld.TransferableOneWay"));
-            var loaded = Reload(session, [null], caravan);
-            Require(Get(loaded, "caravan") == caravan && (bool)Invoke(manager, "AddSession", loaded), "restore split");
+            Set(session, "owner", own);
+            var rows = ListOf("RimWorld.TransferableOneWay");
+            var row = Activator.CreateInstance(G("RimWorld.TransferableOneWay"));
+            ((IList)Get(row, "things")).Add(stack);
+            Set(row, "countToTransfer", 3);
+            rows.Add(row);
+            Set(session, "transferables", rows);
+            var loaded = Reload(session, [null], [caravan, own, stack]);
+            Require(Get(loaded, "caravan") == caravan && Get(loaded, "owner") == own &&
+                (bool)Invoke(manager, "AddSession", loaded), "restore split");
             return loaded;
         }
         var cancel = LoadedSplit();
         Invoke(cancel, "CancelSplittingSession");
         Require(lastProxy == null && !((IList)Get(manager, "allSessions")).Contains(cancel), "cancel after load without a window");
+        var stale = LoadedSplit();
+        Invoke(stale, "AcceptSplitSession", new[] { 91, 4 });
+        Require(lastProxy == null && !((IList)Get(manager, "allSessions")).Contains(stale), "reject changed split request");
+        var missing = LoadedSplit();
+        Invoke(missing, "AcceptSplitSession", new[] { 91, 3 });
+        Require(lastProxy == null && !((IList)Get(manager, "allSessions")).Contains(missing), "reject missing split item");
         var accept = LoadedSplit();
-        Invoke(accept, "AcceptSplitSession");
+        var request = (int[])Call("Persistent.LiveTransferables", "Snapshot", Get(accept, "transferables"), null);
+        Require(request.SequenceEqual([91, 3]), "restored split selection");
+        splitItem = stack;
+        try { Invoke(accept, "AcceptSplitSession", request); }
+        finally { splitItem = null; }
         Require(lastProxy != null && Get(lastProxy, "session") == accept && Get(lastProxy, "caravan") == caravan &&
-            Get(lastProxy, "transferables") == Get(accept, "transferables") &&
+            Get(lastProxy, "transferables") != Get(accept, "transferables") &&
+            (int)Get(((IList)Get(lastProxy, "transferables"))[0], "countToTransfer") == 3 &&
             !((IList)Get(manager, "allSessions")).Contains(accept), "fresh split proxy after load");
         Console.WriteLine("DIALOG Scribe split accept and cancel without windows");
 
@@ -207,6 +245,7 @@ internal static partial class DialogSessions
         Set(foreign, "factionInt", rival);
         var otherSplit = Activator.CreateInstance(M("Persistent.CaravanSplittingSession"), [null]);
         Set(otherSplit, "caravan", foreign);
+        Set(otherSplit, "owner", rival);
         var sessions = (IList)Get(manager, "allSessions");
         var existing = sessions.Cast<object>().ToArray();
         var ownSplit = LoadedSplit();
