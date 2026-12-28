@@ -128,6 +128,7 @@ public class SessionManager : IHasSessionData, ISessionManager
         for (int i = tickingSessions.Count - 1; i >= 0; i--)
         {
             var session = tickingSessions[i];
+            if (session is MpTradeSession { Map: not null }) continue;
             var owner = session switch
             {
                 TransporterLoading loading => loading.faction,
@@ -148,6 +149,12 @@ public class SessionManager : IHasSessionData, ISessionManager
             try { session.Tick(); }
             finally { Map.PopFaction(); }
         }
+
+        // Trades are registered globally, but a waiting pawn runs on its own map clock.
+        if (Map == null) return;
+        var trades = Multiplayer.WorldComp.trading;
+        for (int i = trades.Count - 1; i >= 0; --i)
+            if (trades[i].Map == Map) trades[i].Tick();
     }
 
     public T GetFirstOfType<T>() where T : Session => allSessions.OfType<T>().FirstOrDefault();

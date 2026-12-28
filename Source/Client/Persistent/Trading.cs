@@ -27,6 +27,8 @@ namespace Multiplayer.Client
         private Building_CommsConsole console;
         private int negotiatorWait = -1;
         private int traderWait = -1;
+        private const int TradeTimeout = 6 * GenDate.TicksPerHour;
+        private int idleDeadline = -1;
         private int lastRefresh = -1;
 
         public Faction NegotiatorFaction => owner;
@@ -54,6 +56,7 @@ namespace Multiplayer.Client
             owner = playerNegotiator.Faction;
             this.giftMode = giftMode;
             giftsOnly = giftMode;
+            Renew();
         }
 
         internal static bool TraderBusy(Job job)
@@ -128,7 +131,7 @@ namespace Multiplayer.Client
 
         private static int Wait(Pawn pawn)
         {
-            var job = JobMaker.MakeJob(JobDefOf.Wait, 6 * GenDate.TicksPerHour);
+            var job = JobMaker.MakeJob(JobDefOf.Wait, TradeTimeout);
             int id = job.loadID;
             pawn.jobs.StartJob(job, JobCondition.InterruptForced, cancelBusyStances: false);
             return id;
@@ -145,7 +148,8 @@ namespace Multiplayer.Client
 
         private static bool Interrupted(Pawn pawn) =>
             pawn.DestroyedOrNull() || pawn.Dead || pawn.Downed || pawn.Drafted || pawn.InMentalState || pawn.IsPrisoner ||
-            pawn.Spawned && (pawn.needs?.food?.Starving == true || pawn.needs?.rest?.CurCategory == RestCategory.Exhausted ||
+            pawn.Spawned && (pawn.needs?.food?.CurCategory >= HungerCategory.UrgentlyHungry ||
+                             pawn.needs?.rest?.CurCategory >= RestCategory.VeryTired ||
                              pawn.Position.GetDangerFor(pawn, pawn.Map) == Danger.Deadly);
 
         private static bool Leaving(Pawn pawn)
@@ -155,9 +159,12 @@ namespace Multiplayer.Client
                 lord?.LordJob is LordJob_VisitColony visit && visit.exitSubgraph?.lordToils.Contains(lord.CurLordToil) == true;
         }
 
+        private void Renew() => idleDeadline = Find.TickManager.TicksGame + TradeTimeout;
+
         public bool ShouldCancel()
         {
-            if (!IsSessionValid || Interrupted(playerNegotiator) || playerNegotiator.Faction != owner ||
+            if (idleDeadline < 0) Renew();
+            if (Find.TickManager.TicksGame >= idleDeadline || !IsSessionValid || Interrupted(playerNegotiator) || playerNegotiator.Faction != owner ||
                 !trader.CanTradeNow || !giftsOnly && !playerNegotiator.CanTradeWith(trader.Faction, trader.TraderKind))
                 return true;
 
@@ -171,7 +178,8 @@ namespace Multiplayer.Client
                     !CaravanArrivalAction_OfferGifts.CanOfferGiftsTo(caravan, settlement);
             }
 
-            if (!Waiting(playerNegotiator, negotiatorWait) || !Find.Maps.Contains(Map))
+            if (!Waiting(playerNegotiator, negotiatorWait) || !Find.Maps.Contains(Map) ||
+                Find.TickManager.TicksGame >= playerNegotiator.CurJob.startTick + TradeTimeout)
                 return true;
 
             if (trader is Pawn pawn)
@@ -221,6 +229,8 @@ namespace Multiplayer.Client
         [SyncMethod]
         public void Reset()
         {
+            if (ShouldCancel()) return;
+            Renew();
             Persistent.MpTransferableReference.Discard(this);
             deal.tradeables.ForEach(t => t.ForceTo(0));
             deal.revision++;
@@ -282,7 +292,6 @@ namespace Multiplayer.Client
         public void Tick()
         {
             var map = Map;
-            var time = TimeSnapshot.GetAndSetFromMap(map);
             map.PushFaction(owner);
             try
             {
@@ -302,7 +311,6 @@ namespace Multiplayer.Client
             finally
             {
                 map.PopFaction();
-                time?.Set();
             }
         }
 
@@ -319,6 +327,7 @@ namespace Multiplayer.Client
             Scribe_References.Look(ref console, "console");
             Scribe_Values.Look(ref negotiatorWait, "negotiatorWait", -1);
             Scribe_Values.Look(ref traderWait, "traderWait", -1);
+            Scribe_Values.Look(ref idleDeadline, "idleDeadline", -1);
             Scribe_Values.Look(ref lastRefresh, "lastRefresh", -1);
             Scribe_Values.Look(ref giftMode, "giftMode");
             Scribe_Values.Look(ref giftsOnly, "giftsOnly");
@@ -338,6 +347,7 @@ namespace Multiplayer.Client
         public void Notify_CountChanged(Transferable tr)
         {
             if (tr is not Tradeable row || ShouldCancel()) return;
+            Renew();
             SetTradeSession(this);
             try
             {
