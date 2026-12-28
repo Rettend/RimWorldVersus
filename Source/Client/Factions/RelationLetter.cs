@@ -18,7 +18,7 @@ public sealed class RelationLetter : ChoiceLetter
         int a = sender.loadID, b = recipient.loadID;
         var stack = Find.LetterStack;
         foreach (var previous in stack.letters.OfType<RelationLetter>().Where(l =>
-                     l.from == a && l.to == b || l.from == b && l.to == a).ToList())
+                     l.proposal && (l.from == a && l.to == b || l.from == b && l.to == a)).ToList())
             stack.RemoveLetter(previous);
 
         stack.ReceiveLetter(new RelationLetter
@@ -43,7 +43,8 @@ public sealed class RelationLetter : ChoiceLetter
 
     bool Pending => Faction.OfPlayer.loadID == to && relatedFaction?.loadID == from &&
         PlayerRelations.CanNegotiate(Faction.OfPlayer, relatedFaction) &&
-        PlayerRelations.Current.offers.Pending(relatedFaction, Faction.OfPlayer)?.kind == kind;
+        PlayerRelations.Current.offers.Pending(relatedFaction, Faction.OfPlayer) is { } offer &&
+        offer.from == from && offer.kind == kind;
 
     public override bool CanShowInLetterStack => !proposal || Pending;
 
@@ -66,7 +67,7 @@ public sealed class RelationLetter : ChoiceLetter
         action = () =>
         {
             if (!ArchivedOnly && Pending)
-                PlayerRelations.Respond(relatedFaction, kind, response);
+                RelationMenu.Respond(relatedFaction, kind, response, key);
         }
     };
 
