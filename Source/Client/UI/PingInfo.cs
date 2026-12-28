@@ -86,10 +86,10 @@ public class PingInfo
         return timeAlive > PingDuration;
     }
 
-    public void DrawAt(Vector2 screenCenter, Color baseColor, float size)
+    public void DrawAt(Vector2 screenCenter, Color playerColor, float size)
     {
-        baseColor = PingArt.Visible(baseColor);
-        var colorAlpha = baseColor;
+        var typeColor = PingArt.TypeColor(type);
+        var colorAlpha = typeColor;
         colorAlpha.a = 0.5f * AlphaMult;
 
         using (MpStyle.Set(colorAlpha))
@@ -98,10 +98,8 @@ public class PingInfo
                 MultiplayerStatic.PingBase
             );
 
-        var color = baseColor;
-        color.a = AlphaMult;
-
-        using (MpStyle.Set(color))
+        typeColor.a = AlphaMult;
+        using (MpStyle.Set(typeColor))
             GUI.DrawTexture(
                 new Rect(screenCenter - new Vector2(size / 2, size + y * size), new(size, size)),
                 PingArt.Icon(type)
@@ -112,10 +110,12 @@ public class PingInfo
         var width = Text.CalcSize(name).x + 10;
         var box = new Rect(screenCenter.x - width / 2, screenCenter.y + 6, width, 20);
         Widgets.DrawBoxSolid(box, new Color(0, 0, 0, .65f * AlphaMult));
-        using (MpStyle.Set(color)) Widgets.Label(box, name);
+        playerColor = PingArt.Visible(playerColor);
+        playerColor.a = AlphaMult;
+        using (MpStyle.Set(playerColor)) Widgets.Label(box, name);
     }
 
-    internal void DrawEdge(Vector2 point, Color color, float top)
+    internal void DrawEdge(Vector2 point, Color playerColor, float top)
     {
         if (point.x >= 0 && point.x <= UI.screenWidth && point.y >= 0 && point.y <= UI.screenHeight) return;
         var middle = new Vector2(UI.screenWidth, UI.screenHeight) / 2;
@@ -125,13 +125,18 @@ public class PingInfo
         var scale = Mathf.Min((middle.x - 190) / Mathf.Abs(d.x), (middle.y - insetY) / Mathf.Abs(d.y));
         var pos = middle + d * scale;
         var hit = new Rect(pos.x - 24, pos.y - 24, 48, 48);
-        color = PingArt.Visible(color);
-        color.a = AlphaMult;
-        using (MpStyle.Set(color))
+        playerColor = PingArt.Visible(playerColor);
+        playerColor.a = AlphaMult;
+        using (MpStyle.Set(playerColor))
         {
             var tip = pos + d.normalized * 14;
             Widgets.DrawTextureRotated(new Rect(tip.x - 11, tip.y - 11, 22, 22),
                 PingArt.Arrow ?? MultiplayerStatic.PingPin, Mathf.Atan2(d.x, -d.y) * Mathf.Rad2Deg);
+        }
+        var typeColor = PingArt.TypeColor(type);
+        typeColor.a = AlphaMult;
+        using (MpStyle.Set(typeColor))
+        {
             var icon = pos - d.normalized * 8;
             GUI.DrawTexture(new Rect(icon.x - 13, icon.y - 13, 26, 26), PingArt.Icon(type));
         }

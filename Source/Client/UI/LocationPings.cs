@@ -215,8 +215,6 @@ public class LocationPings
         const float width = CommsFeed.WheelWidth;
         const float icon = width * .17f;
         var rect = new Rect(center.x - width / 2, center.y - width / 2, width, width);
-        var session = Multiplayer.session;
-        var highlight = PingArt.Visible(session.GetPlayerInfo(session.playerId)?.color ?? Color.white);
         if (PingArt.WheelBase != null) GUI.DrawTexture(rect, PingArt.WheelBase);
         else Widgets.DrawWindowBackground(rect);
         var selected = Selection();
@@ -227,10 +225,9 @@ public class LocationPings
             var type = CommsFeed.Clockwise[i];
             var angle = i * 72f;
             if (type == selected && PingArt.WheelSegment != null)
-                using (MpStyle.Set(highlight)) Widgets.DrawTextureRotated(rect, PingArt.WheelSegment, angle);
+                Widgets.DrawTextureRotated(rect, PingArt.WheelSegment, angle);
             var pos = center + new Vector2(Mathf.Sin(angle * Mathf.Deg2Rad), -Mathf.Cos(angle * Mathf.Deg2Rad)) * (width * .32f);
-            using var tint = MpStyle.Set(type == selected && PingArt.WheelSegment == null ? highlight : Color.white);
-            GUI.DrawTexture(new Rect(pos.x - icon / 2, pos.y - icon / 2, icon, icon), PingArt.Icon(type));
+            using (MpStyle.Set(PingArt.TypeColor(type))) GUI.DrawTexture(new Rect(pos.x - icon / 2, pos.y - icon / 2, icon, icon), PingArt.Icon(type));
             Widgets.Label(new Rect(pos.x - 47, pos.y + 17, 94, 22), ("MpPing" + type).Translate());
         }
     }
@@ -248,6 +245,16 @@ internal static class PingArt
         if (v >= .9f) return color;
         return Color.HSVToRGB(h, Mathf.Min(s, .76f), Mathf.Max(v, .9f));
     }
+
+    internal static Color TypeColor(PingType type) => type switch
+    {
+        PingType.Danger => new Color(1f, .82f, .2f),
+        PingType.Help => new Color(1f, .5f, .85f),
+        PingType.OnMyWay => new Color(.35f, .7f, 1f),
+        PingType.Attack => new Color(1f, .3f, .24f),
+        PingType.Trade => new Color(.4f, .88f, .42f),
+        _ => new Color(.96f, .96f, .96f)
+    };
 
     internal static Texture2D Icon(PingType type) => icons[(int)type] ?? MultiplayerStatic.PingPin;
 }
