@@ -56,6 +56,16 @@ namespace Multiplayer.Client
             giftsOnly = giftMode;
         }
 
+        internal static bool TraderBusy(Job job)
+        {
+            ITrader target = job.def == JobDefOf.TradeWithPawn ? job.targetA.Thing as Pawn :
+                job.def == JobDefOf.UseCommsConsole ? job.commTarget as TradeShip : null;
+            return target != null && Multiplayer.WorldComp.trading.Any(t => t.trader == target);
+        }
+
+        internal static void ShowBusy() =>
+            Messages.Message("MpVersusTraderBusy".Translate(), MessageTypeDefOf.RejectInput, historical: false);
+
         public bool CanExistWith(Session other)
         {
             if (other is not MpTradeSession otherTrade)
@@ -162,7 +172,8 @@ namespace Multiplayer.Client
                 return true;
 
             if (trader is Pawn pawn)
-                return Interrupted(pawn) || Leaving(pawn) || !Waiting(pawn, traderWait) || pawn.Map != Map ||
+                return Interrupted(pawn) || pawn.mindState.traderDismissed || Leaving(pawn) ||
+                    !Waiting(pawn, traderWait) || pawn.Map != Map ||
                     pawn.Position.DistanceToSquared(playerNegotiator.Position) > 4;
 
             if (trader is TradeShip ship && (ship.Map != Map || !Map.passingShipManager.passingShips.Contains(ship) || console == null))
@@ -396,8 +407,8 @@ namespace Multiplayer.Client
             var rows = new Dictionary<Thing, Tradeable>();
             foreach (var row in tradeables)
             {
-                row.thingsColony.RemoveAll(t => !rows.TryAdd(t, row));
-                row.thingsTrader.RemoveAll(t => !rows.TryAdd(t, row));
+                row.thingsColony.RemoveAll(t => t.DestroyedOrNull() || !rows.TryAdd(t, row));
+                row.thingsTrader.RemoveAll(t => t.DestroyedOrNull() || !rows.TryAdd(t, row));
             }
             tradeables.RemoveAll(t => t.IsThing && t.thingsColony.Count + t.thingsTrader.Count == 0);
 
@@ -525,7 +536,7 @@ namespace Multiplayer.Client
                 if (requested) SyncMethods.tradeJobStartedByMe = -1;
                 var trade = MpTradeSession.TryCreate(trader, playerNegotiator, giftsOnly);
                 if (requested && trade == null)
-                    Messages.Message("MpVersusTraderBusy".Translate(), MessageTypeDefOf.RejectInput, historical: false);
+                    MpTradeSession.ShowBusy();
                 else if (trade != null && (requested && playerNegotiator.Map == Find.CurrentMap ||
                     trader is Settlement && Find.World.renderer.wantedMode == WorldRenderMode.Planet &&
                     playerNegotiator.Faction == Multiplayer.RealPlayerFaction))
