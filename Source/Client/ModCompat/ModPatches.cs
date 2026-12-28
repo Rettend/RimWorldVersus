@@ -26,6 +26,18 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static void Init()
     {
+        Install("mehni.numbers", "Numbers", "Numbers", Numbers.Resolve);
+        Install("winggar.meaningfulparties", "Wing's Meaningful Parties", "MeaningfulParties", PartyCauses.Resolve);
+        Install("nals.facialanimation", "Facial Animation", "FacialAnimation", FacialAnimation.Resolve);
+        Install("ninagoblin.alliesarehelpful", "Allies are Helpful", "AlliesAreHelpful", HelpfulAllies.Resolve);
+        Install("lornath.diseaseimmunityprogresstracker", "Disease Immunity Progress Tracker", "DiseaseImmunityProgressTracker", DiseaseHistory.Resolve);
+        Install("tk421storm.prioritytreatmentressurected", "Priority Treatment Ressurected", "PriorityTreatmentRessurected", PriorityTreatment.Resolve);
+        Install("sensiblebedownership.1trickpwnyta", "Sensible Bed Ownership", "SensibleBedOwnership", SensibleBeds.Resolve);
+        Install("gondragon.defensivepositions", "Defensive Positions", "DefensivePositions", DefensivePositions.Resolve);
+        Install("mlie.customprisonerinteractions", "Custom Prisoner Interactions", "CustomPrisonerInteractions", PrisonerInteractions.Resolve);
+        Install("jdalt.gmmsn", "Growth Moments Make Sense Now", "GMMSN", GrowthInheritance.Resolve);
+        Install("7h0m4s.rimworld.rimworldlettergravshipready", "Letter Gravship Ready", "RimworldLetterGravShipReady", GravshipReady.Resolve);
+        Install("fluffy.pharmacist", "Pharmacist: Represcribed", "PharmacistReprescribed", Pharmacist.Resolve);
         Install("dhultgren.smarterconstruction", "Smarter Construction", "SmarterConstruction", Construction.Resolve);
         Install("mlie.smarterdeconstructionandmining", "Smarter Deconstruction and Mining", "SmartDeconstruct", Deconstruction.Resolve);
         Install("dubwise.dubsmintmenus", "Dubs Mint Menus", "DubsMintMenus", MintMenus.Resolve);
