@@ -55,6 +55,7 @@ internal static class FacialAnimation
                 }
             }
         });
+        plan.Add(root + "FAHelper", "GetThoughts", "static List`1(Pawn)", nameof(Thoughts));
         plan.Add(root + "FaceAnimation", "Reset", "Void(Int32)", change: il =>
             ModPatches.Replace(il, OpCodes.Call, "Verse.Rand.Range", 1, AccessTools.Method(typeof(FacialAnimation), nameof(Interval))));
         plan.Add(root + "DrawFaceGraphicsComp", "CompRenderNodes", "List`1()", nameof(Render), finalizer: nameof(Finish));
@@ -63,6 +64,14 @@ internal static class FacialAnimation
         plan.Native(typeof(ThingWithComps), nameof(ThingWithComps.ExposeData), nameof(Serialize), finalizer: nameof(Revert));
         plan.sync = AccessTools.Method(typeof(FacialAnimation), nameof(Change));
         return plan;
+    }
+
+    // GetAllMoodThoughts refreshes situational thoughts on whichever client draws first.
+    private static bool Thoughts(Pawn __0, ref List<Thought> __result)
+    {
+        if (Multiplayer.Client == null) return true;
+        __result = __0?.needs?.mood?.thoughts?.memories?.Memories.Cast<Thought>().ToList() ?? new();
+        return false;
     }
 
     private static bool NoSnapshot(ref bool __result)
