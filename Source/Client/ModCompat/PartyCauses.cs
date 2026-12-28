@@ -88,7 +88,7 @@ internal static class PartyCauses
     {
         if (Multiplayer.Client == null) return true;
         __result = Find.Maps.SelectMany(m => m.mapPawns.AllPawnsSpawned)
-            .Where(p => PlayerRelations.Player(p.Faction) && (p.IsColonist ||
+            .Where(p => PlayerRelations.Player(p.Faction) && (Patches.RecacheColonistBelieverCountPatch.IsColonistAnyFaction(p) ||
                 p.IsAnimal && p.relations?.DirectRelations.Any(r => r.def == PawnRelationDefOf.Bond) == true))
             .OrderBy(p => p.thingIDNumber);
         return false;

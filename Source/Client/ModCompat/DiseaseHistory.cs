@@ -20,6 +20,10 @@ internal static class DiseaseHistory
         var plan = new ModPatches(assembly, typeof(DiseaseHistory));
         lookup = plan.Method(tracker, "GetHistory", "DiseaseHistory(Hediff)");
         plan.Add(tracker, "GetOrCreateHistory", "DiseaseHistory(Hediff)", nameof(Read));
+        plan.Add("DiseaseImmunityProgressTracker.Core.PrognosisCalculator", "Calculate",
+            "static PrognosisResult(Hediff,DiseaseHistory)", change: il =>
+                ModPatches.Replace(il, OpCodes.Callvirt, "Verse.ImmunityHandler.TryAddImmunityRecord", 1,
+                    AccessTools.Method(typeof(DiseaseHistory), nameof(EnsureRecord))));
         plan.Add(tracker, "ExposeData", "Void()", postfix: nameof(SaveTick));
         plan.Add(tracker, "UpdateAllDiseases", "Void(Int32)", change: il =>
             ModPatches.Replace(il, OpCodes.Callvirt, "Verse.Pawn.get_IsColonist", 1,
@@ -29,8 +33,15 @@ internal static class DiseaseHistory
         return plan;
     }
 
-    private static bool Track(Pawn pawn) => pawn.IsColonist ||
-        Multiplayer.Client != null && pawn.RaceProps.Animal && PlayerRelations.Player(pawn.Faction);
+    private static void EnsureRecord(ImmunityHandler handler, HediffDef def, HediffDef source)
+    {
+        if (!Multiplayer.InInterface) handler.TryAddImmunityRecord(def, source);
+    }
+
+    private static bool Track(Pawn pawn) => Multiplayer.Client == null ? pawn.IsColonist :
+        Patches.RecacheColonistBelieverCountPatch.IsColonistAnyFaction(pawn) ||
+        pawn.IsPrisoner && PlayerRelations.Player(pawn.HostFaction) ||
+        pawn.RaceProps.Animal && PlayerRelations.Player(pawn.Faction);
 
     private static void SaveTick(ref int ___lastUpdateTick)
     {
