@@ -60,6 +60,7 @@ internal static class FloorChecks
         GrowthOptions();
         Captives();
         MedicalCare();
+        Unassignments();
         CommandTargets();
         LooseItems();
         Lifecycle();
@@ -327,6 +328,34 @@ internal static class FloorChecks
         resident.defeated = true;
         Check(CommandTarget.Allowed(building, host), "Eliminated colonies do not lock buildings.");
         resident.defeated = false;
+    }
+
+    private static void Unassignments()
+    {
+        var pawn = New<Pawn>();
+        pawn.factionInt = host;
+        pawn.thingIDNumber = 83;
+        pawn.def = New<ThingDef>();
+        pawn.def.defName = "Human";
+        var parent = New<Building_Bed>();
+        parent.factionInt = host;
+        foreach (var type in typeof(CompAssignableToPawn).Assembly.GetTypes()
+                     .Where(t => !t.IsAbstract && typeof(CompAssignableToPawn).IsAssignableFrom(t)))
+        {
+            var assignment = (CompAssignableToPawn)RuntimeHelpers.GetUninitializedObject(type);
+            assignment.parent = parent;
+            assignment.assignedPawns = [pawn];
+            var method = AccessTools.Method(type, nameof(CompAssignableToPawn.TryUnassignPawn), [typeof(Pawn), typeof(bool), typeof(bool)]);
+            bool Unassign(Faction actor)
+            {
+                TickPatch.currentExecutingCmdFaction = actor;
+                return CommandOwnership.Method(method, assignment, [pawn, true, false], false);
+            }
+            Check(Unassign(host) && !Unassign(resident), $"Only the owner can release a pawn from {type.Name}.");
+            assignment.assignedPawns.Clear();
+            Check(!Unassign(host), $"Stale {type.Name} unassignment refused.");
+        }
+        TickPatch.currentExecutingCmdFaction = null;
     }
 
     private static bool NoAnomaly() => false;

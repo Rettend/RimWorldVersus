@@ -112,12 +112,12 @@ static class CommandOwnership
                    args.All(arg => arg is not Pawn || CommandTarget.Allowed(arg, actor));
         if (target is ITargetingSource source && method.Name == nameof(ITargetingSource.OrderForceTarget) &&
             (source.Caster == null || !CommandTarget.Allowed(source.Caster, actor))) return false;
-        if (target is CompAssignableToPawn_Bed bed && args.FirstOrDefault() is Pawn candidate)
+        if (target is CompAssignableToPawn assignment && args.FirstOrDefault() is Pawn candidate)
         {
-            if (bed.parent?.Faction != actor || CommandTarget.Owner(candidate) != actor) return false;
+            if (assignment.parent?.Faction != actor || CommandTarget.Owner(candidate) != actor) return false;
             if (method.Name == nameof(CompAssignableToPawn.TryUnassignPawn))
-                return candidate.ownership?.OwnedBed == bed.parent && bed.assignedPawns.Contains(candidate);
-            if (method.Name == nameof(CompAssignableToPawn.TryAssignPawn))
+                return assignment.assignedPawns.Contains(candidate);
+            if (assignment is CompAssignableToPawn_Bed bed && method.Name == nameof(CompAssignableToPawn.TryAssignPawn))
                 return bed.parent.Spawned && candidate.Spawned && candidate.Map == bed.parent.Map && bed.CanAssignTo(candidate);
         }
         if (target is CompForbiddable && method.Name == "set_Forbidden") return PlayerRelations.Player(actor);
