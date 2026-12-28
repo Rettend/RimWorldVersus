@@ -26,6 +26,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static void Init()
     {
+        Install("redmattis.bettergeneinheritance", "Better Gene Inheritance", "BGInheritance", BetterInheritance.Resolve);
         Install("dogard.treatdyingfirst", "Treat Dying First", "TreatDyingFirst", TreatDyingFirst.Resolve);
         Install("tk421storm.prioritytreatmentressurected", "Priority Treatment Ressurected", "PriorityTreatmentRessurected", PriorityTreatment.Resolve);
         Install("sensiblebedownership.1trickpwnyta", "Sensible Bed Ownership", "SensibleBedOwnership", SensibleBeds.Resolve);
