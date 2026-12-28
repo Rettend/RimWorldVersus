@@ -18,7 +18,7 @@ internal static class NiceBills
     private static MethodInfo dropIndex;
     private static FieldInfo lastTable, naming;
     private static MethodInfo selectBill, rename, isMech, scroll;
-    private static WeakReference<Bill> pendingSelection;
+    private static System.WeakReference<Bill> pendingSelection;
 
     internal static ModPatches Resolve(Assembly assembly)
     {
