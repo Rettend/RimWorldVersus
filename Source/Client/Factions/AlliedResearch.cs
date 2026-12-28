@@ -17,18 +17,33 @@ internal static class AlliedResearch
         internal readonly int prints = prints;
 
         internal Amount IncreasesSince(Amount before) =>
-            new(progress > before.progress ? progress : 0, prints > before.prints ? prints : 0);
+            new(Math.Max(0, progress - before.progress), prints > before.prints ? prints : 0);
 
         internal Amount Union(Amount other) => new(Math.Max(progress, other.progress), Math.Max(prints, other.prints));
     }
 
-    static Amount Read(ResearchManager manager, ResearchProjectDef project)
+    internal readonly struct Records(Dictionary<ResearchProjectDef, float> progress,
+        Dictionary<ResearchProjectDef, float> knowledge, Dictionary<ResearchProjectDef, int> prints)
     {
-        // GetProgress inserts zero entries, including during local UI reads.
-        var values = project.baseCost > 0 ? manager.progress : manager.anomalyKnowledge;
-        float progress = 0;
-        values?.TryGetValue(project, out progress);
-        return new Amount(progress, manager.GetTechprints(project));
+        internal Records(ResearchManager manager) : this(manager.progress, manager.anomalyKnowledge, manager.techprints) { }
+
+        Dictionary<ResearchProjectDef, float> Values(ResearchProjectDef project) =>
+            project.baseCost > 0 ? progress : knowledge;
+
+        internal Amount Read(ResearchProjectDef project)
+        {
+            // Vanilla GetProgress inserts zero entries, including during local UI reads.
+            float value = 0;
+            Values(project)?.TryGetValue(project, out value);
+            prints.TryGetValue(project, out int count);
+            return new Amount(value, count);
+        }
+
+        internal void Raise(ResearchProjectDef project, Amount old, Amount target)
+        {
+            if (target.prints > old.prints) prints[project] = target.prints;
+            if (target.progress > old.progress) Values(project)[project] = target.progress;
+        }
     }
 
     static Faction Source(ResearchManager manager)
@@ -53,22 +68,34 @@ internal static class AlliedResearch
         if (change.progress <= 0 && change.prints <= 0 || Source(manager) is not { } actor) return;
         foreach (var ally in Connected(actor, Players()))
             if (ally != actor)
-                Apply(ally, Multiplayer.WorldComp.factionData[ally.loadID].researchManager, project, change, true, completed);
+                Apply(ally, Multiplayer.WorldComp.factionData[ally.loadID].researchManager, project, change, completed);
     }
 
-    static void Apply(Faction ally, ResearchManager manager, ResearchProjectDef project, Amount incoming, bool notify, bool completed)
+    static bool Credit(Records member, ResearchProjectDef project, Amount change, bool completed)
     {
-        var old = Read(manager, project);
-        if (incoming.prints > old.prints) manager.techprints[project] = incoming.prints;
-        if (incoming.progress <= old.progress || old.progress >= project.Cost) return;
-        if (!completed || incoming.progress < project.Cost)
+        var old = member.Read(project);
+        float cost = project.Cost;
+        if (old.progress >= cost || !completed && change.progress <= 0)
         {
-            var values = project.baseCost > 0 ? manager.progress : manager.anomalyKnowledge;
-            values[project] = incoming.progress;
-            return;
+            member.Raise(project, old, new Amount(0, change.prints));
+            return false;
         }
 
-        // Setting progress first would bypass native prerequisite and completion handling.
+        float next = completed ? cost : old.progress + change.progress;
+        if (next >= cost)
+        {
+            bool Missing(ResearchProjectDef required) => member.Read(required).progress < required.Cost;
+            if (project.prerequisites?.Exists(Missing) != true && project.hiddenPrerequisites?.Exists(Missing) != true)
+                return true;
+            next = BitConverter.Int32BitsToSingle(BitConverter.SingleToInt32Bits(cost) - 1);
+        }
+        member.Raise(project, old, new Amount(next, change.prints));
+        return false;
+    }
+
+    static void Apply(Faction ally, ResearchManager manager, ResearchProjectDef project, Amount change, bool completed)
+    {
+        if (!Credit(new Records(manager), project, change, completed)) return;
         using var incident = SharedMapIncidentContext.Suppress();
         using var maps = NativeMapIncidentState.EnterAllMapManagers(ally);
         int depth = FactionContext.stack.Count;
@@ -77,9 +104,8 @@ internal static class AlliedResearch
         {
             FactionExtensions.PushFaction(null, ally, force: true);
             manager.FinishProject(project, doCompletionDialog: false, doCompletionLetter: false);
-            if (notify)
-                Find.LetterStack.ReceiveLetter("ResearchFinished".Translate(project.LabelCap),
-                    project.LabelCap + "\n\n" + project.description, LetterDefOf.PositiveEvent);
+            Find.LetterStack.ReceiveLetter("ResearchFinished".Translate(project.LabelCap),
+                project.LabelCap + "\n\n" + project.description, LetterDefOf.PositiveEvent);
         }
         finally
         {
@@ -88,11 +114,15 @@ internal static class AlliedResearch
         }
     }
 
-    static bool Complete(ResearchManager manager, ResearchProjectDef project)
+    static void Join(Records[] members, ResearchProjectDef project)
     {
-        bool Missing(ResearchProjectDef required) => Read(manager, required).progress < required.Cost;
-        return Read(manager, project).progress >= project.Cost &&
-            project.prerequisites?.Exists(Missing) != true && project.hiddenPrerequisites?.Exists(Missing) != true;
+        Amount best = default;
+        foreach (var member in members) best = best.Union(member.Read(project));
+        if (best.progress <= 0 && best.prints <= 0) return;
+
+        // Including a member's own progress in the maximum can never raise it.
+        var floor = new Amount(Math.Min(project.Cost, best.progress) * 0.5f, best.prints);
+        foreach (var member in members) member.Raise(project, member.Read(project), floor);
     }
 
     internal static void Merge(List<AllianceGroups.Change> changes)
@@ -103,24 +133,11 @@ internal static class AlliedResearch
         {
             var group = Connected(remaining[0], remaining);
             foreach (var member in group) remaining.Remove(member);
-            if (group.Count > 1 && changes.Exists(change => change.After == FactionRelationKind.Ally &&
-                group.Exists(f => f.loadID == change.A)))
-                foreach (var project in DefDatabase<ResearchProjectDef>.AllDefsListForReading)
-                {
-                    Amount best = default;
-                    bool completed = false;
-                    foreach (var member in group)
-                    {
-                        var manager = data[member.loadID].researchManager;
-                        var value = Read(manager, project);
-                        best = best.Union(value);
-                        if (value.progress > 0 && value.progress >= project.Cost)
-                            completed |= Complete(manager, project);
-                    }
-                    if (best.progress <= 0 && best.prints <= 0) continue;
-                    foreach (var member in group)
-                        Apply(member, data[member.loadID].researchManager, project, best, false, completed);
-                }
+            if (group.Count < 2 || !changes.Exists(change => change.After == FactionRelationKind.Ally &&
+                group.Exists(f => f.loadID == change.A))) continue;
+            var managers = group.Select(f => new Records(data[f.loadID].researchManager)).ToArray();
+            foreach (var project in DefDatabase<ResearchProjectDef>.AllDefsListForReading)
+                Join(managers, project);
         }
     }
 
@@ -130,13 +147,13 @@ internal static class AlliedResearch
         static void Prefix(ResearchManager __instance, ref (ResearchProjectDef project, Amount before) __state)
         {
             if (!Receiving && PlayerRelations.Active && __instance.GetProject() is { } project)
-                __state = (project, Read(__instance, project));
+                __state = (project, new Records(__instance).Read(project));
         }
 
         static void Postfix(ResearchManager __instance, (ResearchProjectDef project, Amount before) __state)
         {
             if (__state.project != null)
-                Share(__instance, __state.project, Read(__instance, __state.project).IncreasesSince(__state.before));
+                Share(__instance, __state.project, new Records(__instance).Read(__state.project).IncreasesSince(__state.before));
         }
     }
 
@@ -154,13 +171,13 @@ internal static class AlliedResearch
 
         static void Prefix(ResearchManager __instance, ResearchProjectDef __0, ref Amount __state)
         {
-            if (!Receiving && PlayerRelations.Active && __0 != null) __state = Read(__instance, __0);
+            if (!Receiving && PlayerRelations.Active && __0 != null) __state = new Records(__instance).Read(__0);
         }
 
         static void Postfix(ResearchManager __instance, ResearchProjectDef __0, Amount __state)
         {
             if (!Receiving && PlayerRelations.Active && __0 != null)
-                Share(__instance, __0, Read(__instance, __0).IncreasesSince(__state));
+                Share(__instance, __0, new Records(__instance).Read(__0).IncreasesSince(__state));
         }
     }
 
@@ -170,7 +187,7 @@ internal static class AlliedResearch
         static void Postfix(ResearchManager __instance, ResearchProjectDef proj, bool __runOriginal)
         {
             if (__runOriginal && !Receiving && PlayerRelations.Active && !Multiplayer.InInterface)
-                Share(__instance, proj, Read(__instance, proj), completed: true);
+                Share(__instance, proj, new Records(__instance).Read(proj), completed: true);
         }
     }
 

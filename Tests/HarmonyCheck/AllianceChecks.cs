@@ -177,16 +177,99 @@ internal static class AllianceChecks
     {
         var type = mp.GetType("Multiplayer.Client.Factions.AlliedResearch+Amount", true);
         object Amount(float progress, int prints) => Activator.CreateInstance(type, [progress, prints]);
-        object Merge(object a, object b) => AccessTools.Method(type, "Union").Invoke(a, [b]);
-        object Change(object a, object b) => AccessTools.Method(type, "IncreasesSince").Invoke(a, [b]);
-        var a = Amount(80, 1);
-        var b = Amount(20, 2);
-        var pooled = Amount(80, 2);
-        if (!Merge(a, b).Equals(pooled) || !Merge(b, a).Equals(pooled) ||
-            !Change(pooled, a).Equals(Amount(0, 2)) || !Change(pooled, b).Equals(Amount(80, 0)) ||
-            !Change(pooled, pooled).Equals(Amount(0, 0)) || !Change(b, pooled).Equals(Amount(0, 0)))
-            throw new Exception("Research merge or outgoing change included unrelated progress");
-        Console.WriteLine("ALLIES progress and techprint maxima, change detection");
+        object Change(object after, object before) => AccessTools.Method(type, "IncreasesSince").Invoke(after, [before]);
+        var research = type.DeclaringType;
+        var join = AccessTools.Method(research, "Join");
+        var credit = AccessTools.Method(research, "Credit");
+        var manager = credit.GetParameters()[0].ParameterType;
+        var def = credit.GetParameters()[1].ParameterType;
+        object Project()
+        {
+            var project = RuntimeHelpers.GetUninitializedObject(def);
+            AccessTools.Field(def, "baseCost").SetValue(project, 100f);
+            return project;
+        }
+
+        var project = Project();
+        var constructor = manager.GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+            .Single(ctor => ctor.GetParameters().Length == 3);
+        var values = new Dictionary<object, IDictionary>();
+        var techprints = new Dictionary<object, IDictionary>();
+        IDictionary Values(object member) => values[member];
+        object Colony(float progress, int prints)
+        {
+            var fields = constructor.GetParameters().Select(p => Activator.CreateInstance(p.ParameterType)).ToArray();
+            var member = constructor.Invoke(fields);
+            values[member] = (IDictionary)fields[0];
+            techprints[member] = (IDictionary)fields[2];
+            values[member][project] = progress;
+            techprints[member][project] = prints;
+            return member;
+        }
+        void Join(params object[] members)
+        {
+            var group = Array.CreateInstance(manager, members.Length);
+            Array.Copy(members, group, members.Length);
+            join.Invoke(null, [group, project]);
+        }
+        void Expect(object member, float progress, int prints)
+        {
+            if ((float)Values(member)[project] != progress || (int)techprints[member][project] != prints)
+                throw new Exception($"Expected {progress} research and {prints} techprints");
+        }
+        bool Finish(object member, object work, bool completed = false) =>
+            (bool)credit.Invoke(null, [member, project, work, completed]);
+
+        var a = Colony(60, 1);
+        var b = Colony(0, 2);
+        var c = Colony(0, 0);
+        Join(a, b);
+        Expect(a, 60, 2);
+        Expect(b, 30, 2);
+        Join(c, b, a);
+        Join(a, b, c);
+        Expect(a, 60, 2);
+        Expect(b, 30, 2);
+        Expect(c, 30, 2);
+        Values(a)[project] = 100f;
+        Join(b, c, a);
+        Expect(a, 100, 2);
+        Expect(b, 50, 2);
+        Expect(c, 50, 2);
+        Console.WriteLine("ALLIES two- and three-member research floors, rejoin, techprint maximum");
+
+        Values(b)[project] = 80f;
+        var delta = Change(Amount(35, 3), Amount(30, 2));
+        if (Finish(b, delta) || Finish(c, delta) || Finish(a, Amount(5, 0)))
+            throw new Exception("Unexpected completion from shared work");
+        Expect(b, 85, 3);
+        Expect(c, 55, 3);
+        Expect(a, 100, 2);
+        if (!Finish(b, Amount(15, 0)) || !Finish(c, Amount(100, 3), true))
+            throw new Exception("Ready ally missed completion");
+
+        object Require(string name)
+        {
+            var field = AccessTools.Field(def, name);
+            var list = (IList)Activator.CreateInstance(field.FieldType);
+            field.SetValue(project, list);
+            var dependency = Project();
+            list.Add(dependency);
+            return dependency;
+        }
+        var normal = Require("prerequisites");
+        var hidden = Require("hiddenPrerequisites");
+        Values(b)[hidden] = 100f;
+        Values(c)[normal] = 100f;
+        if (Finish(b, Amount(15, 0)) || Finish(c, Amount(100, 3), true) ||
+            Values(b).Contains(normal) || Values(c).Contains(hidden))
+            throw new Exception("Granted a missing prerequisite");
+        Expect(b, MathF.BitDecrement(100f), 3);
+        Expect(c, MathF.BitDecrement(100f), 3);
+        Values(b)[normal] = Values(c)[hidden] = 100f;
+        if (Finish(b, Amount(0, 4)) || !Finish(b, Amount(1, 0)) || !Finish(c, Amount(1, 0)))
+            throw new Exception("Blocked projects must wait for more work");
+        Console.WriteLine("ALLIES research deltas, completion eligibility, ordinary and hidden prerequisites");
     }
 
     internal static void Items(Assembly game, Assembly mp)
