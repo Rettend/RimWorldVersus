@@ -26,6 +26,7 @@ internal static class ModMetadata
         CheckMod("Keyz", "3524716849/1.7/Assemblies/KeyzAllowUtilities.dll");
         CheckMod("BetterSliders", "3663410182/1.7/Assemblies/BetterSliders.dll");
         CheckMod("Yart", "3745434121/1.7/Assemblies/YART.dll");
+        CheckMod("SearchAndDestroy", "3232242247/1.7/Assemblies/SearchAndDestroy.dll");
 
         void CheckMod(string name, string file)
         {
@@ -35,17 +36,19 @@ internal static class ModMetadata
             var reader = pe.GetMetadataReader();
             const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
             var resolve = mp.GetType("Multiplayer.Client.ModCompat." + name, true).GetMethod("Resolve", flags);
-            if (name == "MintMenus")
+            if (name is "MintMenus" or "SearchAndDestroy")
             {
+                string title = name == "MintMenus" ? "Mint Menus" : "Search and Destroy";
                 try
                 {
                     resolve.Invoke(null, [mp]);
-                    throw new Exception("Mint accepted an unreviewed module");
+                    throw new Exception(name + " accepted an unreviewed module");
                 }
                 catch (TargetInvocationException e) when (e.InnerException is InvalidOperationException error &&
-                    error.Message.Contains("Unreviewed Mint Menus")) { }
+                    error.Message.Contains("Unreviewed " + title)) { }
             }
             var plan = resolve.Invoke(null, [mod]);
+            if (name == "SearchAndDestroy") CheckSearchOrders(plan, resolve.DeclaringType);
             var targets = (IEnumerable)plan.GetType().GetField("targets", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(plan);
             if (name == "Keyz")
             {
@@ -65,6 +68,40 @@ internal static class ModMetadata
                 var result = (List<CodeInstruction>)rewrite.Invoke(null, [target, il]);
                 Console.WriteLine($"COMPAT {name} {method.Name}: {result.Count - il.Count} insertions, {il.Where((c,i) => (c.opcode, c.operand) != original[i]).Count()} replacements");
             }
+        }
+    }
+
+    private sealed class PawnData
+    {
+        public bool Enabled = false;
+    }
+
+    private static void CheckSearchOrders(object plan, Type hooks)
+    {
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+        var sync = (MethodInfo)plan.GetType().GetField("sync", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(plan);
+        if (sync != hooks.GetMethod("SetEnabled", flags) || !sync.IsStatic ||
+            !sync.GetParameters().Select(p => p.ParameterType.FullName).SequenceEqual(["Verse.Pawn", "System.Boolean", "System.Boolean"]))
+            throw new Exception("Missing synchronized pawn, desired state and weapon mode");
+
+        var field = hooks.GetField("enabled", flags);
+        var original = field.GetValue(null);
+        var records = new Dictionary<int, PawnData>();
+        bool Change(int id, bool value) => (bool)hooks.GetMethod("Change", flags).Invoke(null, [records, id, value]);
+        bool Read(int id) => ((PawnData)hooks.GetMethod("Lookup", flags).Invoke(null, [records, id])).Enabled;
+        try
+        {
+            field.SetValue(null, typeof(PawnData).GetField(nameof(PawnData.Enabled)));
+            if (Read(1) || Read(2) || Change(1, false) || records.Count != 0 ||
+                !Change(1, true) || Change(1, true) || !Read(1) || Read(2) || records.Count != 1 ||
+                !Change(2, true) || !Change(1, false) || Change(1, false) || Read(1) || !Read(2))
+                throw new Exception("Search and Destroy reads or duplicate orders mutated pawn state");
+            Console.WriteLine("CHECK SearchAndDestroy read-only lookup and idempotent per-pawn orders");
+        }
+        finally
+        {
+            field.SetValue(null, original);
+            hooks.GetField("inactive", flags).SetValue(null, null);
         }
     }
 
