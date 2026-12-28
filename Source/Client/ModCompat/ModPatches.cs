@@ -38,6 +38,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         Install("linnun.bettersliders", "BetterSliders Continued", "BetterSliders", BetterSliders.Resolve);
         Install("seohyeon.yart", "Yet Another Research Tree", "YART", Yart.Prepare);
         Install("memegoddess.searchanddestroy", "Search and Destroy (Continued)", "SearchAndDestroy", SearchAndDestroy.Resolve);
+        Install("bellodhr.SeamlessDoors", "Seamless Doors", "SeamlessDoors", SeamlessDoors.Resolve);
         Install("MRK.architectmenuoptimizer", "Architect Menu Optimizer", "ArchitectMenuOptimizer", ArchitectOptimizer.Resolve);
         Install("Uuugggg.MiningPriority", "Mining Priority", "Mining_Priority", MiningPriority.Resolve);
         Install("archie.turrettargetpatch", "Turrets Shoot Hunting Predators", "TurretPatch", PredatorTurrets.Resolve);
