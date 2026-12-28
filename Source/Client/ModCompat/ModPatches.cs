@@ -38,6 +38,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         Install("linnun.bettersliders", "BetterSliders Continued", "BetterSliders", BetterSliders.Resolve);
         Install("seohyeon.yart", "Yet Another Research Tree", "YART", Yart.Prepare);
         Install("memegoddess.searchanddestroy", "Search and Destroy (Continued)", "SearchAndDestroy", SearchAndDestroy.Resolve);
+        Install("zal.personaldoors", "Personal Doors", "PersonalDoors", PersonalDoors.Resolve);
     }
 
     private static void Install(string package, string name, string dll, Func<Assembly, ModPatches> resolve)
