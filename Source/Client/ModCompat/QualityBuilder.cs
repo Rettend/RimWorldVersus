@@ -10,12 +10,11 @@ using Verse;
 
 namespace Multiplayer.Client.ModCompat;
 
-internal static class QualityBuilder
+internal static partial class QualityBuilder
 {
     private static Type component, skilled, unskilled;
     private static FieldInfo choice;
     private static PropertyInfo reached, pending, attempts, desired, enabled;
-    private static object defaults;
     private static Action<Thing, QualityCategory?, bool> apply;
     private static Func<Map, int> best;
 
@@ -41,9 +40,8 @@ internal static class QualityBuilder
         choice = AccessTools.Field(skilled, "curQualityCat");
         if (choice?.FieldType != typeof(QualityCategory?)) throw new MissingFieldException(skilled.FullName, "curQualityCat");
 
-        defaults = Activator.CreateInstance(assembly.GetType(settings, true));
+        PrepareSettings(plan, assembly);
         plan.Add(settings, "getSettings", "static QualityBuilderModSettings(Map)", prefix: nameof(Settings));
-        plan.Add(root + "QualityBuilderMod", "DoSettingsWindowContents", "Void(Rect)", prefix: nameof(SinglePlayer));
         plan.Add(root + "QualityBuilder_MapComponent", "ExposeData", "Void()", prefix: nameof(SinglePlayer));
         best = (Func<Map, int>)plan.Method(utility, "getBestConstructorSkill", "static Int32(Map)").CreateDelegate(typeof(Func<Map, int>));
         plan.Add(settings, "getBestConstructionSkillCached", "Int32(Map)", prefix: nameof(Best));
@@ -70,13 +68,6 @@ internal static class QualityBuilder
     }
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
-
-    private static bool Settings(ref object __result)
-    {
-        if (SinglePlayer()) return true;
-        __result = defaults;
-        return false;
-    }
 
     private static bool Best(Map __0, ref int __result)
     {
@@ -205,7 +196,7 @@ internal static class QualityBuilder
         if (!Tool(__0)) return true;
         bool enable = __0.GetType() == skilled;
         if (__1 is Blueprint or Frame && Eligible(__1) && __1.Faction == Multiplayer.RealPlayerFaction && __0.CanDesignateThing(__1))
-            Set(__1, enable ? (QualityCategory?)choice.GetValue(__0) ?? QualityCategory.Awful : QualityCategory.Awful, enable);
+            Set(__1, enable ? (QualityCategory?)choice.GetValue(__0) ?? Minimum(__1.Map) : QualityCategory.Awful, enable);
         __result = false;
         return false;
     }
