@@ -13,6 +13,13 @@ namespace Multiplayer.Client.ModCompat;
 internal static class SensibleBeds
 {
     private static FieldInfo preferred;
+    private static Func<ChairSettings> chairs;
+
+    private sealed class ChairSettings : IExposable
+    {
+        internal bool enabled = true;
+        public void ExposeData() => Scribe_Values.Look(ref enabled, "sleepInChairs", true);
+    }
 
     internal static ModPatches Resolve(Assembly assembly)
     {
@@ -25,8 +32,15 @@ internal static class SensibleBeds
         // Multi-assign loops until a slot opens, but synchronized unassigns only take effect later.
         plan.Add(root + "FloatMenuOptionProvider_AssignToAssignable", "GetSingleOptionFor",
             "FloatMenuOption(Thing,FloatMenuContext)", nameof(Owned), nameof(Multiple));
-        plan.Add(root + "PatchUtility_JobGiver_GetRest", "TryFindComfortableGroundSleepSpotFor",
-            "static Void(Pawn,IntVec3&)", nameof(SinglePlayer));
+        var sleep = assembly.GetType(root + "SensibleBedOwnershipSettings", true).GetField("SleepInChairs")
+            ?? throw new MissingFieldException("SleepInChairs");
+        chairs = HostSettings.Register("mpBedChairs", () => new ChairSettings { enabled = (bool)sleep.GetValue(null) },
+            () => new ChairSettings());
+        const string rest = root + "PatchUtility_JobGiver_GetRest";
+        plan.Add(rest, "TryFindComfortableGroundSleepSpotFor", "static Void(Pawn,IntVec3&)",
+            reads: [new(sleep, 1, AccessTools.Method(typeof(SensibleBeds), nameof(Sleep)))]);
+        plan.Add(rest + "+<>c__DisplayClass0_0", "<TryFindComfortableGroundSleepSpotFor>b__0",
+            "Boolean(IntVec3)", nameof(Chair));
         foreach (var claim in new[] { nameof(Pawn_Ownership.ClaimBedIfNonMedical), nameof(Pawn_Ownership.ClaimDeathrestCasket) })
         {
             plan.Native(typeof(Pawn_Ownership), claim, nameof(AllowClaim));
@@ -41,6 +55,15 @@ internal static class SensibleBeds
     }
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
+
+    private static bool Sleep(bool local) => SinglePlayer() ? local : chairs().enabled;
+
+    private static bool Chair(Pawn ___pawn, IntVec3 __0)
+    {
+        if (SinglePlayer()) return true;
+        var owner = __0.GetEdifice(___pawn.Map)?.Faction;
+        return !PlayerRelations.Player(owner) || owner == (___pawn.HostFaction ?? ___pawn.Faction);
+    }
 
     private static bool DeferRemoval(ref bool __result)
     {
