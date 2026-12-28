@@ -18,6 +18,7 @@ namespace Multiplayer.Client.Comp
         public TimeControl timeControl;
         public Dictionary<int, PlayerData> playerData = new(); // player id to player data
         public int nextSessionId;
+        internal readonly ModCompat.HostSettings hostSettings = new();
 
         public string idBlockBase64;
 
@@ -34,6 +35,7 @@ namespace Multiplayer.Client.Comp
             Scribe_Values.Look(ref pauseOnLetter, "pauseOnLetter");
             Scribe_Values.Look(ref timeControl, "timeControl");
             Scribe_Values.Look(ref nextSessionId, "nextSessionId");
+            hostSettings.ExposeData();
 
             // Store for back-compat conversion in GameExposeComponentsPatch
             if (Scribe.mode == LoadSaveMode.LoadingVars)

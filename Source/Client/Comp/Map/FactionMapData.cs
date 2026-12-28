@@ -23,9 +23,12 @@ public class FactionMapData : IExposable
     internal List<IntVec3> tempBuildRoofCells = new();
 
     internal int cleaningAreaId = -1;
+    internal ModCompat.QualityRules qualityRules;
 
     internal void ExposeModData()
     {
+        if (ModCompat.QualityBuilder.Active)
+            Scribe_Deep.Look(ref qualityRules, "mpQualityBuilder");
         if (Scribe.mode != LoadSaveMode.Saving || cleaningAreaId != -1)
             Scribe_Values.Look(ref cleaningAreaId, "mpCleaningArea", -1);
         if (Scribe.mode == LoadSaveMode.Saving && tempRoofCells.Count == 0 && tempBuildRoofCells.Count == 0) return;
