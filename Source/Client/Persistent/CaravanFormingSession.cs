@@ -127,7 +127,7 @@ namespace Multiplayer.Client
 
         private CaravanFormingProxy CurrentDialog(int[] request)
         {
-            if (!IsSessionValid || !Find.Maps.Contains(map) || request == null)
+            if (!IsSessionValid || !Find.Maps.Contains(map))
             {
                 Remove();
                 return null;
@@ -138,7 +138,7 @@ namespace Multiplayer.Client
             // A just-flushed pawn edit can also change automatic supplies and escort mechs.
             if (!LiveTransferables.Unchanged(request, transferables))
             {
-                uiDirty = true;
+                RefreshStock();
                 return null;
             }
 
@@ -148,11 +148,11 @@ namespace Multiplayer.Client
             if (LiveTransferables.Restore(request, dialog.transferables, faction))
             {
                 var restored = LiveTransferables.Snapshot(dialog.transferables);
-                dialog.Notify_TransferablesChanged();
+                Recalculate(dialog);
                 if (LiveTransferables.Unchanged(restored, dialog.transferables)) return dialog;
             }
 
-            Remove();
+            RefreshStock();
             return null;
         }
 
@@ -181,14 +181,18 @@ namespace Multiplayer.Client
                 Remove();
                 return;
             }
-            if ((Find.TickManager.TicksGame + SessionId) % 120 != 0) return;
+            if ((Find.TickManager.TicksGame + SessionId) % 120 == 0) RefreshStock();
+        }
 
+        private void RefreshStock()
+        {
             var dialog = PrepareDummyDialog();
             dialog.transferables = new();
             dialog.AddPawnsToTransferables();
             dialog.AddItemsToTransferables();
             LiveTransferables.Refresh(this, ref transferables, dialog.transferables);
-            uiDirty = true;
+            if (autoSelectTravelSupplies) Recalculate();
+            else uiDirty = true;
         }
 
         [SyncMethod(debugOnly = true)]
@@ -264,12 +268,16 @@ namespace Multiplayer.Client
 
         private void Recalculate()
         {
-            var dialog = PrepareDummyDialog();
+            Recalculate(PrepareDummyDialog());
+            uiDirty = true;
+        }
+
+        private void Recalculate(CaravanFormingProxy dialog)
+        {
             dialog.autoSelectTravelSupplies = false;
             dialog.Notify_TransferablesChanged();
             if (autoSelectTravelSupplies)
                 dialog.SelectApproximateBestTravelSupplies();
-            uiDirty = true;
         }
 
         public override bool IsCurrentlyPausing(Map map) => mapAboutToBeRemoved && map == this.map;
