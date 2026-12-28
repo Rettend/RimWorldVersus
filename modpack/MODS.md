@@ -1,6 +1,6 @@
 # Mods in the modpack
 
-Setup checks these mods against the versions tested on 28 December 2026. Vanilla Textures Expanded is reduced to its textures.
+Setup checks these mods against the versions tested on 28 December 2026. Vanilla Textures Expanded is installed without its code and doesn't need Vanilla Expanded Framework.
 
 - [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077)
 - [Geological Landforms](https://steamcommunity.com/sharedfiles/filedetails/?id=2773943594)
@@ -120,7 +120,7 @@ Setup checks these mods against the versions tested on 28 December 2026. Vanilla
 - [Yet Another Research Tree (YART)](https://steamcommunity.com/sharedfiles/filedetails/?id=3745434121)
 - [Architect Icons: Improved](https://steamcommunity.com/sharedfiles/filedetails/?id=2879451234)
 - [Keyz' Allow Utilities](https://steamcommunity.com/sharedfiles/filedetails/?id=3524716849)
-- [Vanilla Textures Expanded (local textures only)](https://steamcommunity.com/sharedfiles/filedetails/?id=2016436324)
+- [Vanilla Textures Expanded (without framework)](https://steamcommunity.com/sharedfiles/filedetails/?id=2016436324)
 - [Better Architect Menu](https://steamcommunity.com/sharedfiles/filedetails/?id=3563882422)
 - [Consistent Text](https://steamcommunity.com/sharedfiles/filedetails/?id=3578462306)
 - [Smarter Construction](https://steamcommunity.com/sharedfiles/filedetails/?id=2202185773)

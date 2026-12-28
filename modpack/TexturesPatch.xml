@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="Shuttle"]/graphicData</xpath>
+    <value>
+      <graphicData>
+        <texPath>Shuttle/ImperialShuttle/ImperialShuttle</texPath>
+        <graphicClass>Graphic_Single</graphicClass>
+        <drawSize>(7, 5)</drawSize>
+        <shadowData>
+          <volume>(4.1, 1.0, 1.8)</volume>
+          <offset>(0, 0, -0.1)</offset>
+        </shadowData>
+      </graphicData>
+    </value>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="ShuttleCrashed"]/graphicData</xpath>
+    <value>
+      <graphicData>
+        <texPath>Shuttle/ImperialShuttle/CrashedImperialShuttle</texPath>
+        <drawSize>(5, 3)</drawSize>
+      </graphicData>
+    </value>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[@Name="ShuttleSkyfallerBase"]/graphicData</xpath>
+    <value>
+      <graphicData>
+        <texPath>Shuttle/ImperialShuttle/ImperialShuttle</texPath>
+        <graphicClass>Graphic_Single</graphicClass>
+        <shaderType>CutoutFlying</shaderType>
+        <drawSize>(7, 5)</drawSize>
+      </graphicData>
+    </value>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="MealSurvivalPack"]/graphicData/texPath</xpath>
+    <value>
+      <texPath>Things/Item/VTE_Meal/SurvivalPack</texPath>
+    </value>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="MealNutrientPaste"]/graphicData/texPath</xpath>
+    <value>
+      <texPath>Things/Item/VTE_Meal/NutrientPaste</texPath>
+    </value>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="MealSimple"]/graphicData/texPath</xpath>
+    <value>
+      <texPath>Things/Item/VTE_Meal/Simple</texPath>
+    </value>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="MealFine"]/graphicData/texPath</xpath>
+    <value>
+      <texPath>Things/Item/VTE_Meal/Fine</texPath>
+    </value>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="MealFine_Veg"]/graphicData/texPath</xpath>
+    <value>
+      <texPath>Things/Item/VTE_Meal/FineVeg</texPath>
+    </value>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="MealFine_Meat"]/graphicData/texPath</xpath>
+    <value>
+      <texPath>Things/Item/VTE_Meal/FineMeat</texPath>
+    </value>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="MealLavish"]/graphicData/texPath</xpath>
+    <value>
+      <texPath>Things/Item/VTE_Meal/Lavish</texPath>
+    </value>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="MealLavish_Veg"]/graphicData/texPath</xpath>
+    <value>
+      <texPath>Things/Item/VTE_Meal/LavishVeg</texPath>
+    </value>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="MealLavish_Meat"]/graphicData/texPath</xpath>
+    <value>
+      <texPath>Things/Item/VTE_Meal/LavishMeat</texPath>
+    </value>
+  </Operation>
+</Patch>
