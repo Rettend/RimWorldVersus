@@ -108,6 +108,8 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
         {
             map.attackTargetsCache.Notify_FactionHostilityChanged(actor, other);
             map.reachability.ClearCache();
+            foreach (var door in map.listerThings.AllThings.OfType<Building_Door>())
+                if (door.Faction == actor || door.Faction == other) door.compForbiddable?.UpdateOverlayHandle();
             var data = map.MpComp().factionData;
             if (data.TryGetValue(actor.loadID, out var first)) first.dangerWatcher.lastUpdateTick = -10000;
             if (data.TryGetValue(other.loadID, out var second)) second.dangerWatcher.lastUpdateTick = -10000;
