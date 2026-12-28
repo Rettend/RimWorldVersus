@@ -13,6 +13,9 @@ static class AlliedItems
     {
         if (!PlayerRelations.Active || map.MpComp() is not { } comp) return;
         AlliedStorage.Initialize(comp);
+        if (comp.sharedItems) return;
+        Refresh(comp, null);
+        comp.sharedItems = true;
     }
 
     internal static bool Set(Map map, Thing thing, bool allowed)
@@ -55,30 +58,39 @@ static class AlliedItems
         {
             var comp = map.MpComp();
             AlliedStorage.Initialize(comp);
-            var items = map.listerThings.AllThings.Where(t => t.def.category == ThingCategory.Item)
-                .OrderBy(t => t.thingIDNumber).ToList();
-            foreach (var data in comp.Residents)
-            {
-                if (data.permissions == null || !changes.Exists(c => (c.A == data.factionId || c.B == data.factionId) &&
-                    (c.Before == FactionRelationKind.Ally || c.After == FactionRelationKind.Ally))) continue;
-                using var scope = new FactionMapScope(map, data.colony);
-                foreach (var assembler in map.listerBuildings.allBuildingsColonist)
-                    if (assembler is Building_GeneAssembler && assembler.Faction == data.colony)
-                        assembler.TryGetComp<CompAffectedByFacilities>()?.Notify_ThingChanged();
-                var former = new HashSet<int>();
+            Refresh(comp, changes);
+        }
+    }
+
+    static void Refresh(MultiplayerMapComp comp, List<AllianceGroups.Change> changes)
+    {
+        var map = comp.map;
+        var items = map.listerThings.AllThings.Where(t => t.def.category == ThingCategory.Item)
+            .OrderBy(t => t.thingIDNumber).ToList();
+        foreach (var data in comp.Residents)
+        {
+            if (data.permissions == null) continue;
+            if (changes == null ? data.allies.Length == 0 : !changes.Exists(c =>
+                (c.A == data.factionId || c.B == data.factionId) &&
+                (c.Before == FactionRelationKind.Ally || c.After == FactionRelationKind.Ally))) continue;
+            using var scope = new FactionMapScope(map, data.colony);
+            foreach (var assembler in map.listerBuildings.allBuildingsColonist)
+                if (assembler is Building_GeneAssembler && assembler.Faction == data.colony)
+                    assembler.TryGetComp<CompAffectedByFacilities>()?.Notify_ThingChanged();
+            var former = new HashSet<int>();
+            if (changes != null)
                 foreach (var change in changes)
                     if (change.Before == FactionRelationKind.Ally)
                     {
                         if (change.A == data.factionId) former.Add(change.B);
                         if (change.B == data.factionId) former.Add(change.A);
                     }
-                foreach (var item in items)
-                {
-                    bool changed = Reconcile(data, item, former, comp.Residents);
-                    map.listerHaulables.Check(item);
-                    map.listerMergeables.Check(item);
-                    if (changed) (item as ThingWithComps)?.compForbiddable?.UpdateOverlayHandle();
-                }
+            foreach (var item in items)
+            {
+                bool changed = Reconcile(data, item, former, comp.Residents);
+                map.listerHaulables.Check(item);
+                map.listerMergeables.Check(item);
+                if (changed) (item as ThingWithComps)?.compForbiddable?.UpdateOverlayHandle();
             }
         }
     }

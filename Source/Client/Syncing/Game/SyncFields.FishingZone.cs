@@ -19,16 +19,23 @@ namespace Multiplayer.Client
                 nameof(Zone_Fishing.targetCount),
                 nameof(Zone_Fishing.repeatCount),
                 nameof(Zone_Fishing.unpauseAtCount)
-            ).SetBufferChanges().PostApply((fishZone, _) => UpdateFishingTabTextfieldBuffers(fishZone, null));
+            ).SetBufferChanges().PostApply(Changed);
 
             SyncFishingZoneValues = Sync.Fields(
                 typeof(Zone_Fishing),
                 null,
                 nameof(Zone_Fishing.pauseWhenSatisfied),
                 nameof(Zone_Fishing.repeatMode)
-            );
+            ).PostApply(Changed);
 
-            SyncFishingZoneTargetPopulationPct = Sync.Field(typeof(Zone_Fishing), nameof(Zone_Fishing.targetPopulationPct)).SetBufferChanges();
+            SyncFishingZoneTargetPopulationPct = Sync.Field(typeof(Zone_Fishing), nameof(Zone_Fishing.targetPopulationPct)).SetBufferChanges().PostApply(Changed);
+        }
+
+        static void Changed(object target, object value)
+        {
+            if (target is not Zone_Fishing zone) return;
+            zone.RecheckPausedDueToResourceCount();
+            UpdateFishingTabTextfieldBuffers(zone, null);
         }
 
         [MpPrefix(typeof(ITab_Fishing), nameof(ITab_Fishing.FillTab))]

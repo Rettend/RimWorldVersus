@@ -119,8 +119,7 @@ static class AlliedStorage
         m.allGroupsInOrder.InsertionSort((a, b) => Compare(a.parent, b.parent));
     }
 
-    internal static bool Prefer(int actor, int candidate, int current) =>
-        candidate == actor || current != actor && candidate < current;
+    internal static bool Prefer(int candidate, int current) => candidate < current;
 
     static void Place(FactionMapData data, SlotGroup group, IntVec3 cell)
     {
@@ -128,7 +127,7 @@ static class AlliedStorage
         var old = grid[cell.x, cell.y, cell.z];
         if (old != null && old != group)
         {
-            if (!Prefer(data.factionId, Owner(group.parent)?.loadID ?? int.MaxValue,
+            if (!Prefer(Owner(group.parent)?.loadID ?? int.MaxValue,
                     Owner(old.parent)?.loadID ?? int.MaxValue)) (old, group) = (group, old);
             if (!data.clipped.TryGetValue(old, out var cells))
                 data.clipped.Add(old, cells = new List<IntVec3>(old.parent.AllSlotCellsList()));

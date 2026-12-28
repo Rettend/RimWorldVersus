@@ -145,6 +145,8 @@ namespace Multiplayer.Client
         public void DoTick()
         {
             autosaveCounter++;
+            bool checkWork = Find.TickManager.TicksGame % 60 == 0;
+            if (checkWork) AlliedBills.CleanBindings(map);
 
             tickingFactions = true;
 
@@ -158,6 +160,7 @@ namespace Multiplayer.Client
                         map.PushFaction(data.Key);
                         data.Value.listerHaulables.ListerHaulablesTick();
                         data.Value.resourceCounter.ResourceCounterTick();
+                        if (checkWork) AlliedFishing.Tick(data.Value.zoneManager);
                     }
                     finally
                     {
@@ -215,8 +218,11 @@ namespace Multiplayer.Client
                 data.SetAllowed(t, false);
         }
 
+        internal bool sharedItems = true;
+
         public void ExposeData()
         {
+            Scribe_Values.Look(ref sharedItems, "sharedItems", false, true);
             // Data marker
             if (Scribe.mode == LoadSaveMode.Saving)
             {
