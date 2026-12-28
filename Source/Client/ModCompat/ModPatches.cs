@@ -26,6 +26,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static void Init()
     {
+        Install("mlie.customprisonerinteractions", "Custom Prisoner Interactions", "CustomPrisonerInteractions", PrisonerInteractions.Resolve);
         Install("jdalt.gmmsn", "Growth Moments Make Sense Now", "GMMSN", GrowthInheritance.Resolve);
         Install("7h0m4s.rimworld.rimworldlettergravshipready", "Letter Gravship Ready", "RimworldLetterGravShipReady", GravshipReady.Resolve);
         Install("fluffy.pharmacist", "Pharmacist: Represcribed", "PharmacistReprescribed", Pharmacist.Resolve);
