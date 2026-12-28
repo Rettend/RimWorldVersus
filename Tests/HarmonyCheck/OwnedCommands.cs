@@ -77,6 +77,19 @@ internal static class OwnedCommands
         Set(ui, "selector", selector);
         Set(world, "UI", ui);
 
+        var gameState = AccessTools.Field(M("Multiplayer"), "game").GetValue(null);
+        var comp = ((IList)Get(gameState, "mapComps"))[0];
+        var map = Get(comp, "map");
+        var zones = RuntimeHelpers.GetUninitializedObject(G("Verse.ZoneManager"));
+        Set(zones, "map", map);
+        var data = RuntimeHelpers.GetUninitializedObject(M("FactionMapData"));
+        Set(data, "zoneManager", zones);
+        Set(data, "colony", own);
+        var residents = (IDictionary)Get(comp, "factionData");
+        var previousLords = Get(map, "lordManager");
+        var lords = Make(G("Verse.AI.Group.LordManager"));
+        Set(lords, "lords", Make(AccessTools.Field(lords.GetType(), "lords").FieldType));
+
         object Make(Type type)
         {
             if (objects.TryGetValue(type, out var cached)) return cached;
@@ -97,6 +110,7 @@ internal static class OwnedCommands
             if (type.Name == "IStorageGroupMember" || type.Name == "IStoreSettingsParent") return Make(G("RimWorld.Building_Storage"));
             if (type.Name == "IPlantToGrowSettable") return Make(G("RimWorld.Building_PlantGrower"));
             if (type.Name == "Verb") return Make(G("Verse.Verb_Shoot"));
+            if (type.Name == "ISlotGroup") return Make(G("RimWorld.StorageGroup"));
             if (type.Name == "Bill") return Make(G("RimWorld.Bill_Production"));
             if (type.IsAbstract || type.IsInterface)
             {
@@ -111,6 +125,7 @@ internal static class OwnedCommands
                 Link("factionInt", own);
                 Link("mapIndexOrState", (sbyte)0);
             }
+            if (G("Verse.Zone").IsAssignableFrom(type)) Link("zoneManager", zones);
             if (compType.IsAssignableFrom(type)) Link("parent", Make(G("Verse.Building")));
             if (assignmentType.IsAssignableFrom(type))
             {
@@ -170,9 +185,9 @@ internal static class OwnedCommands
                 case "PsychicRitualSession": Link("owner", own); break;
                 case "MpRitualAssignments":
                 case "MpPsychicRitualAssignments": Bind("session"); break;
-                case "MpTradeSession": Link("playerNegotiator", pawn); break;
+                case "MpTradeSession": Link("playerNegotiator", pawn); Link("owner", own); break;
                 case "MpTransferableReference": Link("session", Make(M("CaravanFormingSession"))); break;
-                case "CaravanSplittingSession": Link("caravan", caravan); break;
+                case "CaravanSplittingSession": Link("caravan", caravan); Link("owner", own); break;
                 case "TransporterLoading":
                     Link("faction", own);
                     Bind("transporters");
@@ -223,13 +238,18 @@ internal static class OwnedCommands
         foreach (var check in eligibility)
             harmony.Patch(check, transpiler: new HarmonyMethod(typeof(OwnedCommands), nameof(Eligible)));
 
+        var members = (IList)AccessTools.Field(G("RimWorld.StorageGroupUtility"), "tmpMembers").GetValue(null);
+        var storage = Make(G("RimWorld.Building_Storage"));
         var previousActor = actor.GetValue(null);
         var covered = new HashSet<Type>();
         var failures = new List<string>();
         int count = 0;
+        residents.Add(Get(own, "loadID"), data);
         try
         {
             actor.SetValue(null, own);
+            Set(map, "lordManager", lords);
+            members.Add(storage);
             var foreign = RuntimeHelpers.GetUninitializedObject(G("Verse.Building"));
             Set(foreign, "factionInt", rival);
             if ((bool)fieldRule.Invoke(null, [foreign, "building"]))
@@ -240,6 +260,9 @@ internal static class OwnedCommands
             var add = AccessTools.Method(manager.GetType(), "AddDesignation");
             var designation = RuntimeHelpers.GetUninitializedObject(G("Verse.Designation"));
             var stove = RuntimeHelpers.GetUninitializedObject(G("Verse.Building"));
+            var stoveDef = RuntimeHelpers.GetUninitializedObject(G("Verse.ThingDef"));
+            Set(stoveDef, "category", Enum.Parse(G("Verse.ThingCategory"), "Building"));
+            Set(stove, "def", stoveDef);
             Set(designation, "target", Activator.CreateInstance(G("Verse.LocalTargetInfo"), [stove]));
             var flick = RuntimeHelpers.GetUninitializedObject(G("RimWorld.CompFlickable"));
             Set(flick, "parent", stove);
@@ -300,6 +323,10 @@ internal static class OwnedCommands
         }
         finally
         {
+            members.Remove(storage);
+            Set(map, "lordManager", previousLords);
+            residents.Remove(Get(own, "loadID"));
+            AccessTools.Method(comp.GetType(), "InvalidateResidents").Invoke(comp, null);
             actor.SetValue(null, previousActor);
             foreach (var check in eligibility.Append(selectorGetter).Append(facilitiesGetter))
                 harmony.Unpatch(check, HarmonyPatchType.Transpiler, harmony.Id);

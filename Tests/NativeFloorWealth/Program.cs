@@ -614,45 +614,146 @@ internal static class FloorChecks
         Spawned(pawn, null);
     }
 
+    private sealed class TestItem : Thing
+    {
+        public override float MarketValue => 2f;
+    }
+
     private static void LooseItems()
     {
+        harmony.CreateClassProcessor(typeof(LooseItemWealth)).Patch();
         var comp = Map();
         var map = comp.map;
-        comp.factionData[12] = new();
-        comp.factionData[15] = new();
-        foreach (var (id, data) in comp.factionData)
+        using var fog = map.fogGrid = new FogGrid(map);
+        map.components = [];
+        map.passingShipManager = new PassingShipManager(map);
+        map.listerThings = new ListerThings(ListerThingsUse.Global);
+        var haulables = map.listerThings.listsByGroup[(int)ThingRequestGroup.HaulableEver] = [];
+        var watcher = new WealthWatcher(map);
+        var third = NewFaction(15, true);
+        FactionMapData Setup(Faction colony)
         {
-            data.factionId = id;
-            data.haulDestinationManager = new HaulDestinationManager(map);
-            data.areaManager = New<AreaManager>();
+            var data = comp.factionData[colony.loadID] = new FactionMapData
+            {
+                colony = colony,
+                factionId = colony.loadID,
+                zoneManager = new ZoneManager(map),
+                haulDestinationManager = new HaulDestinationManager(map),
+                areaManager = New<AreaManager>()
+            };
             data.areaManager.map = map;
             var home = New<Area_Home>();
             home.areaManager = data.areaManager;
             home.innerGrid = new BoolGrid(map);
             data.areaManager.areas = [home];
+            return data;
         }
 
-        var residents = comp.factionData.Values.ToList();
-        int Receiver() => LooseItemWealth.Owner(Cell(2), residents);
-        Check(Receiver() == -1, "Unclaimed loose items add no colony wealth.");
-        residents[1].areaManager.Home.InnerGrid[2] = true;
-        Check(Receiver() == 12, "Loose items in a resident's home area belong to it.");
-        residents[0].areaManager.Home.InnerGrid[2] = true;
-        Check(Receiver() == 10, "Overlapping homes count once in stable faction order.");
-        int Seller(int id) => LooseItemWealth.Owner(Cell(2), residents, id);
-        Check(Seller(10) == 10 && Seller(12) == 12 && Seller(15) != 15, "Either overlapping home may sell the item.");
-        Check(LooseItemWealth.Owner(Cell(2), residents.AsEnumerable().Reverse()) == 10, "Wealth attribution is independent of iteration order.");
-        var group = New<SlotGroup>();
-        group.parent = New<Zone_Stockpile>();
-        residents[2].haulDestinationManager.groupGrid[2, 0, 0] = group;
-        Check(Receiver() == 15, "A third colony's stockpile takes precedence over both home areas.");
-        Check(Seller(10) == 15 && Seller(12) == 15 && Seller(15) == 15, "A stockpile beats a seller's overlapping home.");
-        var shelf = New<Building_Storage>();
-        shelf.factionInt = resident;
-        group.parent = shelf;
-        Check(Receiver() == 12, "Shelves use their actual building faction.");
+        SlotGroup Stockpile(FactionMapData data)
+        {
+            var zone = New<Zone_Stockpile>();
+            zone.zoneManager = data.zoneManager;
+            var group = New<SlotGroup>();
+            group.parent = zone;
+            data.haulDestinationManager.groupGrid[2, 0, 0] = group;
+            return group;
+        }
 
-        harmony.CreateClassProcessor(typeof(LooseItemWealth)).Patch();
+        var goods = New<ThingDef>();
+        goods.category = ThingCategory.Item;
+        Thing Stack(int count, Faction owner)
+        {
+            var item = New<TestItem>();
+            item.def = goods;
+            item.thingIDNumber = haulables.Count + 1;
+            item.stackCount = count;
+            item.positionInt = Cell(2);
+            Spawned(item, map);
+            haulables.Add(item);
+            ItemOwnership.Set(item, owner);
+            return item;
+        }
+
+        var calculate = AccessTools.Method(typeof(WealthWatcher), "CalculateWealthItems");
+        var trade = AccessTools.Method(typeof(ColonyStock), "Prefix").CreateDelegate<Func<Thing, bool>>();
+        void CheckStock(FactionMapData data, float wealth, params Thing[] sellable)
+        {
+            using var scope = new FactionMapScope(map, data.colony);
+            map.areaManager = data.areaManager;
+            map.zoneManager = data.zoneManager;
+            map.haulDestinationManager = data.haulDestinationManager;
+            float actual = (float)calculate.Invoke(watcher, null);
+            Check(actual == wealth, $"Colony {data.factionId}: expected {wealth} item wealth, got {actual}.");
+            Check(haulables.Where(ColonyStock.Available).ToHashSet().SetEquals(sellable) &&
+                  haulables.Where(trade).ToHashSet().SetEquals(sellable),
+                $"Colony {data.factionId} can sell exactly its own, allied and unowned goods.");
+        }
+
+        var hostData = Setup(host);
+        var residentData = Setup(resident);
+        var thirdData = Setup(third);
+        host.SetRelation(new FactionRelation(resident, FactionRelationKind.Neutral));
+        var unowned = Stack(7, null);
+        CheckStock(hostData, 0, unowned);
+        residentData.areaManager.Home.InnerGrid[2] = true;
+        CheckStock(residentData, 0, unowned);
+        var hostGoods = Stack(3, host);
+        CheckStock(hostData, 6, hostGoods, unowned);
+        CheckStock(residentData, 0, unowned);
+
+        var group = Stockpile(residentData);
+        Check(LooseItemWealth.Storage(Cell(2), comp.Residents) == resident.loadID &&
+              LooseItemWealth.Owner(unowned) == null, "A stockpile and home area claim nothing.");
+        CheckStock(residentData, 0, unowned);
+
+        var residentGoods = Stack(5, resident);
+        CheckStock(hostData, 6, hostGoods, unowned);
+        CheckStock(residentData, 10, residentGoods, unowned);
+        using (new FactionMapScope(map, host))
+            Check(!ColonyStock.Usable(residentGoods), "Neutral goods cannot be taken.");
+        hostData.areaManager.Home.InnerGrid[2] = true;
+        thirdData.areaManager.Home.InnerGrid[2] = true;
+        haulables.Reverse();
+        CheckStock(residentData, 10, residentGoods, unowned);
+        CheckStock(hostData, 6, hostGoods, unowned);
+        CheckStock(thirdData, 0, unowned);
+
+        RelationOffers.Set(host, resident, FactionRelationKind.Hostile);
+        using (new FactionMapScope(map, host))
+            Check(ColonyStock.Usable(residentGoods), "Enemies may take goods without being able to sell them first.");
+        CheckStock(hostData, 6, hostGoods, unowned);
+        CheckStock(residentData, 10, residentGoods, unowned);
+        ItemOwnership.Set(hostGoods, resident);
+        CheckStock(hostData, 0, unowned);
+        CheckStock(residentData, 16, hostGoods, residentGoods, unowned);
+        ItemOwnership.Set(hostGoods, host);
+
+        RelationOffers.Set(host, resident, FactionRelationKind.Neutral);
+        CheckStock(residentData, 10, residentGoods, unowned);
+        RelationOffers.Set(host, resident, FactionRelationKind.Ally);
+        hostData.allies = [residentData];
+        residentData.allies = [hostData];
+        CheckStock(hostData, 6, hostGoods, residentGoods, unowned);
+        CheckStock(residentData, 10, hostGoods, residentGoods, unowned);
+        CheckStock(thirdData, 0, unowned);
+
+        Stockpile(thirdData);
+        foreach (var order in new[] { comp.Residents, comp.Residents.Reverse().ToArray() })
+            Check(LooseItemWealth.Storage(Cell(2), order) == resident.loadID &&
+                  LooseItemWealth.Storage(Cell(2), order, third.loadID) == third.loadID,
+                "Overlapping stockpiles prefer the requested colony, then the lowest ID in either order.");
+        CheckStock(thirdData, 0, unowned);
+
+        thirdData.haulDestinationManager.groupGrid[2, 0, 0] = null;
+        var shelf = New<Building_Storage>();
+        shelf.factionInt = third;
+        group.parent = shelf;
+        Check(LooseItemWealth.Storage(Cell(2), comp.Residents) == third.loadID,
+            "Shelves use their actual building faction.");
+        Check(LooseItemWealth.Owner(hostGoods) == host && LooseItemWealth.Owner(unowned) == null,
+            "A shelf does not change item ownership.");
+        CheckStock(hostData, 6, hostGoods, residentGoods, unowned);
+        CheckStock(thirdData, 0, unowned);
     }
 
     private static void NativeInstructions()

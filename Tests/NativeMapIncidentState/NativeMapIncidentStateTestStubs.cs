@@ -15,6 +15,7 @@ namespace HarmonyLib
 
 namespace RimWorld
 {
+    public sealed class SlotGroup { }
     public interface IIncidentTarget;
     public sealed class FactionDef { public bool isPlayer = true; }
     public sealed class Faction
@@ -185,8 +186,15 @@ namespace Verse
     }
 }
 
+namespace Multiplayer.Client.ModCompat
+{
+    internal sealed class QualityRules { }
+    internal static class QualityBuilder { internal static bool Active => false; }
+}
+
 namespace Multiplayer.Client
 {
+    internal sealed class CustomFactionMapData { }
     public static class Multiplayer
     {
         public static object Client = new();
