@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Multiplayer.Client.Persistent;
 using RimWorld;
+using RimWorld.Planet;
 using UnityEngine;
 using Verse;
 
@@ -39,6 +40,9 @@ internal static class DynamicTrade
         plan.Add(type, "Close", "Void(Boolean)", nameof(Cancel));
         plan.Add(type, "ExecuteTrade", "Void()", nameof(Execute));
         plan.Add(type, "ResetTrade", "Void()", nameof(Reset));
+        plan.Add("DynamicTradeInterface.UserInterface.CaravanWidget", "Initialize", "Void()", change: il =>
+            ModPatches.Replace(il, OpCodes.Callvirt, "RimWorld.Planet.Caravan.Notify_StartedTrading", 1,
+                AccessTools.Method(typeof(DynamicTrade), nameof(Notify))));
         plan.Add(type, "DoWindowContents", "Void(Rect)", change: il =>
         {
             ModPatches.Replace(il, OpCodes.Stsfld, "RimWorld.TradeSession.giftMode", 2,
@@ -50,6 +54,11 @@ internal static class DynamicTrade
     }
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
+
+    private static void Notify(Caravan caravan)
+    {
+        if (SinglePlayer()) caravan.Notify_StartedTrading();
+    }
 
     private static void Dirty(Dialog_Trade __instance)
     {
