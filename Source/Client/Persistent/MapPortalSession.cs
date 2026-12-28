@@ -15,7 +15,7 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
 
     public override Map Map => portal.Map;
 
-    public override bool IsSessionValid => portal?.Spawned == true && (owner != null || !Factions.PlayerRelations.Active);
+    public override bool IsSessionValid => portal != null && (owner != null || !Factions.PlayerRelations.Active);
 
     public MapPortalSession(Map _) : base(null)
     {
@@ -57,6 +57,7 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
 
     public static void OpenOrCreateSession(MapPortal portal)
     {
+        if (portal?.Spawned != true) return;
         var session = portal.Map.MpComp().sessionManager.AllSessions
             .OfType<MapPortalSession>()
             .FirstOrDefault(s => s.portal == portal);
@@ -87,7 +88,7 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
     {
         // There's not a single situation where TryAccept would return false.
         // However, it will likely be used by prefixes added by mods.
-        if (!Factions.SendablePawns.Validate(transferables, owner)) return;
+        if (portal?.Spawned != true || !Factions.SendablePawns.Validate(transferables, owner)) return;
         if (PrepareDummyDialog().TryAccept())
             Remove();
     }
