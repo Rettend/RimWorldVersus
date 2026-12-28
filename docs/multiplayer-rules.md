@@ -58,12 +58,14 @@ You can change relations in **Factions**, which you open from the chat window, o
 - **Growing, fishing and other zones:** colonists work in each other's zones, and any ally can change what they do. Only the owner can rename, move, resize or delete a zone.
 - **Trade and caravans:** you can sell, spend or load anything in the alliance's stock, including silver.
 - **Care:** doctors help allied patients, and colonists put out allied fires, after taking care of their own.
+- **Teaching:** allied colonists who do childcare can teach your children, and children can use each other's school desks. Each colony's teachers help their own children first.
 - **Dining and recreation:** colonists use each other's tables, chairs and recreation.
 - **Research:** see below.
 
 ### What stays separate
 
 - Colonists, prisoners, slaves, animals and mechs
+- Babies. Only your own colonists feed them and play with them, and nobody can adopt them while your colony is alive.
 - Work priorities, schedules and policies
 - Mining, cutting, hunting and building orders. Your colonists don't do an ally's orders on their own.
 - Allowed areas and home areas

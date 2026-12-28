@@ -4,6 +4,7 @@ using Multiplayer.API;
 using System.Collections.Generic;
 using RimWorld;
 using System.Linq;
+using Multiplayer.Client.Factions;
 
 namespace Multiplayer.Client;
 
@@ -33,10 +34,7 @@ public static class Patch_Alert_SlavesUnsuppressed_Targets
 	}
 }
 
-// Fixing "Abandoned baby" warning , often appearing for other players babies, when they are beign fed. 
-// You will not get abandoned warning: (baby from other faction without the same faction adult)
-// for (other) player owned babies at all, unless it's happened directly on YOUR base.
-// Example: someone catapulted their baby on your map. Your own babies get a different set of warning, which works fine.
+// Another player's baby isn't abandoned unless you could adopt it.
 [HarmonyPatch(typeof(Alert_AbandonedBaby), "AbandonedBabies")]
 public static class Patch_Alert_AbandonedBaby_MultifactionWarning
 {
@@ -44,6 +42,8 @@ public static class Patch_Alert_AbandonedBaby_MultifactionWarning
 	{
 		if (!MP.IsInMultiplayer) return;
 
-		__result = __result.Where(pawn => !pawn.Faction.IsPlayer || pawn.MapHeld.ParentFaction == Faction.OfPlayer).ToList();
+		__result = __result.Where(pawn => PlayerRelations.Active
+			? OwnedDesignations.Allowed(pawn, Faction.OfPlayer)
+			: pawn.Faction is not { IsPlayer: true } || pawn.MapHeld.ParentFaction == Faction.OfPlayer).ToList();
 	}
 }

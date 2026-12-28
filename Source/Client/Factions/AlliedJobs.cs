@@ -38,6 +38,8 @@ static class AlliedJobs
             return (patient == null || CanUse(actor, patient.HostFaction ?? patient.Faction)) &&
                 (def != JobDefOf.Rescue || Accessible(job.targetB));
         }
+        if (def == JobDefOf.Lessontaking || def == JobDefOf.Lessongiving)
+            return Accessible(target) && Accessible(job.targetB);
         if (def.joyKind != null)
             return Accessible(target) && Accessible(job.targetB) && Accessible(job.targetC);
 
