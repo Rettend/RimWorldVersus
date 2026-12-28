@@ -5,6 +5,7 @@
   <MpVersusTradeChanged>The offer changed, so please check it again.</MpVersusTradeChanged>
   <MpVersusPortalBusy>Another colony is loading this portal.</MpVersusPortalBusy>
   <MpVersusFactionSettled>{0} has settled on this map.</MpVersusFactionSettled>
+  <MpVersusMapSize>{0} x {0} ({1} players)</MpVersusMapSize>
 
   <MpVersusJoinGameBeforeFactionSetup>Join a multiplayer game first. If you’re out of sync, rejoin.</MpVersusJoinGameBeforeFactionSetup>
   <MpVersusFactionNameRequirement>Choose an available faction name (1–40 characters).</MpVersusFactionNameRequirement>
