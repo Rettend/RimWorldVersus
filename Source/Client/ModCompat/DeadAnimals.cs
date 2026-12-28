@@ -1,7 +1,10 @@
+using System;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using HarmonyLib;
 using Multiplayer.Client.Factions;
 using RimWorld;
 using Verse;
@@ -11,6 +14,9 @@ namespace Multiplayer.Client.ModCompat;
 internal static class DeadAnimals
 {
     private static readonly ConditionalWeakTable<Corpse, List<int>> checkedBy = new();
+    private static Func<ModSettings> options;
+    private static FieldInfo settings, allow, notify, pause, area;
+    private static MethodInfo evaluate;
 
     internal static ModPatches Resolve(Assembly assembly)
     {
@@ -20,8 +26,25 @@ internal static class DeadAnimals
         plan.Add(component, "MapComponentTick", "Void()", prefix: nameof(Check));
         plan.Add(component, "ExposeData", "Void()", prefix: nameof(SinglePlayer));
         plan.Native(typeof(Corpse), nameof(Corpse.ExposeData), postfix: nameof(Expose));
+        var type = assembly.GetType("AllowDeadAnimals.AllowDeadAnimalsModSettings", true);
+        FieldInfo Field(string name, Type expected) => type.GetField(name) is { IsStatic: false } field && field.FieldType == expected
+            ? field : throw new MissingFieldException(type.FullName, name);
+        allow = Field("allow", typeof(bool));
+        notify = Field("notify", typeof(bool));
+        pause = Field("pauseDuringCombat", typeof(bool));
+        area = Field("restrictedAreaName", typeof(string));
+        settings = AccessTools.Field(assembly.GetType(component, true), "_settings");
+        if (settings?.FieldType != type) throw new MissingFieldException(component, "_settings");
+        evaluate = plan.Method(component, "EvaluateCorpseLazy", "Boolean(Corpse,Faction,Int32)");
+        plan.Add(component, "IsInAllowedZone", "Boolean(IntVec3)", change: il =>
+            ModPatches.Replace(il, OpCodes.Call, "Verse.AreaManager.GetLabeled", 1,
+                AccessTools.Method(typeof(DeadAnimals), nameof(NamedArea))));
+        options = HostSettings.Register("mpDeadAnimals", type);
         return plan;
     }
+
+    private static Area NamedArea(AreaManager areas, string name) => SinglePlayer() ? areas.GetLabeled(name) :
+        areas.AllAreas.OfType<Area_Allowed>().FirstOrDefault(a => a.Label == name);
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
 
@@ -39,26 +62,40 @@ internal static class DeadAnimals
         var map = __instance.map;
         int now = Find.TickManager.TicksGame;
         if ((now + map.uniqueID) % 250 != 0) return false;
-        foreach (var corpse in map.listerThings.ThingsInGroup(ThingRequestGroup.Corpse).OfType<Corpse>()
-                     .OrderBy(c => c.thingIDNumber))
+        var rules = options();
+        bool enable = (bool)allow.GetValue(rules);
+        bool message = (bool)notify.GetValue(rules);
+        if (!enable && !message) return false;
+        var candidates = map.listerThings.ThingsInGroup(ThingRequestGroup.Corpse).OfType<Corpse>()
+            .Where(c => now - c.timeOfDeath > 2000 && c.GetRotStage() == RotStage.Fresh && !c.Fogged())
+            .OrderBy(c => c.thingIDNumber).ToArray();
+        if (candidates.Length == 0) return false;
+        var previous = settings.GetValue(__instance);
+        settings.SetValue(__instance, rules);
+        try
         {
-            if (corpse.InnerPawn?.RaceProps is not { Animal: true, Insect: false, IsAnomalyEntity: false } ||
-                now - corpse.timeOfDeath <= 2000 || corpse.GetRotStage() != RotStage.Fresh || corpse.Fogged()) continue;
-            var ids = checkedBy.GetOrCreateValue(corpse);
-            bool notify = false;
+            string name = ((string)area.GetValue(rules))?.Trim();
             foreach (int id in map.MpComp().factionData.Keys)
             {
-                if (ids.Contains(id)) continue;
                 var faction = Find.FactionManager.GetById(id);
-                if (!PlayerRelations.Player(faction) || PlayerRelations.Pair(corpse.InnerPawn.Faction, faction)) continue;
-                ids.Add(id);
+                if (!PlayerRelations.Player(faction)) continue;
                 using var scope = new FactionMapScope(map, faction);
-                if (!corpse.IsForbidden(faction) || corpse.GetStatValue(StatDefOf.Mass) < 10f) continue;
-                corpse.SetForbidden(false, false);
-                notify = true;
+                if ((bool)pause.GetValue(rules) && GenHostility.AnyHostileActiveThreatTo(map, faction)) continue;
+                if (!string.IsNullOrEmpty(name) && NamedArea(map.areaManager, name) == null) continue;
+                foreach (var corpse in candidates)
+                {
+                    if (PlayerRelations.Pair(corpse.InnerPawn?.Faction, faction) ||
+                        checkedBy.TryGetValue(corpse, out var ids) && ids.Contains(id) ||
+                        !(bool)evaluate.Invoke(__instance, [corpse, faction, now])) continue;
+                    if (enable) corpse.SetForbidden(false, false);
+                    checkedBy.GetOrCreateValue(corpse).Add(id);
+                    if (message && Multiplayer.RealPlayerFaction == faction)
+                        Messages.Message("FreshCarrionSpotted".Translate(corpse.LabelShort), corpse,
+                            MessageTypeDefOf.NeutralEvent, historical: false);
+                }
             }
-            if (notify) Messages.Message("FreshCarrionSpotted".Translate(corpse.LabelShort), corpse, MessageTypeDefOf.NeutralEvent);
         }
+        finally { settings.SetValue(__instance, previous); }
         return false;
     }
 }
