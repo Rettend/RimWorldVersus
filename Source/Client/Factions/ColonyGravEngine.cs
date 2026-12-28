@@ -1,8 +1,14 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
+using Multiplayer.Client.Util;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
+using Verse.AI;
 
 namespace Multiplayer.Client.Factions;
 
@@ -35,8 +41,9 @@ internal static class ColonyGravEngine
         return null;
     }
 
-    internal static bool Foreign(Building_GravEngine engine) =>
-        PlayerRelations.Active && ColonyProperty.Protected(Owner(engine), Faction.OfPlayer);
+    internal static bool Foreign(Thing thing) =>
+        PlayerRelations.Active && thing.GetInnerIfMinified() is Building_GravEngine engine &&
+        ColonyProperty.Protected(Owner(engine), TickPatch.currentExecutingCmdFaction ?? Faction.OfPlayer);
 
     internal static Building_GravEngine Get(Map map)
     {
@@ -118,5 +125,116 @@ static class ForeignGravEngineGizmos
     static void Postfix(Building_GravEngine __instance, ref IEnumerable<Gizmo> __result)
     {
         if (!Find.ResearchManager.gravEngineInspected && ColonyGravEngine.Foreign(__instance)) __result = [];
+    }
+}
+
+[HarmonyPatch]
+static class ColonyBoarding
+{
+    static IEnumerable<MethodBase> TargetMethods()
+    {
+        yield return AccessTools.Method(typeof(JobGiver_BoardOrLeaveGravship), nameof(JobGiver_BoardOrLeaveGravship.TryGiveJob));
+        yield return AccessTools.Method(typeof(JobDriver_BoardOrLeaveGravship), nameof(JobDriver_BoardOrLeaveGravship.CheckFailedToBoardOrLeave));
+    }
+
+    static Building_GravEngine Assigned(List<Thing> engines, Pawn pawn)
+    {
+        if (!PlayerRelations.Active) return engines.FirstOrDefault() as Building_GravEngine;
+        Building_GravEngine own = null, visitor = null;
+        foreach (var thing in engines)
+        {
+            if (thing is not Building_GravEngine engine) continue;
+            bool leave = engine.pawnsToLeave?.Contains(pawn) == true;
+            if (!leave && engine.pawnsToBoard?.Contains(pawn) != true) continue;
+            if (ColonyGravEngine.Owner(engine) == pawn.Faction)
+            {
+                if (own == null || engine.thingIDNumber < own.thingIDNumber) own = engine;
+            }
+            else if (leave && (visitor == null || engine.thingIDNumber < visitor.thingIDNumber)) visitor = engine;
+        }
+        return own ?? visitor;
+    }
+
+    static Job Bind(Job job, Building_GravEngine engine)
+    {
+        if (PlayerRelations.Active) job.targetB = engine;
+        return job;
+    }
+
+    static Building_GravEngine ForDriver(Map map, JobDriver driver)
+    {
+        if (!PlayerRelations.Active) return GravshipUtility.GetPlayerGravEngine_NewTemp(map);
+        if (map == null) return null;
+        if (driver.job.targetB.Thing is Building_GravEngine engine) return engine.Map == map ? engine : null;
+        return Assigned(map.listerThings.ThingsOfDef(ThingDefOf.GravEngine), driver.pawn);
+    }
+
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original, ILGenerator generator)
+    {
+        bool driver = original.DeclaringType == typeof(JobDriver_BoardOrLeaveGravship);
+        var lookup = driver
+            ? AccessTools.Method(typeof(GravshipUtility), nameof(GravshipUtility.GetPlayerGravEngine_NewTemp))
+            : ((Func<IEnumerable<Thing>, Thing>)Enumerable.FirstOrDefault).Method;
+        var selected = driver ? null : generator.DeclareLocal(typeof(Building_GravEngine));
+        int bindings = 0;
+        bool found = false;
+        foreach (var instruction in instructions)
+        {
+            if (instruction.Calls(lookup))
+            {
+                found = true;
+                yield return new CodeInstruction(driver ? OpCodes.Ldarg_0 : OpCodes.Ldarg_1).MoveLabelsFrom(instruction);
+                yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ColonyBoarding),
+                    driver ? nameof(ForDriver) : nameof(Assigned)));
+                if (!driver)
+                {
+                    yield return new CodeInstruction(OpCodes.Dup);
+                    yield return new CodeInstruction(OpCodes.Stloc, selected);
+                }
+                continue;
+            }
+
+            yield return instruction;
+            if (!driver && instruction.operand is MethodInfo { Name: nameof(JobMaker.MakeJob) } method && method.DeclaringType == typeof(JobMaker))
+            {
+                bindings++;
+                yield return new CodeInstruction(OpCodes.Ldloc, selected);
+                yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ColonyBoarding), nameof(Bind)));
+            }
+        }
+        if (!found || !driver && bindings != 2) throw new InvalidOperationException($"Missing gravship lookup in {original.Name}");
+    }
+}
+
+[HarmonyPatch]
+static class GravshipWarning
+{
+    static MethodBase TargetMethod() => MpMethodUtil.GetLambda(typeof(FormCaravanComp), nameof(FormCaravanComp.GetGizmos));
+
+    static bool HasEngine(List<Thing> engines)
+    {
+        if (!ColonyGravEngine.Scoped) return engines.Count != 0;
+        foreach (var thing in engines)
+            if (thing is Building_GravEngine engine && ColonyGravEngine.Owner(engine) == Faction.OfPlayer) return true;
+        return false;
+    }
+
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    {
+        var def = AccessTools.Field(typeof(ThingDefOf), nameof(ThingDefOf.GravEngine));
+        var any = ((Func<List<Thing>, bool>)GenCollection.Any).Method;
+        bool engines = false, found = false;
+        foreach (var instruction in instructions)
+        {
+            if (instruction.LoadsField(def)) engines = true;
+            if (engines && instruction.Calls(any))
+            {
+                instruction.operand = AccessTools.Method(typeof(GravshipWarning), nameof(HasEngine));
+                engines = false;
+                found = true;
+            }
+            yield return instruction;
+        }
+        if (!found) throw new InvalidOperationException("Missing caravan gravship warning");
     }
 }

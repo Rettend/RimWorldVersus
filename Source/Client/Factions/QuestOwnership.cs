@@ -139,11 +139,33 @@ internal static class SaveQuestOwner
 [HarmonyPatch(typeof(QuestUtility), nameof(QuestUtility.CanAcceptQuest))]
 internal static class QuestAcceptance
 {
+    internal const string RoyalAscent = "EndGame_RoyalAscent";
+
     static bool Prefix(Quest quest, ref AcceptanceReport __result)
     {
-        if (QuestOwnership.CanAct(quest))
-            return true;
-        __result = "MessageCannotAcceptQuest".Translate();
+        if (!QuestOwnership.CanAct(quest))
+            __result = "MessageCannotAcceptQuest".Translate();
+        else if (StellarchBusy(quest))
+            __result = "MpVersusStellarchBusy".Translate();
+        else return true;
+        return false;
+    }
+
+    internal static bool StellarchBusy(Quest quest)
+    {
+        if (!QuestOwnership.Enabled || quest.root?.defName != RoyalAscent) return false;
+
+        // This list follows vanilla's ReplaceLostLeaderReferences signal.
+        var pawn = quest.GetFirstPartOfType<QuestPart_RequirementsToAcceptBedroom>()?.targetPawns.Find(PawnUtility.IsFactionLeader);
+        if (pawn == null || pawn.Dead || pawn.Destroyed || pawn.Spawned || pawn.holdingOwner != null ||
+            !Find.WorldPawns.Contains(pawn) || pawn.IsPrisoner || pawn.teleporting ||
+            PawnUtility.IsKidnappedPawn(pawn) || pawn.IsBorrowedByAnyFaction()) return true;
+
+        foreach (var other in Find.QuestManager.ActiveQuestsListForReading)
+            if (other != quest && other.State == QuestState.Ongoing &&
+                (other.QuestReserves(pawn) || other.root == quest.root &&
+                    other.GetFirstPartOfType<QuestPart_RequirementsToAcceptBedroom>()?.targetPawns.Contains(pawn) == true))
+                return true;
         return false;
     }
 }

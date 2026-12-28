@@ -14,6 +14,13 @@ static partial class ColonyProperty
     internal static bool Protected(Faction owner, Faction actor) =>
         PlayerRelations.Pair(owner, actor) && !FactionElimination.IsEliminated(owner);
 
+    internal static bool BuildingProtected(Thing thing, Faction actor)
+    {
+        if (!PlayerRelations.Active) return false;
+        var inner = thing.GetInnerIfMinified();
+        return Protected(inner is Building_GravEngine engine ? ColonyGravEngine.Owner(engine) : inner?.Faction, actor);
+    }
+
     internal static bool BlocksLaunch(Building_GravEngine engine) =>
         PlayerRelations.Active && engine?.Map is { } map && !map.listerThings.AnyThingWithDef(ThingDefOf.GravAnchor) &&
         FactionElimination.OtherColonyNeeds(map, TickPatch.currentExecutingCmdFaction ?? engine.Faction);
@@ -37,7 +44,7 @@ static class ProtectBuildings
 
     static bool Prefix(Building __instance, Faction __0, ref AcceptanceReport __result)
     {
-        if (!ColonyProperty.Protected(__instance.Faction, __0)) return true;
+        if (!ColonyProperty.BuildingProtected(__instance, __0)) return true;
         __result = false;
         return false;
     }
@@ -50,10 +57,12 @@ static class ProtectBuildingOrders
     {
         yield return AccessTools.Method(typeof(Designator_Claim), nameof(Designator.DesignateThing));
         yield return AccessTools.Method(typeof(Designator_Deconstruct), nameof(Designator.DesignateThing));
+        yield return AccessTools.Method(typeof(Designator_Uninstall), nameof(Designator.CanDesignateThing));
+        yield return AccessTools.Method(typeof(Designator_Uninstall), nameof(Designator.DesignateThing));
     }
 
     static bool Prefix(Thing t) => !PlayerRelations.Active ||
-        t != null && !ColonyProperty.Protected(t.GetInnerIfMinified().Faction, Faction.OfPlayer);
+        t != null && !ColonyProperty.BuildingProtected(t, TickPatch.currentExecutingCmdFaction ?? Faction.OfPlayer);
 }
 
 [HarmonyPatch]

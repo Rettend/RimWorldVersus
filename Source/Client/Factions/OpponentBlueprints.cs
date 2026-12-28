@@ -29,7 +29,8 @@ static class OpponentBlueprints
             return false;
 
         var source = designator.MiniToInstallOrBuildingToReinstall;
-        return source != null && IsReadOnlyForCurrentFaction(InstallBlueprintUtility.ExistingBlueprintFor(source));
+        return source != null && (Factions.ColonyGravEngine.Foreign(source) ||
+            IsReadOnlyForCurrentFaction(InstallBlueprintUtility.ExistingBlueprintFor(source)));
     }
 
     // Both native loops skip objects of an unrelated type, including null.

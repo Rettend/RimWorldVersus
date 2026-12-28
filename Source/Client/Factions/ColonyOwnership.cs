@@ -20,10 +20,16 @@ public class ColonyOwnership(World world) : WorldComponent(world)
         owners ??= new List<SavedOwner>();
     }
 
-    internal void Set(int factionId, ColonyOwner owner)
+    internal int JoinedTick(int factionId) => owners.Find(entry => entry.factionId == factionId)?.joinedTick ?? 0;
+
+    internal void Set(int factionId, ColonyOwner owner, int? founded = null)
     {
+        int joinedTick = founded ?? JoinedTick(factionId);
         owners.RemoveAll(entry => entry.factionId == factionId);
-        owners.Add(new SavedOwner { factionId = factionId, name = owner.Name, steamId = owner.SteamId, retired = owner.Retired });
+        owners.Add(new SavedOwner
+        {
+            factionId = factionId, name = owner.Name, steamId = owner.SteamId, retired = owner.Retired, joinedTick = joinedTick
+        });
     }
 
     internal void Rename(int factionId, ColonyOwner owner, string previousName)
@@ -54,7 +60,7 @@ public class ColonyOwnership(World world) : WorldComponent(world)
         var previous = owners.Where(e => e.Owner.Matches(owner)).OrderBy(e => e.factionId).ToList();
         foreach (var entry in previous)
             Set(entry.factionId, entry.Owner with { Retired = true });
-        Set(faction.loadID, owner);
+        Set(faction.loadID, owner, Multiplayer.AsyncWorldTime.worldTicks);
         return previous.Select(e => e.factionId).ToList();
     }
 
@@ -123,6 +129,7 @@ public class ColonyOwnership(World world) : WorldComponent(world)
     public class SavedOwner : IExposable
     {
         public int factionId;
+        public int joinedTick;
         public string name;
         public ulong steamId;
         public bool retired;
@@ -131,6 +138,7 @@ public class ColonyOwnership(World world) : WorldComponent(world)
         public void ExposeData()
         {
             Scribe_Values.Look(ref factionId, "factionId");
+            Scribe_Values.Look(ref joinedTick, "joinedTick");
             Scribe_Values.Look(ref name, "name");
             Scribe_Custom.LookULong(ref steamId, "steamId");
             Scribe_Values.Look(ref retired, "retired");
