@@ -4,7 +4,7 @@ using System.Runtime.Loader;
 using HarmonyLib;
 
 if (args.Length is < 2 or > 3)
-    throw new ArgumentException("Expected: <mod output/1.7> <game references> [staged Mods directory]");
+    throw new ArgumentException("Expected: <mod output/1.7> <game references> [staged Mods directory | --alliances]");
 
 var dirs = new[] { args[0] + "/AssembliesCustom", args[0] + "/Assemblies", args[1] };
 AssemblyLoadContext.Default.Resolving += (_, name) => dirs.Select(d => Path.Combine(d, name.Name + ".dll"))
@@ -66,6 +66,9 @@ foreach (var attr in patch.GetCustomAttributes(mpPatch, false))
 }
 
 AllianceChecks.Items(game, mp);
+AllianceChecks.Research(mp);
+AllianceChecks.Relations(game, mp);
+if (args.Length == 3 && args[2] == "--alliances") return;
 if (args.Length == 3) ModMetadata.Check(mp, args[1], args[2]);
 MintGear.Check(game, mp);
 LongMethods.Check(mp);

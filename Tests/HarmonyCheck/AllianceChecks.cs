@@ -1,9 +1,90 @@
+using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 
 internal static class AllianceChecks
 {
+    internal static void Relations(Assembly game, Assembly mp)
+    {
+        var root = mp.GetType("Multiplayer.Client.Multiplayer", true);
+        var session = AccessTools.Field(root, "session");
+        var current = AccessTools.Field(root, "game");
+        var oldSession = session.GetValue(null);
+        var oldGame = current.GetValue(null);
+        object New(Type type) => RuntimeHelpers.GetUninitializedObject(type);
+        object Init(object obj, string name)
+        {
+            var field = AccessTools.Field(obj.GetType(), name);
+            var value = New(field.FieldType);
+            field.SetValue(obj, value);
+            return value;
+        }
+
+        try
+        {
+            var state = New(session.FieldType);
+            var client = AccessTools.Field(session.FieldType, "client");
+            client.SetValue(state, New(client.FieldType.Assembly.GetType("Multiplayer.Common.LiteNetConnection", true)));
+            session.SetValue(null, state);
+            var world = New(current.FieldType);
+            current.SetValue(null, world);
+            var comp = Init(world, "gameComp");
+            AccessTools.Field(comp.GetType(), "multifaction").SetValue(comp, true);
+            var faction = game.GetType("RimWorld.Faction", true);
+            var relations = AccessTools.Field(faction, "relations");
+            object Colony()
+            {
+                var colony = New(faction);
+                var def = Init(colony, "def");
+                AccessTools.Field(def.GetType(), "isPlayer").SetValue(def, true);
+                relations.SetValue(colony, Activator.CreateInstance(relations.FieldType));
+                return colony;
+            }
+            void Link(object from, object to, string kind)
+            {
+                var relation = Activator.CreateInstance(game.GetType("RimWorld.FactionRelation"),
+                    [to, Enum.Parse(game.GetType("RimWorld.FactionRelationKind"), kind)]);
+                ((IList)relations.GetValue(from)).Add(relation);
+            }
+            var check = AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.PlayerRelations"), "Allied");
+            bool Allied(object from, object to) => (bool)check.Invoke(null, [from, to]);
+            var a = Colony();
+            var b = Colony();
+            var c = Colony();
+            Link(a, b, "Ally");
+            Link(b, c, "Ally");
+            Link(a, c, "Neutral");
+            if (!Allied(a, b) || !Allied(b, c) || Allied(a, c) || Allied(a, a))
+                throw new Exception("Alliance followed an indirect relationship");
+            var useLetter = AccessTools.Method(mp.GetType("Multiplayer.Client.ModCompat.Yart"), "UseLetter");
+            if ((bool)useLetter.Invoke(null, [true]) || (bool)useLetter.Invoke(null, [false]))
+                throw new Exception("YART replaced the researcher's dialog");
+            Console.WriteLine("ALLIES direct pairs only and native researcher dialog with either YART setting");
+        }
+        finally
+        {
+            current.SetValue(null, oldGame);
+            session.SetValue(null, oldSession);
+        }
+    }
+
+    internal static void Research(Assembly mp)
+    {
+        var type = mp.GetType("Multiplayer.Client.Factions.AlliedResearch+Amount", true);
+        object Amount(float progress, int prints) => Activator.CreateInstance(type, [progress, prints]);
+        object Merge(object a, object b) => AccessTools.Method(type, "Union").Invoke(a, [b]);
+        object Change(object a, object b) => AccessTools.Method(type, "IncreasesSince").Invoke(a, [b]);
+        var a = Amount(80, 1);
+        var b = Amount(20, 2);
+        var pooled = Amount(80, 2);
+        if (!Merge(a, b).Equals(pooled) || !Merge(b, a).Equals(pooled) ||
+            !Change(pooled, a).Equals(Amount(0, 2)) || !Change(pooled, b).Equals(Amount(80, 0)) ||
+            !Change(pooled, pooled).Equals(Amount(0, 0)) || !Change(b, pooled).Equals(Amount(0, 0)))
+            throw new Exception("Research merge or outgoing change included unrelated progress");
+        Console.WriteLine("ALLIES progress and techprint maxima, no relay on unchanged fields");
+    }
+
     internal static void Items(Assembly game, Assembly mp)
     {
         var type = mp.GetType("Multiplayer.Client.CustomFactionMapData", true);

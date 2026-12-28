@@ -122,6 +122,6 @@ internal static class Yart
 
     private static bool OwnBench(Building_ResearchBench __0) => !PlayerRelations.Active || __0.Faction == Faction.OfPlayer;
     private static bool ApplyNotification() => !Multiplayer.InInterface;
-    private static bool UseLetter(bool enabled) => Multiplayer.Client != null || enabled;
+    private static bool UseLetter(bool enabled) => Multiplayer.Client == null ? enabled : !PlayerRelations.Active;
     private static bool DevMode() => Multiplayer.Client == null && Prefs.DevMode;
 }
