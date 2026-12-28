@@ -26,9 +26,15 @@ static class Captivity
             pawn.CurrentBed()?.Faction == actor;
     }
 
-    internal static bool CanTreat(Pawn pawn, Faction actor) => CanOperate(pawn, actor) ||
-        PlayerRelations.Player(actor) && pawn is { Dead: false, Downed: true } && !pawn.IsPrisoner && !pawn.IsSlave &&
-        pawn.RaceProps.Animal && pawn.CurrentBed()?.Faction == actor;
+    internal static bool CanTreat(Pawn pawn, Faction actor)
+    {
+        if (CanOperate(pawn, actor)) return true;
+        if (!PlayerRelations.Player(actor) || pawn == null || pawn.Dead || pawn.IsPrisoner || pawn.IsSlave) return false;
+        if (PlayerRelations.Player(pawn.Faction))
+            return pawn.Downed && pawn.RaceProps.Animal && pawn.CurrentBed()?.Faction == actor;
+        return pawn.ParentHolder is Building_HoldingPlatform platform && platform.Faction == actor ||
+            pawn.CurrentBed()?.Faction == actor;
+    }
 
     internal static bool Survivor(Pawn pawn, Faction faction, bool forRestart)
     {

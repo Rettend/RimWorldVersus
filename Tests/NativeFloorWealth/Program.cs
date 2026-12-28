@@ -59,6 +59,7 @@ internal static class FloorChecks
         harmony.CreateClassProcessor(typeof(GrowthChoices)).Patch();
         GrowthOptions();
         Captives();
+        MedicalCare();
         CommandTargets();
         LooseItems();
         Lifecycle();
@@ -326,6 +327,76 @@ internal static class FloorChecks
         resident.defeated = true;
         Check(CommandTarget.Allowed(building, host), "Eliminated colonies do not lock buildings.");
         resident.defeated = false;
+    }
+
+    private static bool NoAnomaly() => false;
+    private static Building_Bed careBed;
+
+    private static bool CurrentBed(ref Building_Bed __result)
+    {
+        __result = careBed;
+        return false;
+    }
+
+    private static void MedicalCare()
+    {
+        var patient = New<Pawn>();
+        patient.mapIndexOrState = -1;
+        patient.def = New<ThingDef>();
+        patient.def.race = New<RaceProperties>();
+        patient.def.race.fleshType = New<FleshTypeDef>();
+        patient.def.race.fleshType.isOrganic = true;
+        patient.def.race.intelligence = Intelligence.Humanlike;
+        patient.health = New<Pawn_HealthTracker>();
+        patient.health.healthState = PawnHealthState.Mobile;
+        patient.guest = New<Pawn_GuestTracker>();
+        patient.guest.pawn = patient;
+        bool Allowed(Faction actor)
+        {
+            TickPatch.currentExecutingCmdFaction = actor;
+            return CommandOwnership.Field(patient, "/playerSettings/medCare");
+        }
+
+        var bed = AccessTools.Method(typeof(RestUtility), nameof(RestUtility.CurrentBed), [typeof(Pawn), typeof(int?).MakeByRefType()]);
+        var entity = AccessTools.PropertyGetter(typeof(RaceProperties), nameof(RaceProperties.IsAnomalyEntity));
+        harmony.Patch(entity, prefix: new HarmonyMethod(typeof(FloorChecks), nameof(NoAnomaly)));
+        harmony.Patch(bed, prefix: new HarmonyMethod(typeof(FloorChecks), nameof(CurrentBed)));
+        try
+        {
+            var platform = New<Building_HoldingPlatform>();
+            platform.factionInt = host;
+            patient.holdingOwner = new ThingOwner<Thing>(platform);
+            Check(Allowed(host) && !Allowed(resident), "Only the holding platform owner controls entity care.");
+            patient.holdingOwner = null;
+            Check(!Allowed(host), "A wild pawn outside care has no medical orders.");
+            careBed = New<Building_Bed>();
+            careBed.factionInt = host;
+            Check(Allowed(host) && !Allowed(resident), "The rescuing colony controls wild pawn care.");
+            patient.factionInt = npc;
+            patient.health.healthState = PawnHealthState.Down;
+            Check(Allowed(host) && !Allowed(resident) && !Captivity.CanOperate(patient, host),
+                "A downed visitor or enemy in bed can receive care without surgery rights.");
+            patient.factionInt = resident;
+            Check(!Allowed(host) && Allowed(resident), "A foreign colonist keeps their medical settings.");
+            patient.def.race.intelligence = Intelligence.Animal;
+            Check(Allowed(host) && !Captivity.CanOperate(patient, host), "A downed foreign animal can receive care.");
+            patient.def.race.intelligence = Intelligence.Humanlike;
+            patient.factionInt = npc;
+            patient.guest.hostFactionInt = resident;
+            patient.guest.guestStatusInt = GuestStatus.Prisoner;
+            Check(!Allowed(host) && Allowed(resident), "Custody overrides bed ownership.");
+            careBed = null;
+            patient.guest.guestStatusInt = GuestStatus.Guest;
+            patient.health.healthState = PawnHealthState.Mobile;
+            Check(!Allowed(host) && Allowed(resident), "The host manages guests and quest lodgers outside bed.");
+        }
+        finally
+        {
+            TickPatch.currentExecutingCmdFaction = null;
+            careBed = null;
+            harmony.Unpatch(entity, HarmonyPatchType.Prefix, harmony.Id);
+            harmony.Unpatch(bed, HarmonyPatchType.Prefix, harmony.Id);
+        }
     }
 
     private static void Captives()
