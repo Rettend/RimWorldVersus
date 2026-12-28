@@ -50,4 +50,13 @@
   <MpVersusDecline>Decline</MpVersusDecline>
   <MpVersusWithdraw>Withdraw offer</MpVersusWithdraw>
   <MpVersusSharedMapInUse>Another player still uses this map.</MpVersusSharedMapInUse>
+  <MpCommsAllies>Allies</MpCommsAllies>
+  <MpCommsEveryone>Everyone</MpCommsEveryone>
+  <MpPingLook>Look here</MpPingLook>
+  <MpPingDanger>Danger</MpPingDanger>
+  <MpPingHelp>Help</MpPingHelp>
+  <MpPingOnMyWay>On my way</MpPingOnMyWay>
+  <MpPingAttack>Attack</MpPingAttack>
+  <MpPingTrade>Trade</MpPingTrade>
+  <MpPingTile>Tile {0}</MpPingTile>
 </LanguageData>

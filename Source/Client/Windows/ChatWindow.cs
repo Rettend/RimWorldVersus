@@ -31,6 +31,7 @@ namespace Multiplayer.Client
         private Vector2 steamScroll;
         private float messagesHeight;
         private string currentMsg = "";
+        private bool allies;
         private bool hasBeenFocused;
         private Vector2 lastResolution;
 
@@ -275,6 +276,13 @@ namespace Multiplayer.Client
 
             GUI.BeginGroup(inRect);
 
+            var available = Comms.HasAllies;
+            var audience = new Rect(textField.xMax - 94f, textField.y, 94f, textField.height);
+            textField.xMax = audience.xMin - 4f;
+            using (MpStyle.Set(available ? Color.white : Color.gray))
+                if (Widgets.ButtonText(audience, (allies ? "MpCommsAllies" : "MpCommsEveryone").Translate(), active: available || allies))
+                    allies = !allies;
+
             GUI.SetNextControlName("chat_input");
             currentMsg = Widgets.TextField(textField, currentMsg);
             currentMsg = currentMsg.Substring(0, Math.Min(currentMsg.Length, ServerPlayingState.MaxChatMsgLength));
@@ -330,7 +338,7 @@ namespace Multiplayer.Client
 
             Widgets.EndScrollView();
 
-            if (Widgets.ButtonText(new Rect(textField.xMax + 5f, textField.y, 55f, textField.height), "MpChatSend".Translate()))
+            if (Widgets.ButtonText(new Rect(audience.xMax + 5f, textField.y, 55f, textField.height), "MpChatSend".Translate()))
                 SendMsg();
 
             GUI.EndGroup();
@@ -361,8 +369,8 @@ namespace Multiplayer.Client
 
             if (Multiplayer.Client == null)
                 Multiplayer.session.AddMsg(Multiplayer.username + ": " + currentMsg);
-            else
-                Multiplayer.Client.Send(ClientChatPacket.Create(currentMsg, Multiplayer.settings.helpOnlyUsableCommands));
+            else if (Comms.SendChat(currentMsg, allies) != null)
+                return;
 
             currentMsg = "";
         }

@@ -33,6 +33,8 @@ namespace Multiplayer.Client
         public List<PlayerInfo> players = new();
         public GameDataSnapshot dataSnapshot;
         public LocationPings locationPings = new();
+        internal readonly CommsFeed feed = new();
+        internal readonly CommsLimit chatLimit = new(), pingLimit = new();
         public PlayerCursors playerCursors = new();
         public int autosaveCounter;
         public float? lastSaveAt;

@@ -1,3 +1,4 @@
+using Multiplayer.Client;
 using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
 
@@ -6,6 +7,30 @@ namespace Tests;
 [TestFixture]
 public class CommsTest
 {
+    [Test]
+    public void FeedSequenceSurvivesEviction()
+    {
+        var feed = new CommsFeed();
+        for (int i = 0; i < 201; i++)
+            feed.Add(new(0, DateTime.UtcNow, 1, "Bob", 10, true, "everyone", "hello", "", 0, 1, 2, null, null, "", ""));
+        Assert.That(feed.After(0)[0].sequence, Is.EqualTo(2));
+        Assert.That(feed.After(200).Single().sequence, Is.EqualTo(201));
+        Assert.That(feed.After(201), Is.Empty);
+        Assert.That(CommsFeed.TargetLabel("", 3, 5), Is.EqualTo("(3, 5)"));
+        Assert.That(CommsFeed.TargetLabel("steel wall", 3, 5), Is.EqualTo("steel wall"));
+    }
+
+    [Test]
+    public void SlicesRunClockwiseFromTop()
+    {
+        Assert.That(CommsFeed.Slice(0, 40), Is.Null);
+        Assert.That(CommsFeed.Slice(0, -50), Is.EqualTo(PingType.Danger));
+        Assert.That(CommsFeed.Slice(50, -10), Is.EqualTo(PingType.OnMyWay));
+        Assert.That(CommsFeed.Slice(250, 300), Is.EqualTo(PingType.Trade));
+        Assert.That(CommsFeed.Slice(-50, 60), Is.EqualTo(PingType.Help));
+        Assert.That(CommsFeed.Slice(-50, -10), Is.EqualTo(PingType.Attack));
+    }
+
     [Test]
     public void InvalidInput()
     {

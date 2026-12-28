@@ -92,7 +92,7 @@ namespace Multiplayer.Client
         }
 
         [TypedPacketHandler]
-        public void HandleChat(ServerChatPacket packet) => Multiplayer.session.AddMsg(packet.msg, rawMessage: packet.rawMessage);
+        public void HandleChat(ServerChatPacket packet) => Comms.Receive(packet);
 
         [TypedPacketHandler]
         public void HandleCursor(ServerCursorPacket packet)
@@ -133,7 +133,7 @@ namespace Multiplayer.Client
         }
 
         [TypedPacketHandler]
-        public void HandlePing(ServerPingLocPacket packet) => Session.locationPings.ReceivePing(packet);
+        public void HandlePing(ServerPingLocPacket packet) => Comms.Receive(packet);
 
         [PacketHandler(Packets.Server_MapResponse, allowFragmented: true)]
         public void HandleMapResponse(ByteReader data)
