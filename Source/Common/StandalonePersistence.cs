@@ -169,8 +169,12 @@ public class StandalonePersistence
     {
         EnsureDirectories();
 
-        if (!File.Exists(InfoPath))
-            AtomicWrite(InfoPath, ReplayInfo.Write(new ReplayInfo { protocol = MpVersion.Protocol }));
+        var info = File.Exists(InfoPath) ? ReplayInfo.ReadCompatible(File.ReadAllBytes(InfoPath)) : new ReplayInfo();
+        if (info.protocol != MpVersion.Protocol)
+        {
+            info.protocol = MpVersion.Protocol;
+            AtomicWrite(InfoPath, ReplayInfo.Write(info));
+        }
 
         if (worldData.savedGame != null)
             AtomicWrite(WorldPath, worldData.savedGame);
