@@ -6,6 +6,7 @@ using Multiplayer.API;
 using Multiplayer.Client.Factions;
 using RimWorld;
 using Verse;
+using Verse.AI;
 
 namespace Multiplayer.Client.ModCompat;
 
@@ -35,6 +36,7 @@ internal static class NiceInventory
         remove = plan.targets[^1].method;
         plan.Add(commands, "CommandWearFromInventory", "static Void(Pawn,Thing)", nameof(Wear));
         wear = plan.targets[^1].method;
+        plan.Add(root + "JobDriver_WearFromInventory", "<MakeNewToils>b__7_0", "Void()", nameof(FinishWear));
         plan.Add(commands, "CommandDrop", "static Void(Pawn,Thing)", nameof(Drop));
         drop = plan.targets[^1].method;
         plan.Add(commands, "CommandEquipWeaponFromInventory", "static Void(Pawn,ThingWithComps)", nameof(Equip));
@@ -126,8 +128,7 @@ internal static class NiceInventory
             case Action.Remove when worn && item is Apparel:
                 remove.Invoke(null, [pawn, item, true]);
                 break;
-            case Action.Wear when carried && item is Apparel ap && pawn.apparel != null &&
-                ApparelUtility.HasPartsToWear(pawn, ap.def) && !pawn.apparel.WouldReplaceLockedApparel(ap):
+            case Action.Wear when carried && item is Apparel ap && CanWear(pawn, ap):
                 wear.Invoke(null, [pawn, ap]);
                 break;
             case Action.Drop when worn || carried && !item.def.destroyOnDrop:
@@ -148,6 +149,34 @@ internal static class NiceInventory
                 selected.Invoke(null, [pawn, item, false]);
                 break;
         }
+    }
+
+    private static bool CanWear(Pawn pawn, Apparel item) => pawn.apparel != null && !item.Destroyed &&
+        EquipmentUtility.CanEquip(item, pawn) && item.PawnCanWear(pawn) &&
+        ApparelUtility.HasPartsToWear(pawn, item.def) && !pawn.apparel.WouldReplaceLockedApparel(item);
+
+    private static bool FinishWear(JobDriver __instance)
+    {
+        if (SinglePlayer()) return true;
+        var pawn = __instance.pawn;
+        var inventory = pawn.inventory?.innerContainer;
+        bool worn = false;
+        if (__instance.job.targetA.Thing is Apparel item && inventory?.Contains(item) == true &&
+            CanWear(pawn, item) && pawn.apparel.CanWearWithoutDroppingAnything(item.def) && inventory.Remove(item))
+        {
+            try
+            {
+                pawn.apparel.Wear(item);
+                worn = item.Wearer == pawn;
+            }
+            finally
+            {
+                if (!item.Destroyed && !item.Spawned && item.ParentHolder == null && !inventory.TryAdd(item))
+                    GenPlace.TryPlaceThing(item, pawn.Position, pawn.Map, ThingPlaceMode.Near);
+            }
+        }
+        __instance.EndJobWith(worn ? JobCondition.Succeeded : JobCondition.Incompletable);
+        return false;
     }
 
     private static bool Select(Pawn __0, Thing __1, bool __2) =>
