@@ -6,7 +6,7 @@ namespace Multiplayer.Client.Factions;
 
 internal static class OrderColor
 {
-    private static readonly Dictionary<(Material, Color32), Material> tinted = new();
+    private static readonly Dictionary<(Material, Color), Material> tinted = new();
 
     internal static Color Readable(Color color, float alpha)
     {
@@ -17,7 +17,7 @@ internal static class OrderColor
 
     internal static Material Tint(Material source, Color owner)
     {
-        var key = (source, (Color32)owner);
+        var key = (source, owner);
         if (tinted.TryGetValue(key, out var material)) return material;
         if (!MaterialPool.TryGetRequestForMat(source, out var request))
             request = new MaterialRequest(source.mainTexture, source.shader, source.color);
