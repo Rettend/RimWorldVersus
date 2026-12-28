@@ -36,6 +36,11 @@ internal static class CaravanFormation
         const string arrive = root + "Utility_ChooseMapCellWhereToEnter";
         var plan = new ModPatches(assembly, typeof(CaravanFormation));
         FieldInfo Field(Type type, string name) => type.GetField(name) ?? throw new MissingFieldException(type.FullName, name);
+        var mod = LoadedModManager.GetMod(assembly.GetType(root + "Settings_CFI", true));
+        var settings = Field(mod.GetType(), "settings").GetValue(mod);
+        var options = settings.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public)
+            .OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => f.Name + "=" + f.GetValue(settings)).ToArray();
+        MultiplayerData.localDefInfos["CaravanFormationImprovements"] = MultiplayerData.GetDefInfo(options, GenText.StableStringHash);
         exit = Field(assembly.GetType(leave, true), "cellToLeave");
         meeting = Field(assembly.GetType(form, true), "cellToForm");
         plan.Add(form, "SelectFormationCell", "static Void(Map,Lord,Boolean,Boolean,Boolean,Boolean,Dialog_FormCaravan)", nameof(Form));
@@ -55,19 +60,29 @@ internal static class CaravanFormation
         plan.Add(root + "LeaveEarly", "TellCaravanToLeaveEarly", "static Void(Pawn)", nameof(Early));
         plan.Native(typeof(CaravanFormingSession), nameof(CaravanFormingSession.ExposeData), postfix: nameof(Expose));
         plan.Native(typeof(Dialog_FormCaravan), nameof(Dialog_FormCaravan.TryFormAndSendCaravan), nameof(Begin), finalizer: nameof(End));
-        void Filter(string type, string name, string signature) =>
-            plan.Add(root + type, name, signature, change: il =>
+        void Filter(string type, string name, string signature, string prefix = null) =>
+            plan.Add(root + type, name, signature, prefix, change: il =>
                 ModPatches.Replace(il, OpCodes.Callvirt, "Verse.ListerBuildings.AllBuildingsColonistOfDef", 1,
                     AccessTools.Method(typeof(CaravanFormation), nameof(Owned))));
-        Filter("GetEnterCell_Prefix", "Prefix", "static Boolean(Caravan,Map,IntVec3&)");
+        Filter("GetEnterCell_Prefix", "Prefix", "static Boolean(Caravan,Map,IntVec3&)", nameof(Arrival));
         Filter("TryFindExitSpot_Prefix", "Prefix", "static Boolean(IntVec3&,Boolean&,List`1,Map)");
         Filter("TryFormAndSendCaravan_Transpiler", "ExitSpotAvailable", "static Boolean(Map)");
         Filter("PlaceWorker_MapEdge", "PostPlace", "Void(Map,BuildableDef,IntVec3,Rot4)");
-        plan.Add(root + "Enter_Patch", "Postfix", "static Void(List`1,Map)", change: il =>
+        plan.Add(root + "Enter_Patch", "Postfix", "static Void(List`1,Map)", nameof(Rope), change: il =>
             ModPatches.Replace(il, OpCodes.Ldfld, "Verse.ListerBuildings.allBuildingsHitchingPosts", 1,
                 AccessTools.Method(typeof(CaravanFormation), nameof(Posts))));
         return plan;
     }
+
+    private static bool Arrival(Caravan __0, ref bool __result)
+    {
+        if (Multiplayer.Client == null || !Multiplayer.InInterface && __0?.Faction == Faction.OfPlayer) return true;
+        __result = true;
+        return false;
+    }
+
+    private static bool Rope(List<Pawn> __0) => Multiplayer.Client == null ||
+        __0 is { Count: > 0 } && __0.All(p => SendablePawns.Allowed(p, Faction.OfPlayer));
 
     private static List<Building> Owned(ListerBuildings buildings, ThingDef def)
     {
@@ -90,7 +105,7 @@ internal static class CaravanFormation
     {
         if (Multiplayer.Client == null || !Multiplayer.ExecutingCmds || __instance is not CaravanFormingProxy proxy) return;
         var session = proxy.map.MpComp().sessionManager.GetFirstWithId<CaravanFormingSession>(proxy.originalSessionId);
-        if (session?.faction != TickPatch.currentExecutingCmdFaction || session == null) return;
+        if (session == null || session.faction != TickPatch.currentExecutingCmdFaction) return;
         var value = spots.GetOrCreateValue(session);
         __state = true;
         exit.SetValue(null, Valid(value.exit, session.map, true) ? value.exit : IntVec3.Invalid);
@@ -176,7 +191,7 @@ internal static class CaravanFormation
     private static bool Arrive(Map __0, Caravan __1)
     {
         if (Multiplayer.Client == null) return true;
-        if (Multiplayer.ShouldSync && __1.Faction == Multiplayer.RealPlayerFaction)
+        if (Multiplayer.ShouldSync && __0 != null && __1?.Faction == Multiplayer.RealPlayerFaction)
             Pick(__0, true, cell => Enter(__1, __0, cell), () => CameraJumper.TryJump(__1));
         return false;
     }
