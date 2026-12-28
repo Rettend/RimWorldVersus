@@ -36,7 +36,7 @@ internal sealed class HostSettings
     {
         foreach (var source in sources)
         {
-            if (Scribe.mode == LoadSaveMode.Saving && !values.ContainsKey(source.Key)) continue;
+            if (Scribe.mode != LoadSaveMode.LoadingVars && !values.ContainsKey(source.Key)) continue;
             if (!Scribe.EnterNode(source.Key)) continue;
             try
             {
