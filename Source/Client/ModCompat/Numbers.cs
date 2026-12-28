@@ -15,12 +15,23 @@ internal static class Numbers
 {
     internal static void Early()
     {
-        if (!ModsConfig.IsActive("mehni.numbers")) return;
         try
         {
+            var pack = LoadedModManager.RunningModsListForReading.FirstOrDefault(m =>
+                string.Equals(m.PackageIdPlayerFacing, "mehni.numbers", StringComparison.OrdinalIgnoreCase));
+            if (pack == null) return;
             var fix = new HarmonyMethod(typeof(Numbers), nameof(FixCall)) { after = ["mehni.rimworld.numbers"] };
             new Harmony("rwmt.multiplayer.numbers.il").Patch(
                 AccessTools.DeclaredMethod(typeof(PawnColumnWorker_Label), nameof(PawnColumnWorker_Label.DoCell)), transpiler: fix);
+
+            // CreateModClasses catches constructor failures and omits the entry. Only retry a partial Numbers install.
+            var type = pack.assemblies.loadedAssemblies.Single(a => a.GetName().Name == "Numbers").GetType("Numbers.Numbers", true);
+            if (LoadedModManager.runningModClasses.ContainsKey(type)) return;
+            const string id = "mehni.rimworld.numbers";
+            var previous = Harmony.GetPatchInfo(AccessTools.Method(typeof(DefGenerator), "GenerateImpliedDefs_PreResolve"));
+            if (previous?.Postfixes.Any(p => p.owner == id && p.PatchMethod.DeclaringType == type) != true) return;
+            new Harmony(id).UnpatchAll(id);
+            LoadedModManager.runningModClasses[type] = (Mod)Activator.CreateInstance(type, pack);
         }
         catch (Exception e) { Log.Error($"Multiplayer: Numbers label patch failed: {e}"); }
     }
@@ -47,7 +58,7 @@ internal static class Numbers
         const string root = "Numbers.";
         const string column = root + "PawnColumnWorker_";
         var plan = new ModPatches(assembly, typeof(Numbers));
-        if (!corrected) throw new InvalidOperationException("Load Numbers after Versus; pawn label call not found.");
+        if (!corrected) throw new InvalidOperationException("Numbers pawn label call not found.");
         plan.Add(root + "WorldComponent_Numbers", "ExposeData", "Void()", nameof(SinglePlayer));
         plan.Add(root + "MainTabWindow_Numbers", "PopulateLists", "ValueTuple`3()", nameof(Lists));
         plan.Add(root + "MainTabWindow_Numbers", "GetHumanLikeStatDefs", "List`1()", nameof(Stats));
