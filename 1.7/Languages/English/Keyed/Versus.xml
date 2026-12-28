@@ -49,4 +49,5 @@
   <MpVersusDecline>Decline</MpVersusDecline>
   <MpVersusWithdraw>Withdraw offer</MpVersusWithdraw>
   <MpVersusSharedMapInUse>Another player still uses this map.</MpVersusSharedMapInUse>
+  <MpVersusPortalBusy>Another colony is loading this portal.</MpVersusPortalBusy>
 </LanguageData>

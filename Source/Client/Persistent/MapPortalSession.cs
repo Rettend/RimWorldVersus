@@ -101,7 +101,11 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
 
     public void OpenWindow(bool sound = true)
     {
-        if (!Visible) return;
+        if (!Visible)
+        {
+            Messages.Message("MpVersusPortalBusy".Translate(), MessageTypeDefOf.RejectInput);
+            return;
+        }
         var dialog = PrepareDummyDialog();
         if (!sound)
             dialog.soundAppear = null;
