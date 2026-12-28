@@ -37,11 +37,13 @@ public class PlayerNameTest
         PlayerManager.givenColors = colors;
     }
 
-    ServerPlayer Join(string name)
+    ServerPlayer Join(string name, string? previousName = null, ulong steamId = 0, bool arbiter = false)
     {
         var player = server.playerManager.OnConnected(new Capture(""));
         Assert.That(server.playerManager.ReserveName(player, name), Is.Null);
-        server.playerManager.OnJoin(player);
+        player.steamId = steamId;
+        if (arbiter) player.type = PlayerType.Arbiter;
+        server.playerManager.OnJoin(player, previousName);
         player.conn.ChangeState(ConnectionStateEnum.ServerLoading);
         if (player.IsPlaying) player.UpdateStatus(PlayerStatus.Playing);
         return player;
@@ -221,6 +223,87 @@ public class PlayerNameTest
         Assert.That(Read<ServerChatPacket>(loading, Packets.Server_Chat).Single().msg, Is.EqualTo("Guest is now After."));
         var bytes = server.worldData.mapCmds[ScheduledCommand.Global].Single();
         Assert.That(ScheduledCommand.Deserialize(new ByteReader(bytes)).type, Is.EqualTo(CommandType.RenameOwner));
+    }
+
+    [TestCase("Returning")]
+    [TestCase("gUEST")]
+    public void JoiningUnderANewNameRenamesBeforeAssignmentAndSurvivesJoinPoint(string name)
+    {
+        guest.Disconnect(MpDisconnectReason.ClientLeft);
+        Assert.That(server.worldData.TryStartJoinPointCreation(force: true), Is.True);
+        Raw(host).Clear();
+        var returning = Join(name, "Guest");
+        Assert.That(returning.FactionId, Is.EqualTo(12));
+        Assert.That(returning.color, Is.EqualTo(guest.color));
+        Assert.That(server.factions.owners[12], Is.EqualTo(new ColonyOwner(name, 0)));
+        Assert.That(server.factions.Home(guest), Is.EqualTo(11));
+        Assert.That(returning.IsPlaying, Is.False);
+        server.worldData.EndJoinPointCreation();
+        Assert.That(returning.IsPlaying, Is.True);
+        var command = Read<ServerCommandPacket>(host, Packets.Server_Command).Single();
+        Assert.That(command.type, Is.EqualTo(CommandType.RenameOwner));
+        var stored = ScheduledCommand.Deserialize(new ByteReader(server.worldData.mapCmds[ScheduledCommand.Global].Single()));
+        Assert.That(stored.type, Is.EqualTo(command.type));
+        Assert.That(stored.data, Is.EqualTo(command.data));
+        var data = new ByteReader(stored.data);
+        Assert.That(data.ReadInt32(), Is.EqualTo(12));
+        Assert.That(ColonyOwner.Read(data), Is.EqualTo(new ColonyOwner(name, 0)));
+        Assert.That(data.ReadString(), Is.EqualTo("Guest"));
+    }
+
+    [Test]
+    public void AnotherInstallCannotRenameTheOnlineOrConnectingOwner()
+    {
+        Assert.That(Join("Second", "Guest").FactionId, Is.EqualTo(11));
+        guest.Disconnect(MpDisconnectReason.ClientLeft);
+        var joining = server.playerManager.OnConnected(new Capture(""));
+        Assert.That(server.playerManager.ReserveName(joining, "Guest"), Is.Null);
+        Assert.That(Join("Third", "Guest").FactionId, Is.EqualTo(11));
+        Assert.That(server.factions.owners[12].Name, Is.EqualTo("Guest"));
+    }
+
+    [TestCase("Reserved", 13)]
+    [TestCase("reserved", 11)]
+    public void ExistingDestinationKeepsNormalJoinRules(string name, int expected)
+    {
+        guest.Disconnect(MpDisconnectReason.ClientLeft);
+        server.factions.owners[13] = new("Reserved", 0);
+        Assert.That(Join(name, "Guest").FactionId, Is.EqualTo(expected));
+        Assert.That(server.factions.owners[12].Name, Is.EqualTo("Guest"));
+        Assert.That(server.factions.owners[13].Name, Is.EqualTo("Reserved"));
+    }
+
+    [Test]
+    public void UnrelatedRetiredAndArbiterNamesCannotMoveAnOfflineColony()
+    {
+        guest.Disconnect(MpDisconnectReason.ClientLeft);
+        server.factions.owners[13] = new("Retired", 0, true);
+        Assert.That(Join("Fresh", "AnotherGame").FactionId, Is.EqualTo(11));
+        Assert.That(Join("New", "Retired").FactionId, Is.EqualTo(11));
+        Assert.That(Join("The Arbiter", "Guest", arbiter: true).FactionId, Is.EqualTo(11));
+        Assert.That(server.factions.owners[12].Name, Is.EqualTo("Guest"));
+        Assert.That(server.factions.owners[13], Is.EqualTo(new ColonyOwner("Retired", 0, true)));
+    }
+
+    [Test]
+    public void DifferentSteamIdCannotClaimRememberedNameAndSameIdAlreadyHasAccess()
+    {
+        guest.Disconnect(MpDisconnectReason.ClientLeft);
+        server.factions.owners[12] = new("Guest", 42);
+        Assert.That(Join("Other", "Guest", 77).FactionId, Is.EqualTo(11));
+        Assert.That(Join("Owner", "Guest", 42).FactionId, Is.EqualTo(12));
+        Assert.That(server.factions.owners[12], Is.EqualTo(new ColonyOwner("Guest", 42)));
+    }
+
+    [Test]
+    public void LostRenameConfirmationDoesNotMoveAnotherColonyOnRetry()
+    {
+        Rename(guest, "After");
+        guest.Disconnect(MpDisconnectReason.ClientLeft);
+        server.factions.owners[13] = new("Guest", 0);
+        var returning = Join("After", "Guest");
+        Assert.That(returning.FactionId, Is.EqualTo(12));
+        Assert.That(server.factions.owners[13].Name, Is.EqualTo("Guest"));
     }
 
     static List<byte[]> Raw(ServerPlayer player) => ((Capture)player.conn).packets;

@@ -89,7 +89,11 @@ public class StandalonePersistenceTest
         File.WriteAllBytes(infoPath, ReplayInfo.Write(new ReplayInfo { protocol = 17009, name = "Legacy" }));
         var owner = new ColonyOwner("Before", 0);
         server.factions.owners[10] = owner;
-        server.factions.Rename(owner, "After", false);
+        server.worldData.hostFactionId = 10;
+        server.worldData.spectatorFactionId = 11;
+        var returning = server.playerManager.OnConnected(new DummyConnection("After"));
+        server.playerManager.OnJoin(returning, "Before");
+        Assert.That(returning.FactionId, Is.EqualTo(10));
         persistence.WriteJoinPoint(server.worldData, 10);
         var loaded = MultiplayerServer.instance = new MultiplayerServer(server.settings) { IsStandaloneServer = true };
         var info = persistence.LoadInto(loaded);
