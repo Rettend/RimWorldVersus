@@ -8,16 +8,8 @@ namespace Multiplayer.Client;
 
 internal static class PlayerNameField
 {
-    internal const string Control = "MpPlayerName";
-
-    internal static string Draw(Rect rect, string name, float labelWidth)
-    {
-        using (MpStyle.Set(TextAnchor.MiddleRight))
-            Widgets.Label(rect.Width(labelWidth), "MpVersusYourName".Translate() + ":  ");
-        rect.xMin += labelWidth;
-        GUI.SetNextControlName(Control);
-        return Widgets.TextField(rect, name);
-    }
+    internal static string Draw(Rect rect, string name, float labelWidth) =>
+        MpUI.TextEntryLabeled(rect, "MpVersusYourName".Translate() + ":  ", name, labelWidth);
 
     internal static bool Check(string name)
     {

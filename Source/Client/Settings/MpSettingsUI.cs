@@ -235,12 +235,17 @@ public static class MpSettingsUI
     }
 
     private static string nameDraft;
+    private static int? draftWindow;
 
     private static void DoUsernameField(MpSettings settings, Listing_Standard listing)
     {
         var enabled = GUI.enabled;
-        if (Multiplayer.Client != null || GUI.GetNameOfFocusedControl() != PlayerNameField.Control)
+        var window = Find.WindowStack.focusedWindow?.ID;
+        if (nameDraft == null || Multiplayer.Client != null || draftWindow != window)
+        {
+            draftWindow = window;
             nameDraft = Multiplayer.username;
+        }
         GUI.enabled = enabled && Multiplayer.Client == null;
         try { nameDraft = PlayerNameField.Draw(listing.GetRect(30f), nameDraft, 95f); }
         finally { GUI.enabled = enabled; }

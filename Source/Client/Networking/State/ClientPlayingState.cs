@@ -59,7 +59,7 @@ namespace Multiplayer.Client
                 {
                     ServerLog.Log($"PlayerList: Adding player from list {info.id}:{info.username}");
                     Multiplayer.session.players.Add(PlayerInfo.FromNet(info));
-                    if (info.id == Session.playerId && info.username != Multiplayer.username)
+                    if (info.id == Session.playerId)
                         ApplyOwnName(info.username);
                 }
             }
@@ -104,7 +104,8 @@ namespace Multiplayer.Client
         {
             if (Multiplayer.IsReplay || Multiplayer.arbiterInstance || connection != Multiplayer.Client) return;
             connection.username = name;
-            PlayerNameField.Save(name);
+            if (Multiplayer.username != name)
+                PlayerNameField.Save(name);
         }
 
         [TypedPacketHandler]
