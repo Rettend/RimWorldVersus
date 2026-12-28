@@ -38,6 +38,11 @@ public class FactionMapData : IExposable
         tempBuildRoofCells ??= new();
     }
 
+    internal FactionMapData[] allies = [];
+    internal Faction colony;
+    internal CustomFactionMapData permissions;
+    internal readonly Dictionary<SlotGroup, List<IntVec3>> clipped = new();
+
     // Not saved
     public HaulDestinationManager haulDestinationManager;
     public ListerHaulables listerHaulables;

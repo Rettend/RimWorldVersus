@@ -27,7 +27,7 @@ static class ColonyGrowthVats
 static class AssignedGeneBank
 {
     static bool Prefix(Pawn pawn, Thing genepackThing) => !PlayerRelations.Active ||
-        genepackThing is not Genepack { targetContainer: { } bank } || bank.Faction == pawn.Faction;
+        genepackThing is not Genepack { targetContainer: { } bank } || bank.Faction == pawn.Faction || PlayerRelations.Allied(pawn.Faction, bank.Faction);
 }
 
 [HarmonyPatch]
@@ -36,5 +36,5 @@ static class AutomaticGeneBank
     static MethodBase TargetMethod() => MpMethodUtil.GetLambda(typeof(WorkGiver_HaulToGeneBank),
         nameof(WorkGiver_HaulToGeneBank.FindGeneBank), lambdaOrdinal: 0);
 
-    static bool Prefix(Pawn ___pawn, Thing x) => !PlayerRelations.Active || x.Faction == ___pawn.Faction;
+    static bool Prefix(Pawn ___pawn, Thing x) => !PlayerRelations.Active || x.Faction == ___pawn.Faction || PlayerRelations.Allied(___pawn.Faction, x.Faction);
 }

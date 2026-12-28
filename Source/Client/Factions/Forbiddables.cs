@@ -132,6 +132,8 @@ namespace Multiplayer.Client
                 return false;
             }
 
+            if (t is Building && PlayerRelations.Allied(faction, t.Faction))
+                faction = t.Faction;
             __result = !t.Map.MpComp().GetCustomFactionData(faction).unforbidden.Contains(t);  // use faction-specific data directly
             return false;  // skip vanilla
         }

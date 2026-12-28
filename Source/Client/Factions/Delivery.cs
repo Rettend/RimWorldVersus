@@ -187,7 +187,10 @@ static class OwnTradeBeacon
     {
         if (!__result || !PlayerRelations.Active || def != ThingDefOf.OrbitalTradeBeacon) return;
         __result = __instance.AllBuildingsColonistOfDef(def).Any(b =>
-            b.Faction == (SharedMapIncidentContext.ReceivingFaction(b.Map) ?? Faction.OfPlayer) &&
-            (b.TryGetComp<CompPowerTrader>()?.PowerOn ?? true));
+        {
+            var actor = SharedMapIncidentContext.ReceivingFaction(b.Map) ?? Faction.OfPlayer;
+            return (b.Faction == actor || PlayerRelations.Allied(actor, b.Faction)) &&
+                (b.TryGetComp<CompPowerTrader>()?.PowerOn ?? true);
+        });
     }
 }

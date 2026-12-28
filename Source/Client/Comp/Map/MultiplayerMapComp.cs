@@ -19,6 +19,20 @@ namespace Multiplayer.Client
         public Map map;
 
         // SortedDictionary to ensure determinism
+        internal FactionMapData[] residents = [];
+        internal FactionMapData[] Residents
+        {
+            get
+            {
+                if (residents.Length != factionData.Count)
+                {
+                    residents = new FactionMapData[factionData.Count];
+                    factionData.Values.CopyTo(residents, 0);
+                }
+                return residents;
+            }
+        }
+
         public SortedDictionary<int, FactionMapData> factionData = new();
         public SortedDictionary<int, CustomFactionMapData> customFactionData = new();
         internal bool sharedItemsInitialized = true;

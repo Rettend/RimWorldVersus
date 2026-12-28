@@ -32,6 +32,8 @@ static class SendablePawns
         {
             // A carrier owns its inventory even when standing on another colony's shelf.
             if (current is Pawn pawn) return Allowed(pawn, actor);
+            if (current is Building and IHaulDestination && current != thing && current.Spawned &&
+                PlayerRelations.Allied(actor, current.Faction)) return true;
             if (!CommandTarget.Allowed(current, actor) || !ColonyStock.Available(current)) return false;
             if (current.Spawned) return true;
         }

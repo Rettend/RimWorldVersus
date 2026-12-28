@@ -10,7 +10,9 @@ static class AlliedItems
 {
     static void Postfix(Map map)
     {
-        if (!PlayerRelations.Active || map.MpComp() is not { sharedItemsInitialized: false } comp) return;
+        if (!PlayerRelations.Active || map.MpComp() is not { } comp) return;
+        AlliedStorage.Initialize(comp);
+        if (comp.sharedItemsInitialized) return;
         foreach (var (a, b) in PlayerRelations.Pairs())
             if (PlayerRelations.Allied(a, b)) Change(map, a, b, true);
         comp.sharedItemsInitialized = true;
@@ -23,16 +25,15 @@ static class AlliedItems
         if (!PlayerRelations.Active || thing.def.category != ThingCategory.Item)
             return actor.SetAllowed(thing, allowed);
 
-        var faction = Faction.OfPlayer;
-        var source = thing.Spawned ? AlliedStock.OwnerAlly(faction, thing) ?? faction : faction;
-        bool changed = actor.Toggle(thing, allowed, source != faction);
-        foreach (var data in comp.customFactionData.Values)
+        var data = comp.factionData[actor.factionId];
+        if (data.allies.Length == 0) return actor.SetAllowed(thing, allowed);
+        int owner = thing.Spawned ? LooseItemWealth.Owner(thing.Position, comp.Residents) : -1;
+        if (!AlliedStorage.InGroup(map, data.colony, owner)) owner = actor.factionId;
+        bool changed = actor.Toggle(thing, allowed, actor.factionId != owner);
+        foreach (var ally in data.allies)
         {
-            if (data == actor) continue;
-            var target = Find.FactionManager.GetById(data.factionId);
-            if (target != source && !PlayerRelations.Allied(source, target)) continue;
-            if (!data.SetAllowed(thing, allowed, target != source) || !thing.Spawned) continue;
-            using var scope = new FactionMapScope(map, target);
+            if (!ally.permissions.Toggle(thing, allowed, ally.factionId != owner) || !thing.Spawned) continue;
+            using var scope = new FactionMapScope(map, ally.colony);
             Notify(thing, allowed);
             changed = true;
         }
@@ -41,7 +42,12 @@ static class AlliedItems
 
     internal static void Change(Faction a, Faction b, bool allied)
     {
-        foreach (var map in Find.Maps) Change(map, a, b, allied);
+        foreach (var map in Find.Maps)
+        {
+            AlliedStorage.Initialize(map.MpComp());
+            Change(map, a, b, allied);
+            if (!allied) AlliedJobs.Stop(map, a, b);
+        }
     }
 
     static void Change(Map map, Faction a, Faction b, bool allied)
@@ -70,8 +76,8 @@ static class AlliedItems
             foreach (var item in items)
             {
                 bool changed = allied
-                    ? source.CanShare(item) && data.SetAllowed(item, true, true)
-                    : data.Separate(item, LooseItemWealth.Owner(item.Position, comp.factionData.Values),
+                    ? source.unforbidden.Contains(item) && data.SetAllowed(item, true, true)
+                    : data.Separate(item, LooseItemWealth.Owner(item.Position, comp.Residents),
                         source.factionId, StillShared(item, faction));
                 map.listerHaulables.Check(item);
                 map.listerMergeables.Check(item);

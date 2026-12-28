@@ -870,7 +870,8 @@ static class TradeUtility_AllLaunchableThingsForTrade_Patch
 
     public static IEnumerable<Building_OrbitalTradeBeacon> AllPoweredOfPlayer(Map map)
     {
-        return Building_OrbitalTradeBeacon.AllPowered(map).Where(beacon => beacon.Faction == Faction.OfPlayer);
+        return Building_OrbitalTradeBeacon.AllPowered(map).Where(beacon => beacon.Faction == Faction.OfPlayer ||
+            PlayerRelations.Allied(Faction.OfPlayer, beacon.Faction));
     }
     static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> insts)
     {

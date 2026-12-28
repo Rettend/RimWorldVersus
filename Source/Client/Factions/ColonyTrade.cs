@@ -13,7 +13,7 @@ static class ColonyBeacons
     {
         if (!PlayerRelations.Active) return;
         var owner = Faction.OfPlayer;
-        __result = __result.Where(b => b.Faction == owner);
+        __result = __result.Where(b => b.Faction == owner || PlayerRelations.Allied(owner, b.Faction));
     }
 }
 
@@ -25,15 +25,16 @@ static class ColonyStock
         if (!PlayerRelations.Active) return true;
         var actor = Faction.OfPlayer;
         if (thing is Pawn pawn)
-            return (pawn.IsPrisoner ? pawn.HostFaction : pawn.Faction) == actor;
-        if (thing.GetInnerIfMinified().Faction is { IsPlayer: true } owner && owner != actor)
+            return (pawn.IsPrisoner || pawn.IsSlave ? Captivity.Captor(pawn) : pawn.Faction) == actor;
+        if (thing.GetInnerIfMinified().Faction is { IsPlayer: true } owner && owner != actor &&
+            !PlayerRelations.Allied(actor, owner))
             return false;
         if (!thing.Spawned || thing.def.category != ThingCategory.Item) return true;
 
         var factions = thing.Map.MpComp().factionData;
         if (!factions.ContainsKey(actor.loadID)) return false;
-        int stockOwner = LooseItemWealth.Owner(thing.Position, factions.Values, actor.loadID);
-        return stockOwner < 0 || stockOwner == actor.loadID;
+        int stockOwner = LooseItemWealth.Owner(thing.Position, thing.Map.MpComp().Residents, actor.loadID);
+        return stockOwner < 0 || AlliedStorage.InGroup(thing.Map, actor, stockOwner);
     }
 
     static bool Prefix(Thing t) => Available(t);
