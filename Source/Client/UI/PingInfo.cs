@@ -115,12 +115,14 @@ public class PingInfo
         using (MpStyle.Set(color)) Widgets.Label(box, name);
     }
 
-    internal void DrawEdge(Vector2 point, Color color)
+    internal void DrawEdge(Vector2 point, Color color, float top)
     {
         if (point.x >= 0 && point.x <= UI.screenWidth && point.y >= 0 && point.y <= UI.screenHeight) return;
         var middle = new Vector2(UI.screenWidth, UI.screenHeight) / 2;
         var d = point - middle;
-        var scale = Mathf.Min((middle.x - 28) / Mathf.Abs(d.x), (middle.y - 54) / Mathf.Abs(d.y));
+        var insetY = d.y < 0 ? Mathf.Max(116, top + 26) : 130;
+        if (middle.x <= 190 || middle.y <= insetY) return;
+        var scale = Mathf.Min((middle.x - 190) / Mathf.Abs(d.x), (middle.y - insetY) / Mathf.Abs(d.y));
         var pos = middle + d * scale;
         var hit = new Rect(pos.x - 24, pos.y - 24, 48, 48);
         color = PingArt.Visible(color);
@@ -133,6 +135,6 @@ public class PingInfo
             var icon = pos - d.normalized * 8;
             GUI.DrawTexture(new Rect(icon.x - 13, icon.y - 13, 26, 26), PingArt.Icon(type));
         }
-        if (!Find.WindowStack.MouseObscuredNow && Widgets.ButtonInvisible(hit, false)) Jump();
+        if (!Find.WindowStack.MouseObscuredNow && CommsOverlay.LeftClick(hit)) Jump();
     }
 }

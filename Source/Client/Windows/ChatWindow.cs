@@ -50,7 +50,7 @@ namespace Multiplayer.Client
             resizeable = true;
             onlyOneOfTypeAllowed = true;
             closeOnCancel = false;
-            resizer = new WindowResizer { minWindowSize = new Vector2(350f, 200f) };
+            resizer = new WindowResizer { minWindowSize = new Vector2(432f, 200f) };
 
             lastResolution = MpUI.Resolution;
 

@@ -7,6 +7,7 @@ using RimWorld;
 using RimWorld.Planet;
 using UnityEngine;
 using Verse;
+using Verse.Sound;
 
 namespace Multiplayer.Client;
 
@@ -29,22 +30,51 @@ public class LocationPings
     private bool Wheel => key != KeyCode.None && Time.realtimeSinceStartup - down >= 0.2f;
     private static bool Shift => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
 
-    private bool CanStart => Comms.Live && Multiplayer.settings.enablePings && Application.isFocused &&
-        !Find.WindowStack.NonImmediateDialogWindowOpen && !Find.WindowStack.AnyWindowAbsorbingAllInput &&
-        !Find.WindowStack.AnySearchWidgetFocused && ChatWindow.Opened == null;
+    private bool editing;
+    private bool sawInsert;
+    private Vector2 origin;
+    private float lastShift = float.NegativeInfinity;
+    private bool RecentShift => PingInput.RecentShift(Time.realtimeSinceStartup, lastShift);
+
+    private bool Available => Comms.Live && Multiplayer.settings.enablePings && Application.isFocused &&
+        !Find.WindowStack.AnyWindowAbsorbingAllInput;
+
+    private static bool OverWindow(Vector2 pos)
+    {
+        var stack = Find.WindowStack;
+        for (int i = 0; i < stack.Count; i++)
+        {
+            var window = stack[i];
+            if (window is ImmediateWindow { doWindowBackground: false, absorbInputAroundWindow: false }) continue;
+            if (window.windowRect.Contains(pos)) return true;
+        }
+        return false;
+    }
 
     private static IEnumerable<int> WindowIds => Find.WindowStack.Windows.Where(w => w is not ImmediateWindow).Select(w => w.ID);
 
     private bool SameView => mapId == (Find.CurrentMap?.uniqueID ?? -1) && tile.Valid == WorldRendererUtility.WorldSelected &&
-        (!tile.Valid || layerId == Find.WorldSelector.SelectedLayer?.LayerID) && WindowIds.SequenceEqual(windows);
+        (!tile.Valid || layerId == Find.WorldSelector.SelectedLayer?.LayerID) && !WindowIds.Except(windows).Any();
+
+    private void Cancel()
+    {
+        if (key == KeyCode.None) return;
+        cancelFrame = Time.frameCount;
+        key = KeyCode.None;
+    }
 
     public void UpdatePing()
     {
-        if (!Application.isFocused) blockedButtons = 0;
+        if (!Application.isFocused)
+        {
+            blockedButtons = 0;
+            editing = false;
+        }
+        if (Shift || Input.GetKeyUp(KeyCode.LeftShift) || Input.GetKeyUp(KeyCode.RightShift))
+            lastShift = Time.realtimeSinceStartup;
         if (!Comms.Live)
         {
-            key = KeyCode.None;
-            pings.Clear();
+            Cancel();
             return;
         }
 
@@ -52,21 +82,23 @@ public class LocationPings
             if (pings[i].Update() || pings[i].PlayerInfo == null || pings[i].Target == null)
                 pings.RemoveAt(i);
 
-        if (key != KeyCode.None && (!CanStart || !SameView))
+        if (!Available || key != KeyCode.None && !SameView)
         {
-            key = KeyCode.None;
+            Cancel();
             return;
         }
 
         if (key == KeyCode.None)
         {
             var mouse = Multiplayer.settings.sendPingButton;
-            if (!CanStart) return;
-            if (MultiplayerStatic.PingKeyDef.JustPressed &&
-                KeyPrefs.KeyPrefsData.keyPrefs.TryGetValue(MultiplayerStatic.PingKeyDef, out var binding))
-                Start(Input.GetKeyDown(binding.keyBindingA) ? binding.keyBindingA : binding.keyBindingB);
-            else if (mouse.HasValue && Input.GetKeyDown(mouse.Value))
+            if (mouse.HasValue && Input.GetKeyDown(mouse.Value))
                 Start(mouse.Value);
+            else if (KeyPrefs.KeyPrefsData.keyPrefs.TryGetValue(MultiplayerStatic.PingKeyDef, out var binding) &&
+                     (Input.GetKeyDown(binding.keyBindingA) || Input.GetKeyDown(binding.keyBindingB)))
+                Start(Input.GetKeyDown(binding.keyBindingA) ? binding.keyBindingA : binding.keyBindingB);
+            else if (binding != null && RecentShift && Input.GetKeyDown(KeyCode.Insert) &&
+                     (binding.keyBindingA == KeyCode.Keypad0 || binding.keyBindingB == KeyCode.Keypad0))
+                Start(KeyCode.Keypad0);
             else if (Multiplayer.settings.jumpToPingButton is { } jump &&
                      (jump == KeyCode.Mouse2 ? MpInput.Mouse2UpWithoutDrag : Input.GetKeyDown(jump)))
             {
@@ -78,26 +110,31 @@ public class LocationPings
         if (key == KeyCode.None) return;
         if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Mouse1))
         {
-            cancelFrame = Time.frameCount;
-            key = KeyCode.None;
+            Cancel();
             return;
         }
-        if (Input.GetKeyUp(key))
-        {
-            var kind = Wheel ? Selection() : PingType.Look;
-            var dragged = key == KeyCode.Mouse2 && !Wheel && !MpInput.Mouse2UpWithoutDrag;
-            key = KeyCode.None;
-            if (kind == null || dragged) return;
-            if (tile.Valid)
-                Comms.SendPing(kind.ToString(), Shift, tileId: tile.tileId, layerId: tile.layerId);
-            else
-                Comms.SendPing(kind.ToString(), Shift, mapId, cell.x, cell.z);
-        }
-        else if (!Input.GetKey(key)) key = KeyCode.None;
+
+        if (key == KeyCode.Keypad0 && (Input.GetKey(KeyCode.Insert) || Input.GetKeyDown(KeyCode.Insert))) sawInsert = true;
+        var released = Input.GetKeyUp(key);
+        var decision = PingInput.Decide(key == KeyCode.Keypad0, Input.GetKey(key), released,
+            Input.GetKey(KeyCode.Insert), Input.GetKeyUp(KeyCode.Insert), RecentShift || sawInsert,
+            key == KeyCode.Mouse2 && (MpInput.dragging || released && !MpInput.Mouse2UpWithoutDrag));
+        if (decision == PingRelease.Wait) return;
+        var kind = Wheel ? Selection() : PingType.Look;
+        Cancel();
+        if (decision == PingRelease.Cancel || kind == null) return;
+        var allies = decision == PingRelease.Allies;
+        var error = tile.Valid
+            ? Comms.SendPing(kind.ToString(), allies, tileId: tile.tileId, layerId: tile.layerId)
+            : Comms.SendPing(kind.ToString(), allies, mapId, cell.x, cell.z);
+        if (error != null) SoundDefOf.ClickReject.PlayOneShotOnCamera();
     }
 
     private void Start(KeyCode pressed)
     {
+        var cursor = UI.MousePositionOnUIInverted;
+        if (!PingInput.AllowStart(pressed is >= KeyCode.Mouse0 and <= KeyCode.Mouse6,
+                editing || Find.WindowStack.AnySearchWidgetFocused, OverWindow(cursor))) return;
         var map = Find.CurrentMap;
         mapId = map?.uniqueID ?? -1;
         tile = PlanetTile.Invalid;
@@ -116,12 +153,17 @@ public class LocationPings
         }
         windows = WindowIds.ToArray();
         key = pressed;
+        sawInsert = false;
+        origin = cursor;
         down = Time.realtimeSinceStartup;
-        center = UI.MousePositionOnUIInverted;
+        const float radius = CommsFeed.WheelWidth / 2;
+        center = new Vector2(Mathf.Clamp(cursor.x, radius, UI.screenWidth - radius),
+            Mathf.Clamp(cursor.y, radius, UI.screenHeight - radius));
     }
 
     private PingType? Selection()
     {
+        if ((UI.MousePositionOnUIInverted - origin).sqrMagnitude < 4f) return null;
         var delta = UI.MousePositionOnUIInverted - center;
         return CommsFeed.Slice(delta.x, delta.y);
     }
@@ -131,6 +173,7 @@ public class LocationPings
     private void Capture()
     {
         var e = Event.current;
+        if (e.shift) lastShift = Time.realtimeSinceStartup;
         if (e.type == EventType.MouseDown) blockedButtons &= ~(1 << e.button);
         if (e.type == EventType.MouseUp && (blockedButtons & (1 << e.button)) != 0)
         {
@@ -138,40 +181,33 @@ public class LocationPings
             e.Use();
             return;
         }
-        if (cancelFrame == Time.frameCount)
-        {
-            if (e.type == EventType.MouseDown || e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
-            {
-                if (e.type == EventType.MouseDown) blockedButtons |= 1 << e.button;
-                e.Use();
-            }
-            return;
-        }
-        if (key == KeyCode.None) return;
-        if (!CanStart || !SameView)
-        {
-            key = KeyCode.None;
-            return;
-        }
+        if (key == KeyCode.None && cancelFrame != Time.frameCount) return;
+        if (key == KeyCode.None && e.type == EventType.MouseDrag && e.button == 2 && MpInput.dragging) return;
+
         if (e.type == EventType.MouseDown)
         {
             blockedButtons |= 1 << e.button;
-            if (e.button == 1) key = KeyCode.None;
+            if (e.button == 1) Cancel();
             e.Use();
         }
         else if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
         {
-            key = KeyCode.None;
+            Cancel();
             e.Use();
         }
-        else if (e.type == EventType.MouseDrag || e.type == EventType.ScrollWheel || e.isKey && e.keyCode == key)
+        else if (e.type == EventType.MouseDrag || e.type == EventType.ScrollWheel ||
+                 e.isKey && (e.keyCode == key || key == KeyCode.Keypad0 && e.keyCode == KeyCode.Insert))
             e.Use();
+
+        if (key != KeyCode.None && (!Available || !SameView)) Cancel();
     }
 
     static void Postfix()
     {
-        if (Event.current.type == EventType.Repaint && Multiplayer.session?.locationPings is { Wheel: true } owner)
-            owner.DrawWheel();
+        if (Multiplayer.session?.locationPings is not { } owner) return;
+        var control = GUIUtility.keyboardControl;
+        owner.editing = control != 0 && GUIUtility.QueryStateObject(typeof(TextEditor), control) is TextEditor;
+        if (Event.current.type == EventType.Repaint && owner.Wheel) owner.DrawWheel();
     }
 
     private void DrawWheel()
@@ -185,6 +221,7 @@ public class LocationPings
         else Widgets.DrawWindowBackground(rect);
         var selected = Selection();
         using var style = MpStyle.Set(GameFont.Tiny).Set(TextAnchor.MiddleCenter);
+        if (RecentShift || sawInsert) Widgets.Label(new Rect(center.x - 35, center.y - 11, 70, 22), "MpCommsAllies".Translate());
         for (int i = 0; i < 5; i++)
         {
             var type = CommsFeed.Clockwise[i];

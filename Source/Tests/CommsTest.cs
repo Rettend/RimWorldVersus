@@ -35,6 +35,38 @@ public class CommsTest
     }
 
     [Test]
+    public void AmbiguousReleaseNeverBroadcasts()
+    {
+        Assert.That(PingInput.RecentShift(5, 4.75f), Is.True);
+        Assert.That(PingInput.RecentShift(5, 4.74f), Is.False);
+        Assert.That(PingInput.Decide(true, false, true, false, false, true, false), Is.EqualTo(PingRelease.Allies));
+        Assert.That(PingInput.Decide(true, false, false, false, true, false, false), Is.EqualTo(PingRelease.Allies));
+        Assert.That(PingInput.Decide(true, false, true, false, true, false, false), Is.EqualTo(PingRelease.Cancel));
+        Assert.That(PingInput.Decide(true, false, false, true, false, false, false), Is.EqualTo(PingRelease.Wait));
+        Assert.That(PingInput.Decide(true, false, false, false, false, false, false), Is.EqualTo(PingRelease.Cancel));
+        Assert.That(PingInput.Decide(false, false, true, false, false, false, true), Is.EqualTo(PingRelease.Cancel));
+        Assert.That(PingInput.Decide(false, false, true, false, false, false, false), Is.EqualTo(PingRelease.Everyone));
+    }
+
+    [Test]
+    public void KeyboardFocusOnlyBlocksKeyboardStarts()
+    {
+        Assert.That(PingInput.AllowStart(false, true, false), Is.False);
+        Assert.That(PingInput.AllowStart(true, true, false), Is.True);
+        Assert.That(PingInput.AllowStart(true, false, true), Is.False);
+        Assert.That(PingInput.AllowStart(false, false, true), Is.False);
+    }
+
+    [Test]
+    public void OnlyFillAnUnusedSecondKeyOnce()
+    {
+        Assert.That(PingInput.FillBackslash(false, true, false), Is.True);
+        Assert.That(PingInput.FillBackslash(true, true, false), Is.False);
+        Assert.That(PingInput.FillBackslash(false, false, false), Is.False);
+        Assert.That(PingInput.FillBackslash(false, true, true), Is.False);
+    }
+
+    [Test]
     public void InvalidInput()
     {
         var cell = new ClientPingLocPacket(1, -1, -1, 5, 6);

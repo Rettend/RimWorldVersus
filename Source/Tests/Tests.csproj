@@ -23,6 +23,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <Compile Include="..\Client\UI\PingInput.cs" Link="Client\PingInput.cs" />
       <Compile Include="..\Client\Session\CommsFeed.cs" Link="Client\CommsFeed.cs" />
       <Compile Include="..\Client\Factions\PawnDraftXml.cs" Link="Client\PawnDraftXml.cs" />
       <Compile Include="..\Client\Settings\DesyncTracingMode.cs" Link="Client\DesyncTracingMode.cs" />

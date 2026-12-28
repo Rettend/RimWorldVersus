@@ -53,6 +53,7 @@ namespace Multiplayer.Client
             LiteNetLogger.Install();
 
             SetUsername();
+            MigratePingKey();
 
             if (SteamManager.Initialized)
             {
@@ -111,6 +112,23 @@ namespace Multiplayer.Client
                 SimpleProfiler.Print("mp_prof_out.txt");
 
             MultiplayerData.staticCtorRoundMode = RoundMode.GetCurrentRoundMode();
+        }
+
+        private static void MigratePingKey()
+        {
+            var settings = Multiplayer.settings;
+            if (Multiplayer.arbiterInstance || settings.pingKeyMigrated || KeyPrefs.KeyPrefsData?.keyPrefs is not { } keys ||
+                !keys.TryGetValue(PingKeyDef, out var binding)) return;
+
+            var taken = keys.Values.Concat(KeyPrefs.unresolvedBindings?.Values.AsEnumerable() ?? Enumerable.Empty<KeyBindingData>())
+                .Any(b => b.keyBindingA == KeyCode.Backslash || b.keyBindingB == KeyCode.Backslash);
+            if (PingInput.FillBackslash(settings.pingKeyMigrated, binding.keyBindingB == KeyCode.None, taken))
+            {
+                binding.keyBindingB = KeyCode.Backslash;
+                KeyPrefs.Save();
+            }
+            settings.pingKeyMigrated = true;
+            settings.Write();
         }
 
         private static void SetUsername()
