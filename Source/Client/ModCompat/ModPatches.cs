@@ -28,6 +28,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
     {
         Install("m00nl1ght.MapPreview", "Map Preview", "LunarLoader", MapPreview.Resolve);
         Install("TheLordDrake.RoomFood", "Room Food", "Room_Food", RoomFood.Resolve);
+        Install("sarg.smartspeed", "Smart Speed", "SmartSpeed", SmartSpeed.Resolve);
         Install("mehni.numbers", "Numbers", "Numbers", Numbers.Resolve);
         Install("winggar.meaningfulparties", "Wing's Meaningful Parties", "MeaningfulParties", PartyCauses.Resolve);
         Install("nals.facialanimation", "Facial Animation", "FacialAnimation", FacialAnimation.Resolve);
