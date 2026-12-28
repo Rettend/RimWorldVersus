@@ -84,7 +84,7 @@ internal static class CaravanItems
     {
         if (SinglePlayer() || !selectEverything || __0 is not CaravanFormingProxy proxy || proxy != CaravanFormingProxy.drawing)
             return true;
-        if (Multiplayer.ShouldSync && proxy.Session is { } session) SetCounts(session, true);
+        if (Multiplayer.ShouldSync && proxy.Session is { } session && TransferEdits.Flush(session, true)) SetCounts(session, true);
         return false;
     }
 
