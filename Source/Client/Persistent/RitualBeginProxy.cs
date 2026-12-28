@@ -11,7 +11,7 @@ public class RitualBeginProxy : Dialog_BeginRitual, ISwitchToMap
     public static RitualBeginProxy drawing;
 
     public RitualSession Session => assignments is MpRitualAssignments { session: { Visible: true } session }
-        ? map.MpComp().sessionManager.GetFirstWithId<RitualSession>(session.SessionId) : null;
+        ? map.MpComp()?.sessionManager.GetFirstWithId<RitualSession>(session.SessionId) : null;
 
     // In the base type, the unused fields are used to create RitualRoleAssignments which already exist in an MP session
     // They are here to help keep the base constructor in sync with this one

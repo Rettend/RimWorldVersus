@@ -91,6 +91,12 @@ namespace Multiplayer.Client
 
                     MpContext context = data.MpContext();
 
+                    if (thing == null)
+                    {
+                        data.WriteInt32(-1);
+                        return;
+                    }
+
                     if (thing.Spawned)
                         context.map = thing.Map;
 
@@ -102,7 +108,8 @@ namespace Multiplayer.Client
                     int thingId = data.ReadInt32();
                     if (thingId == -1) return null;
 
-                    var transferable = session.GetTransferableByThingId(thingId);
+                    var transferable = session?.GetTransferableByThingId(thingId);
+                    if (transferable == null) return null;
 
                     return new MpTransferableReference(session, transferable);
                 }

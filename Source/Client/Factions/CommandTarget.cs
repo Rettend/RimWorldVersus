@@ -44,6 +44,10 @@ internal static class CommandTarget
             case Caravan caravan: return Allowed(caravan.Faction, actor);
             case Caravan_PathFollower path: return Allowed(path.caravan, actor);
             case Verse.AI.Group.Lord lord: return Allowed(lord.faction, actor);
+            case MapPortal portal:
+                return portal.Spawned && Allowed(Owner(portal), actor) &&
+                    !portal.Map.lordManager.lords.Exists(l => l.LordJob is LordJob_LoadAndEnterPortal job &&
+                        job.portal == portal && l.faction != actor);
             case Thing thing:
                 return Allowed(Owner(thing), actor);
             case IColonyCommand command: return command.Owner == actor;

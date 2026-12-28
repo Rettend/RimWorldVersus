@@ -1,13 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Multiplayer.API;
+using Multiplayer.Client.Persistent;
+using Multiplayer.Client.Factions;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
 
 namespace Multiplayer.Client
 {
-    public class CaravanFormingSession : ExposableSession, ISessionWithTransferables, ISessionWithCreationRestrictions
+    public class CaravanFormingSession : ExposableSession, ITickingSession, ISessionWithTransferables, ISessionWithCreationRestrictions
     {
         public Map map;
 
@@ -88,7 +91,7 @@ namespace Multiplayer.Client
             return dialog;
         }
 
-        private CaravanFormingProxy PrepareDummyDialog()
+        internal CaravanFormingProxy PrepareDummyDialog()
         {
             var dialog = new CaravanFormingProxy(sessionId, map, reform, null, mapAboutToBeRemoved, meetingSpot)
             {
@@ -115,28 +118,84 @@ namespace Multiplayer.Client
             Recalculate();
         }
 
-        [SyncMethod]
-        public void TryReformCaravan()
+        internal static bool CanReform(Map map, Faction owner)
         {
-            if (!Factions.SendablePawns.Validate(transferables, faction)) return;
-            if (PrepareDummyDialog().TryReformCaravan())
+            if (map == null || owner == null) return false;
+            map.PushFaction(owner);
+            try { return map.Parent?.GetComponent<FormCaravanComp>()?.CanReformNow() == true; }
+            finally { map.PopFaction(); }
+        }
+
+        private CaravanFormingProxy CurrentDialog(int[] request)
+        {
+            if (!IsSessionValid || !Find.Maps.Contains(map))
+            {
                 Remove();
+                return null;
+            }
+
+            if (reform && !mapAboutToBeRemoved && !CanReform(map, faction)) return null;
+
+            // A just-flushed pawn edit can also change automatic supplies and escort mechs.
+            if (!LiveTransferables.Unchanged(request, transferables))
+            {
+                RefreshStock();
+                return null;
+            }
+
+            var dialog = PrepareDummyDialog();
+            dialog.autoSelectTravelSupplies = false;
+            dialog.CalculateAndRecacheTransferables();
+            if (LiveTransferables.Restore(request, dialog.transferables, faction))
+            {
+                var restored = LiveTransferables.Snapshot(dialog.transferables);
+                Recalculate(dialog);
+                if (LiveTransferables.Unchanged(restored, dialog.transferables)) return dialog;
+            }
+
+            RefreshStock();
+            return null;
         }
 
         [SyncMethod]
-        public void TryFormAndSendCaravan()
+        public void TryReformCaravan(int[] request, int[] warnings)
         {
-            if (!Factions.SendablePawns.Validate(transferables, faction)) return;
-            if (PrepareDummyDialog().TryFormAndSendCaravan())
-                Remove();
+            if (reform && CurrentDialog(request) is { } dialog && warnings != null &&
+                warnings.SequenceEqual(dialog.Warnings()) && dialog.TryReformCaravan()) Remove();
+        }
+
+        [SyncMethod]
+        public void TryFormAndSendCaravan(int[] request, int[] warnings)
+        {
+            if (!reform && CurrentDialog(request) is { } dialog && warnings != null &&
+                warnings.SequenceEqual(dialog.Warnings()) && dialog.TryFormAndSendCaravan()) Remove();
         }
 
         [SyncMethod(debugOnly = true)]
-        public void DebugTryFormCaravanInstantly()
+        public void DebugTryFormCaravanInstantly(int[] request)
         {
-            if (!Factions.SendablePawns.Validate(transferables, faction)) return;
-            if (PrepareDummyDialog().DebugTryFormCaravanInstantly())
+            if (CurrentDialog(request)?.DebugTryFormCaravanInstantly() == true) Remove();
+        }
+
+        public void Tick()
+        {
+            if (!IsSessionValid || LiveTransferables.MissingPawn(transferables, pawn => pawn.MapHeld == map))
+            {
                 Remove();
+                return;
+            }
+            if ((Find.TickManager.TicksGame + SessionId) % 120 == 0) RefreshStock();
+        }
+
+        private void RefreshStock()
+        {
+            var dialog = PrepareDummyDialog();
+            dialog.transferables = new();
+            dialog.AddPawnsToTransferables();
+            dialog.AddItemsToTransferables();
+            LiveTransferables.Refresh(this, ref transferables, dialog.transferables);
+            if (autoSelectTravelSupplies) Recalculate();
+            else uiDirty = true;
         }
 
         [SyncMethod(debugOnly = true)]
@@ -149,6 +208,7 @@ namespace Multiplayer.Client
         [SyncMethod]
         public void Reset()
         {
+            MpTransferableReference.Discard(this);
             transferables.ForEach(t => t.CountToTransfer = 0);
             Recalculate();
         }
@@ -161,14 +221,18 @@ namespace Multiplayer.Client
 
         private void Remove()
         {
-            map.MpComp().sessionManager.RemoveSession(this);
+            map.MpComp()?.sessionManager.RemoveSession(this);
+        }
 
+        public override void PostRemoveSession()
+        {
+            MpTransferableReference.Discard(this);
             StopRoutePlanner();
         }
 
         internal void StopRoutePlanner()
         {
-            if (Find.WorldRoutePlanner.currentFormCaravanDialog is CaravanFormingProxy proxy && proxy.originalSessionId == sessionId)
+            if (Find.WorldRoutePlanner?.currentFormCaravanDialog is CaravanFormingProxy proxy && proxy.originalSessionId == sessionId)
                 Find.WorldRoutePlanner.Stop();
         }
 
@@ -195,7 +259,7 @@ namespace Multiplayer.Client
             Scribe_Values.Look(ref autoSelectTravelSupplies, "autoSelectTravelSupplies");
             Scribe_Values.Look(ref meetingSpot, "meetingSpot");
 
-            Scribe_Collections.Look(ref transferables, "transferables", LookMode.Deep);
+            LiveTransferables.Expose(this, ref transferables);
         }
 
         public Transferable GetTransferableByThingId(int thingId)
@@ -207,15 +271,19 @@ namespace Multiplayer.Client
 
         private void Recalculate()
         {
-            var dialog = PrepareDummyDialog();
+            Recalculate(PrepareDummyDialog());
+            uiDirty = true;
+        }
+
+        private void Recalculate(CaravanFormingProxy dialog)
+        {
             dialog.autoSelectTravelSupplies = false;
             dialog.Notify_TransferablesChanged();
             if (autoSelectTravelSupplies)
                 dialog.SelectApproximateBestTravelSupplies();
-            uiDirty = true;
         }
 
-        public override bool IsCurrentlyPausing(Map map) => map == this.map;
+        public override bool IsCurrentlyPausing(Map map) => mapAboutToBeRemoved && map == this.map;
 
         public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
         {

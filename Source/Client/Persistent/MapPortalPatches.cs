@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
 using RimWorld;
 using UnityEngine;
@@ -47,7 +49,7 @@ static class MapPortalHandleReset
 
         if (__result.AnyPressed())
         {
-            MapPortalProxy.drawing.Session?.Reset();
+            if (MapPortalProxy.drawing.Session is { } session) MpTransferableReference.Reset(session, session.Reset);
             __result = Widgets.DraggableResult.Idle;
         }
     }
@@ -60,7 +62,7 @@ static class TryAcceptMapPortal
     {
         if (Multiplayer.InInterface && __instance is MapPortalProxy mapPortal)
         {
-            mapPortal.Session?.TryAccept();
+            if (mapPortal.Session is { } session) session.Submit(session.transferables, session.TryAccept);
             return false;
         }
 
@@ -68,16 +70,22 @@ static class TryAcceptMapPortal
     }
 }
 
-[HarmonyPatch(typeof(Dialog_EnterPortal), nameof(Dialog_EnterPortal.AddToTransferables))]
+[HarmonyPatch]
 static class CancelMapPortalAddItems
 {
+    static IEnumerable<MethodBase> TargetMethods()
+    {
+        yield return AccessTools.Method(typeof(Dialog_EnterPortal), nameof(Dialog_EnterPortal.AddPawnsToTransferables));
+        yield return AccessTools.Method(typeof(Dialog_EnterPortal), nameof(Dialog_EnterPortal.AddItemsToTransferables));
+        yield return AccessTools.Method(typeof(Dialog_EnterPortal), nameof(Dialog_EnterPortal.AddToTransferables));
+    }
+
     static bool Prefix(Dialog_EnterPortal __instance)
     {
         if (__instance is MapPortalProxy { itemsReady: true } mp)
         {
-            // Sets the transferables list back to the session list
-            // as it gets reset in CalculateAndRecacheTransferables
-            if (mp.Session is { } session) mp.transferables = session.transferables;
+            // Replace the portal's live rows even if there are no available pawns or items.
+            mp.transferables = mp.Session?.transferables ?? [];
             return false;
         }
 

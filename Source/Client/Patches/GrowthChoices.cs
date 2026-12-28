@@ -17,8 +17,10 @@ static class GrowthChoices
     {
         letter.TrySetChoices();
         using var random = Rand.Block(Gen.HashCombineInt(letter.pawn.thingIDNumber, letter.arrivalTick) ^ 0x562718);
-        var passions = letter.passionChoices?.InRandomOrder().Take(letter.passionGainsCount).ToList();
-        var trait = letter.traitChoices.NullOrEmpty() ? null : letter.traitChoices.RandomElement();
+        var passions = letter.passionChoices?.Where(s =>
+            ChoiceLetter_GrowthMoment.IsValidGrowthPassionOption(letter.pawn, s, checkGenes: false)).InRandomOrder().Take(letter.passionGainsCount).ToList();
+        var traits = letter.traitChoices?.Where(t => !letter.pawn.story.traits.HasTrait(t.def)).ToList();
+        var trait = traits.NullOrEmpty() ? null : traits.RandomElement();
         return (passions, trait);
     }
 

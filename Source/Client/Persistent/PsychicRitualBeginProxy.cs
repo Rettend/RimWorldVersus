@@ -10,7 +10,7 @@ public class PsychicRitualBeginProxy : Dialog_BeginPsychicRitual, ISwitchToMap
     public static PsychicRitualBeginProxy drawing;
 
     private readonly int sessionId;
-    public PsychicRitualSession Session => map.MpComp().sessionManager.GetFirstWithId<PsychicRitualSession>(sessionId)
+    public PsychicRitualSession Session => map.MpComp()?.sessionManager.GetFirstWithId<PsychicRitualSession>(sessionId)
         is { Visible: true } session ? session : null;
 
     public PsychicRitualBeginProxy(

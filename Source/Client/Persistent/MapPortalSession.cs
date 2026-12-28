@@ -6,42 +6,55 @@ using Verse;
 
 namespace Multiplayer.Client.Persistent;
 
-public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISessionWithCreationRestrictions
+public class MapPortalSession : ExposableSession, ITickingSession, ISessionWithTransferables, ISessionWithCreationRestrictions
 {
     public MapPortal portal;
     public Faction owner;
     internal bool Visible => !Factions.PlayerRelations.Active || owner == Multiplayer.RealPlayerFaction;
     public List<TransferableOneWay> transferables;
 
-    public override Map Map => portal.Map;
+    private List<int> loading;
+    public override Map Map { get; }
 
     public override bool IsSessionValid => portal != null && (owner != null || !Factions.PlayerRelations.Active);
 
-    public MapPortalSession(Map _) : base(null)
-    {
-        // Mandatory constructor
-    }
+    public MapPortalSession(Map map) : base(map) => Map = map;
 
     public static MapPortalSession Of(MapPortal portal)
     {
-        var session = new MapPortalSession(null);
-        session.portal = portal;
-        session.owner = TickPatch.currentExecutingCmdFaction ?? Faction.OfPlayer;
-        session.AddItems();
+        var session = new MapPortalSession(portal.Map)
+        {
+            portal = portal,
+            owner = TickPatch.currentExecutingCmdFaction ?? Faction.OfPlayer,
+        };
+        session.transferables = session.CurrentDialog().transferables;
+        session.loading = LiveTransferables.Snapshot(portal.leftToLoad ?? [])?.ToList();
+        if (session.loading == null || !LiveTransferables.Restore(session.loading.ToArray(), session.transferables, session.owner))
+            return null;
         return session;
     }
 
-    private void AddItems()
+    private MapPortalProxy CurrentDialog()
     {
         var dialog = new MapPortalProxy(portal);
-
-        // Init code taken from Dialog_EnterPortal.PostOpen
-        dialog.CalculateAndRecacheTransferables();
-
-        transferables = dialog.transferables;
+        // Vanilla seeds the dialog with the portal's live rows and mutates them while adding items.
+        var active = portal.leftToLoad;
+        portal.leftToLoad = null;
+        try { dialog.CalculateAndRecacheTransferables(); }
+        finally { portal.leftToLoad = active; }
+        return dialog;
     }
 
-    public override bool IsCurrentlyPausing(Map map) => Map == map;
+    private bool Available => portal?.Spawned == true && portal.Map == Map &&
+        (!Factions.PlayerRelations.Active || Factions.CommandTarget.Allowed(portal, owner));
+
+    public void Tick()
+    {
+        if (!Available || LiveTransferables.MissingPawn(transferables, pawn => pawn.MapHeld == Map))
+            Remove();
+    }
+
+    public override bool IsCurrentlyPausing(Map map) => map == Map;
 
     public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
     {
@@ -74,27 +87,39 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
             !Factions.PlayerRelations.Player(TickPatch.currentExecutingCmdFaction)) return;
         var map = portal.Map;
         var manager = map.MpComp().sessionManager;
-        var session = manager.GetOrAddSession(Of(portal));
-
-        // Shouldn't happen and is here for safety.
+        var session = manager.GetFirstOfType<MapPortalSession>(s => s.portal == portal);
         if (session == null)
-            Log.Error($"Failed creating session of type {nameof(MapPortalSession)}.");
-        else if (MP.IsExecutingSyncCommandIssuedBySelf)
+        {
+            session = Of(portal);
+            if (session == null || !session.Available || !manager.AddSession(session)) return;
+        }
+        if (MP.IsExecutingSyncCommandIssuedBySelf)
             session.OpenWindow();
     }
 
     [SyncMethod]
-    public void TryAccept()
+    public void TryAccept(int[] request)
     {
-        // There's not a single situation where TryAccept would return false.
-        // However, it will likely be used by prefixes added by mods.
-        if (portal?.Spawned != true || !Factions.SendablePawns.Validate(transferables, owner)) return;
-        if (PrepareDummyDialog().TryAccept())
+        if (!Available || !portal.IsEnterable(out _) || !LiveTransferables.Unchanged(request, transferables) ||
+            !LiveTransferables.Unchanged(loading?.ToArray(), portal.leftToLoad ?? []))
+        {
+            Remove();
+            return;
+        }
+
+        var dialog = CurrentDialog();
+        if (!LiveTransferables.Restore(request, dialog.transferables, owner) || dialog.TryAccept())
             Remove();
     }
 
+    public override void PostRemoveSession() => MpTransferableReference.Discard(this);
+
     [SyncMethod]
-    public void Reset() => transferables.ForEach(t => t.CountToTransfer = 0);
+    public void Reset()
+    {
+        MpTransferableReference.Discard(this);
+        transferables.ForEach(t => t.CountToTransfer = 0);
+    }
 
     [SyncMethod]
     public void Remove() => Map.MpComp().sessionManager.RemoveSession(this);
@@ -127,7 +152,8 @@ public class MapPortalSession : ExposableSession, ISessionWithTransferables, ISe
     {
         base.ExposeData();
 
-        Scribe_Collections.Look(ref transferables, "transferables", LookMode.Deep);
+        LiveTransferables.Expose(this, ref transferables);
+        Scribe_Collections.Look(ref loading, "loading", LookMode.Value);
         Scribe_References.Look(ref portal, "portal");
         Scribe_References.Look(ref owner, "owner");
     }

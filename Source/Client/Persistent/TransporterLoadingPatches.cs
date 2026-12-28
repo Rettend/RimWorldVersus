@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
+using Multiplayer.Client.Persistent;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -61,7 +62,7 @@ namespace Multiplayer.Client.Persistent
 
             if (__result.AnyPressed())
             {
-                TransporterLoadingProxy.drawing.Session?.Reset();
+                if (TransporterLoadingProxy.drawing.Session is { } session) MpTransferableReference.Reset(session, session.Reset);
                 __result = DraggableResult.Idle;
             }
         }
@@ -90,6 +91,28 @@ namespace Multiplayer.Client.Persistent
         }
     }
 
+    [HarmonyPatch(typeof(Dialog_LoadTransporters), nameof(Dialog_LoadTransporters.onAcceptButton))]
+    static class CaptureTransporterOrder
+    {
+        static bool Prefix(Dialog_LoadTransporters __instance)
+        {
+            if (!Multiplayer.InInterface || __instance is not TransporterLoadingProxy dialog || dialog.request != null) return true;
+            if (dialog.Session is not { } session || LiveTransferables.Preview(session, dialog.transferables) is not { } rows)
+                return false;
+
+            var order = new TransporterLoadingProxy(session.map, session.transporters)
+            {
+                originalSessionId = session.SessionId,
+                transferables = rows,
+                request = LiveTransferables.Snapshot(rows)
+            };
+            if (order.request == null) return false;
+            order.immobile = order.ErrorsRequireConfirmation(TransferableUtility.GetPawnsFromTransferables(rows));
+            order.onAcceptButton();
+            return false;
+        }
+    }
+
     [HarmonyPatch(typeof(Dialog_LoadTransporters), nameof(Dialog_LoadTransporters.TryAccept))]
     static class TryAcceptPodsPatch
     {
@@ -97,7 +120,8 @@ namespace Multiplayer.Client.Persistent
         {
             if (Multiplayer.InInterface && __instance is TransporterLoadingProxy dialog)
             {
-                dialog.Session?.TryAccept();
+                if (dialog.Session is { } session && dialog.request != null && SyncFieldUtil.FlushSession(session))
+                    session.TryAccept(dialog.request, dialog.immobile);
                 return false;
             }
 
@@ -112,7 +136,7 @@ namespace Multiplayer.Client.Persistent
         {
             if (Multiplayer.InInterface && __instance is TransporterLoadingProxy dialog)
             {
-                dialog.Session?.DebugTryLoadInstantly();
+                if (dialog.Session is { } session) session.Submit(session.transferables, session.DebugTryLoadInstantly);
                 return false;
             }
 

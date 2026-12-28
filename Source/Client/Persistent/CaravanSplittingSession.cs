@@ -10,7 +10,7 @@ namespace Multiplayer.Client.Persistent
     /// <summary>
     /// Represents an active Caravan Split session. This session will track all the pawns and items being split.
     /// </summary>
-    public class CaravanSplittingSession : ExposableSession, ISessionWithTransferables, ISessionWithCreationRestrictions
+    public class CaravanSplittingSession : ExposableSession, ITickingSession, ISessionWithTransferables, ISessionWithCreationRestrictions
     {
         // This session is only possible on the world, so the map is always null.
         public override Map Map => null;
@@ -18,7 +18,7 @@ namespace Multiplayer.Client.Persistent
         /// <summary>
         /// The list of items that can be transferred, along with their count.
         /// </summary>
-        private List<TransferableOneWay> transferables;
+        internal List<TransferableOneWay> transferables;
 
         /// <summary>
         /// Flag used to indicate that the ui needs to be redrawn.
@@ -34,8 +34,9 @@ namespace Multiplayer.Client.Persistent
             private set => caravan = value;
         }
         private Caravan caravan;
+        private Faction owner;
 
-        public override bool IsSessionValid => Caravan != null;
+        public override bool IsSessionValid => Caravan != null && owner != null;
 
         // Used when saving and loading
         public CaravanSplittingSession(Map map) : base(null)
@@ -50,6 +51,7 @@ namespace Multiplayer.Client.Persistent
         {
             var session = new CaravanSplittingSession(null);
             session.Caravan = caravan;
+            session.owner = caravan.Faction;
             session.AddItems();
             return session;
         }
@@ -104,7 +106,8 @@ namespace Multiplayer.Client.Persistent
         {
             base.ExposeData();
             Scribe_References.Look(ref caravan, "caravan");
-            Scribe_Collections.Look(ref transferables, "transferables", LookMode.Deep);
+            Scribe_References.Look(ref owner, "owner");
+            LiveTransferables.Expose(this, ref transferables);
         }
 
         /// <summary>
@@ -138,6 +141,7 @@ namespace Multiplayer.Client.Persistent
         [SyncMethod]
         public void ResetSplittingSession()
         {
+            MpTransferableReference.Discard(this);
             transferables.ForEach(t => t.CountToTransfer = 0);
             uiDirty = true;
         }
@@ -147,10 +151,22 @@ namespace Multiplayer.Client.Persistent
         /// If the caravan fails to split, nothing will happen.
         /// </summary>
         [SyncMethod]
-        public void AcceptSplitSession()
+        public void AcceptSplitSession(int[] request)
         {
-            if (!Factions.SendablePawns.Validate(transferables, Caravan.Faction)) return;
-            if (PrepareDialogProxy().TrySplitCaravan())
+            if (!Available || !LiveTransferables.Unchanged(request, transferables))
+            {
+                CancelSplittingSession();
+                return;
+            }
+            var dialog = PrepareDialogProxy();
+            dialog.CalculateAndRecacheTransferables();
+            if (!LiveTransferables.Restore(request, dialog.transferables, owner))
+            {
+                CancelSplittingSession();
+                return;
+            }
+            dialog.CountToTransferChanged();
+            if (dialog.TrySplitCaravan())
             {
                 Multiplayer.WorldComp.sessionManager.RemoveSession(this);
                 if (TickPatch.currentExecutingCmdIssuedBySelf)
@@ -172,7 +188,28 @@ namespace Multiplayer.Client.Persistent
             });
         }
 
-        public override bool IsCurrentlyPausing(Map map) => true;
+        private bool Available => IsSessionValid && Caravan.Spawned && Caravan.Faction == owner;
+
+        public void Tick()
+        {
+            if (!Available || LiveTransferables.MissingPawn(transferables, pawn => Caravan.pawns.Contains(pawn)))
+            {
+                CancelSplittingSession();
+                return;
+            }
+            if ((Find.TickManager.TicksGame + SessionId) % 120 != 0) return;
+
+            var dialog = PrepareDialogProxy();
+            dialog.transferables = new();
+            dialog.AddPawnsToTransferables();
+            dialog.AddItemsToTransferables();
+            LiveTransferables.Refresh(this, ref transferables, dialog.transferables);
+            uiDirty = true;
+        }
+
+        public override void PostRemoveSession() => MpTransferableReference.Discard(this);
+
+        public override bool IsCurrentlyPausing(Map map) => false;
 
         public bool CanExistWith(Session other) => other is not CaravanSplittingSession split || split.Caravan?.Faction != Caravan?.Faction;
     }

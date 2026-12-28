@@ -1,5 +1,6 @@
 using HarmonyLib;
 using Multiplayer.API;
+using Multiplayer.Client.Factions;
 using RimWorld;
 using RimWorld.Planet;
 using System.Collections.Generic;
@@ -22,21 +23,30 @@ namespace Multiplayer.Client
         public MpTradeDeal deal;
         public bool giftsOnly;
 
-        public Faction NegotiatorFaction => playerNegotiator?.Faction;
+        private Faction owner;
+        private Building_CommsConsole console;
+        private int negotiatorWait = -1;
+        private int traderWait = -1;
+        private const int TradeTimeout = 6 * GenDate.TicksPerHour;
+        private int idleDeadline = -1;
+        internal int lastRefresh = -1;
+
+        public Faction NegotiatorFaction => owner;
+        internal bool Visible => owner != null && owner == Multiplayer.RealPlayerFaction;
 
         public string Label
         {
             get
             {
                 if (trader is Pawn pawn)
-                    return pawn.Faction.Name;
+                    return pawn.Faction?.Name ?? pawn.LabelShort;
                 return trader.TraderName;
             }
         }
 
-        public override Map Map => playerNegotiator.Map;
+        public override Map Map => playerNegotiator?.Map;
 
-        public override bool IsSessionValid => trader != null && playerNegotiator != null;
+        public override bool IsSessionValid => trader != null && playerNegotiator != null && owner != null;
 
         public MpTradeSession(Map _) : base(null) { }
 
@@ -44,16 +54,30 @@ namespace Multiplayer.Client
         {
             this.trader = trader;
             this.playerNegotiator = playerNegotiator;
+            owner = playerNegotiator.Faction;
             this.giftMode = giftMode;
             giftsOnly = giftMode;
+            Renew();
         }
+
+        internal static bool TraderBusy(Job job)
+        {
+            ITrader target = job.def == JobDefOf.TradeWithPawn ? job.targetA.Thing as Pawn :
+                job.def == JobDefOf.UseCommsConsole ? job.commTarget as TradeShip : null;
+            return target != null && Multiplayer.WorldComp.trading.Any(t => t.trader == target);
+        }
+
+        internal static void ShowBusy() =>
+            Messages.Message("MpVersusTraderBusy".Translate(), MessageTypeDefOf.RejectInput, historical: false);
+
+        internal static void ShowChangedOffer() =>
+            Messages.Message("MpVersusTradeChanged".Translate(), MessageTypeDefOf.RejectInput, historical: false);
 
         public bool CanExistWith(Session other)
         {
             if (other is not MpTradeSession otherTrade)
                 return true;
 
-            // todo show error messages?
             if (otherTrade.trader == trader)
                 return false;
 
@@ -70,112 +94,185 @@ namespace Multiplayer.Client
             if (!Multiplayer.WorldComp.sessionManager.AddSession(session))
                 return null;
 
+            var map = session.Map;
+            map.PushFaction(session.owner);
             try
             {
                 CancelTradeDealReset.cancel = true;
                 SetTradeSession(session);
 
-                session.deal = new MpTradeDeal(session);
+                TradeSession.deal = session.deal = new MpTradeDeal(session);
 
                 Thing permSilver = ThingMaker.MakeThing(ThingDefOf.Silver, null);
                 permSilver.stackCount = 0;
                 session.deal.permanentSilver = permSilver;
-                session.deal.AddToTradeables(permSilver, Transactor.Trader);
-
-                session.deal.AddAllTradeables();
+                session.deal.Recache();
                 session.StartWaitingJobs();
+            }
+            catch
+            {
+                Multiplayer.WorldComp.RemoveTradeSession(session);
+                throw;
             }
             finally
             {
                 SetTradeSession(null);
                 CancelTradeDealReset.cancel = false;
+                map.PopFaction();
             }
 
             return session;
         }
 
-        // todo come back to it when the map doesn't get paused during trading
         private void StartWaitingJobs()
         {
+            if (!playerNegotiator.Spawned) return;
+            console = playerNegotiator.CurJob?.targetA.Thing as Building_CommsConsole;
+            negotiatorWait = Wait(playerNegotiator);
+            if (trader is Pawn pawn)
+                traderWait = Wait(pawn);
         }
+
+        private static int Wait(Pawn pawn)
+        {
+            var job = JobMaker.MakeJob(JobDefOf.Wait, TradeTimeout);
+            int id = job.loadID;
+            pawn.jobs.StartJob(job, JobCondition.InterruptForced, cancelBusyStances: false);
+            return id;
+        }
+
+        private static bool Waiting(Pawn pawn, int id) =>
+            pawn?.Spawned == true && pawn.CurJobDef == JobDefOf.Wait && pawn.CurJob.loadID == id;
+
+        private static void Release(Pawn pawn, int id)
+        {
+            if (Waiting(pawn, id))
+                pawn.jobs.EndCurrentJob(JobCondition.Succeeded, startNewJob: false);
+        }
+
+        private static bool Interrupted(Pawn pawn) =>
+            pawn.DestroyedOrNull() || pawn.Dead || pawn.Downed || pawn.Drafted || pawn.InMentalState || pawn.IsPrisoner ||
+            pawn.Spawned && (pawn.needs?.food?.CurCategory >= HungerCategory.UrgentlyHungry ||
+                             pawn.needs?.rest?.CurCategory >= RestCategory.VeryTired ||
+                             pawn.Position.GetDangerFor(pawn, pawn.Map) == Danger.Deadly);
+
+        private static bool Leaving(Pawn pawn)
+        {
+            var lord = pawn.GetLord();
+            return lord?.CurLordToil is LordToil_ExitMap or LordToil_ExitMapAndEscortCarriers or LordToil_ExitMapTraderFighting ||
+                lord?.LordJob is LordJob_VisitColony visit && visit.exitSubgraph?.lordToils.Contains(lord.CurLordToil) == true;
+        }
+
+        private void Renew() => idleDeadline = Find.TickManager.TicksGame + TradeTimeout;
 
         public bool ShouldCancel()
         {
-            if (!trader.CanTradeNow)
+            if (idleDeadline < 0) Renew();
+            if (!IsSessionValid || Persistent.TradeTerms.Expired(Find.TickManager.TicksGame, idleDeadline,
+                    negotiatorWait < 0 ? null : playerNegotiator.CurJob?.startTick, TradeTimeout) ||
+                Interrupted(playerNegotiator) || playerNegotiator.Faction != owner ||
+                !trader.CanTradeNow || !giftsOnly && !playerNegotiator.CanTradeWith(trader.Faction, trader.TraderKind))
                 return true;
 
-            if (trader is Pawn traderPawn)
-            {
-                if (!traderPawn.Spawned || !playerNegotiator.Spawned)
-                    return true;
-                return traderPawn.Position.DistanceToSquared(playerNegotiator.Position) > 2 * 2;
-            }
-
-            if (trader is Settlement traderBase)
+            if (negotiatorWait < 0)
             {
                 var caravan = playerNegotiator.GetCaravan();
-                if (caravan == null)
-                    return true;
-
-                if (CaravanVisitUtility.SettlementVisitedNow(caravan) != traderBase)
-                    return true;
+                if (caravan == null || !caravan.Spawned || caravan.Faction != owner) return true;
+                if (trader is not Settlement settlement) return false;
+                if (!giftsOnly) return CaravanVisitUtility.SettlementVisitedNow(caravan) != settlement;
+                return caravan.pather.Moving || caravan.Tile != settlement.Tile ||
+                    !CaravanArrivalAction_OfferGifts.CanOfferGiftsTo(caravan, settlement);
             }
 
-            return false;
+            if (!Waiting(playerNegotiator, negotiatorWait) || !Find.Maps.Contains(Map))
+                return true;
+
+            if (trader is Pawn pawn)
+                return Interrupted(pawn) || pawn.mindState.traderDismissed || Leaving(pawn) ||
+                    !Waiting(pawn, traderWait) || pawn.Map != Map ||
+                    pawn.Position.DistanceToSquared(playerNegotiator.Position) > 4;
+
+            if (trader is TradeShip ship && (ship.Map != Map || !Map.passingShipManager.passingShips.Contains(ship) || console == null))
+                return true;
+
+            return console != null && (!console.Spawned || console.Map != Map || console.Faction != owner ||
+                !console.CanUseCommsNow || console.InteractionCell != playerNegotiator.Position ||
+                !playerNegotiator.health.capacities.CapableOf(PawnCapacityDefOf.Talking));
         }
 
         [SyncMethod]
-        public void TryExecute()
+        public void TryExecute(int[] quote)
         {
-            bool executed = false;
+            if (ShouldCancel())
+            {
+                Multiplayer.WorldComp.RemoveTradeSession(this);
+                return;
+            }
 
             try
             {
                 SetTradeSession(this);
-
-                deal.recacheColony = true;
-                deal.recacheTrader = true;
-                deal.Recache();
-
-                executed = deal.TryExecute(out bool traded);
+                deal.RebuildStock(executing: true);
+                if (!Persistent.TradeTerms.Matches(quote, deal.Quote()))
+                {
+                    if (TickPatch.currentExecutingCmdIssuedBySelf) ShowChangedOffer();
+                    return;
+                }
+                if (deal.TryExecute(out bool traded))
+                {
+                    if (traded) playerNegotiator.GetCaravan()?.RecacheInventory();
+                    Multiplayer.WorldComp.RemoveTradeSession(this);
+                }
             }
             finally
             {
                 SetTradeSession(null);
             }
-
-            if (executed)
-                Multiplayer.WorldComp.RemoveTradeSession(this);
         }
 
         [SyncMethod]
         public void Reset()
         {
-            deal.tradeables.ForEach(t => t.countToTransfer = 0);
-            deal.uiShouldReset = UIShouldReset.Silent;
+            if (ShouldCancel()) return;
+            Renew();
+            Persistent.MpTransferableReference.Discard(this);
+            deal.tradeables.ForEach(t => t.ForceTo(0));
+            deal.revision++;
         }
 
         [SyncMethod]
         public void ToggleGiftMode()
         {
+            if (giftsOnly || trader.TradeCurrency == TradeCurrency.Favor || ShouldCancel()) return;
             giftMode = !giftMode;
-            deal.tradeables.ForEach(t => t.countToTransfer = 0);
-            deal.uiShouldReset = UIShouldReset.Silent;
+            Reset();
+            try
+            {
+                SetTradeSession(this);
+                deal.Recache();
+            }
+            finally { SetTradeSession(null); }
         }
 
-        public static void SetTradeSession(MpTradeSession session)
+        public static void SetTradeSession(MpTradeSession session) => SetContext(session, null);
+
+        internal static void SetPreview(MpTradeDeal preview) => SetContext(preview.session, preview);
+
+        private static void SetContext(MpTradeSession session, MpTradeDeal preview)
         {
-            SyncSessionWithTransferablesMarker.DrawnSessionWithTransferables = session;
+            SyncSessionWithTransferablesMarker.DrawnSessionWithTransferables = preview == null ? session : null;
             current = session;
             TradeSession.trader = session?.trader;
             TradeSession.playerNegotiator = session?.playerNegotiator;
             TradeSession.giftMode = session?.giftMode ?? false;
-            TradeSession.deal = session?.deal;
+            TradeSession.deal = preview ?? session?.deal;
         }
 
         public void OpenWindow(bool sound = true)
         {
+            if (!Visible) return;
             int tab = Multiplayer.WorldComp.trading.IndexOf(this);
+            if (tab < 0) return;
             if (Find.WindowStack.IsOpen<TradingWindow>())
             {
                 Find.WindowStack.WindowOfType<TradingWindow>().selectedTab = tab;
@@ -191,19 +288,32 @@ namespace Multiplayer.Client
 
         public void CloseWindow(bool sound = true)
         {
-            int tab = Multiplayer.WorldComp.trading.IndexOf(this);
-            if (Find.WindowStack.IsOpen<TradingWindow>())
-            {
+            if (Visible && Find.WindowStack.WindowOfType<TradingWindow>()?.Selected == this)
                 Find.WindowStack.TryRemove(typeof(TradingWindow), doCloseSound: sound);
-            }
         }
 
         public void Tick()
         {
-            if (playerNegotiator.Spawned) return;
+            var map = Map;
+            map.PushFaction(owner);
+            try
+            {
+                if (ShouldCancel())
+                {
+                    Multiplayer.WorldComp.RemoveTradeSession(this);
+                    return;
+                }
 
-            if (ShouldCancel())
-                Multiplayer.WorldComp.sessionManager.RemoveSession(this);
+                int tick = Find.TickManager.TicksGame;
+                if (!Persistent.TradeTerms.RefreshDue(tick, lastRefresh, deal.ShouldRecache)) return;
+                SetTradeSession(this);
+                try { deal.Recache(); }
+                finally { SetTradeSession(null); }
+            }
+            finally
+            {
+                map.PopFaction();
+            }
         }
 
         public override void ExposeData()
@@ -215,47 +325,54 @@ namespace Multiplayer.Client
             this.trader = (ITrader)trader;
 
             Scribe_References.Look(ref playerNegotiator, "playerNegotiator");
+            Scribe_References.Look(ref owner, "owner");
+            Scribe_References.Look(ref console, "console");
+            Scribe_Values.Look(ref negotiatorWait, "negotiatorWait", -1);
+            Scribe_Values.Look(ref traderWait, "traderWait", -1);
+            Scribe_Values.Look(ref idleDeadline, "idleDeadline", -1);
+            Scribe_Values.Look(ref lastRefresh, "lastRefresh", -1);
             Scribe_Values.Look(ref giftMode, "giftMode");
             Scribe_Values.Look(ref giftsOnly, "giftsOnly");
 
             Scribe_Deep.Look(ref deal, "tradeDeal", this);
 
-            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            if (Scribe.mode == LoadSaveMode.PostLoadInit && IsSessionValid)
                 Multiplayer.WorldComp.trading.AddDistinct(this);
         }
 
         public Transferable GetTransferableByThingId(int thingId)
         {
-            for (int i = 0; i < deal.tradeables.Count; i++)
-            {
-                Tradeable tr = deal.tradeables[i];
-                if (tr.FirstThingColony?.thingIDNumber == thingId)
-                    return tr;
-                if (tr.FirstThingTrader?.thingIDNumber == thingId)
-                    return tr;
-            }
-
-            return null;
+            return deal.tradeables.Find(t => t.thingsColony.Any(x => x.thingIDNumber == thingId) ||
+                t.thingsTrader.Any(x => x.thingIDNumber == thingId));
         }
 
         public void Notify_CountChanged(Transferable tr)
         {
-            deal.caravanDirty = true;
+            if (tr is not Tradeable row || ShouldCancel()) return;
+            Renew();
+            SetTradeSession(this);
+            try
+            {
+                int count = row.Interactive && row.TraderWillTrade ? row.ClampAmount(row.CountToTransfer) : 0;
+                if (count == row.CountToTransfer) return;
+                row.ForceTo(count);
+                Persistent.MpTransferableReference.Discard(this, t => t == row);
+            }
+            finally { SetTradeSession(null); }
         }
 
-        public override bool IsCurrentlyPausing(Map map) => map == Map;
+        public override bool IsCurrentlyPausing(Map map) => trader is Caravan && map == Map;
 
         public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
         {
-            if (playerNegotiator?.Map != entry.map)
+            if (!Visible || playerNegotiator?.Map != entry.map)
                 return null;
 
             return new FloatMenuOption("MpTradingSession".Translate(), () =>
             {
                 SwitchToMapOrWorld(entry.map);
                 CameraJumper.TryJumpAndSelect(playerNegotiator);
-                Find.WindowStack.Add(new TradingWindow()
-                    { selectedTab = Multiplayer.WorldComp.trading.IndexOf(this) });
+                OpenWindow();
             });
         }
 
@@ -263,7 +380,11 @@ namespace Multiplayer.Client
 
         public override void PostRemoveSession()
         {
+            Persistent.MpTransferableReference.Discard(this);
+            Release(playerNegotiator, negotiatorWait);
+            Release(trader as Pawn, traderWait);
             var index = Multiplayer.WorldComp.trading.IndexOf(this);
+            if (index < 0) return;
             Multiplayer.WorldComp.trading.RemoveAt(index);
             Find.WindowStack?.WindowOfType<TradingWindow>()?.Notify_RemovedSession(index);
         }
@@ -274,16 +395,12 @@ namespace Multiplayer.Client
     {
         public MpTradeSession session;
 
-        private static HashSet<Thing> newThings = new HashSet<Thing>();
-        private static HashSet<Thing> oldThings = new HashSet<Thing>();
-
-        public UIShouldReset uiShouldReset;
+        internal int revision;
 
         public HashSet<Thing> recacheThings = new HashSet<Thing>();
         public bool recacheColony;
         public bool recacheTrader;
         public bool ShouldRecache => recacheColony || recacheTrader || recacheThings.Count > 0;
-        public bool caravanDirty;
 
         public Thing permanentSilver;
 
@@ -292,141 +409,136 @@ namespace Multiplayer.Client
             this.session = session;
         }
 
-        public void Recache()
+        private static readonly MethodInfo clone = AccessTools.Method(typeof(object), "MemberwiseClone");
+
+        internal MpTradeDeal CreatePreview()
         {
-            if (recacheColony)
-                CheckAddRemoveColony();
+            // Dialog_Trade writes currency and initializes prices even on a repaint.
+            var view = (MpTradeDeal)MemberwiseClone();
+            view.tradeables = new List<Tradeable>(tradeables.Count);
+            view.cannotSellReasons = new List<string>(cannotSellReasons);
+            view.recacheThings = new HashSet<Thing>();
+            foreach (var row in tradeables)
+            {
+                var copy = (Tradeable)clone.Invoke(row, null);
+                copy.thingsColony = new List<Thing>(row.thingsColony);
+                copy.thingsTrader = new List<Thing>(row.thingsTrader);
+                view.tradeables.Add(copy);
+            }
+            return view;
+        }
 
-            if (recacheTrader)
-                CheckAddRemoveTrader();
+        public void Recache() => RebuildStock(executing: false);
 
-            if (recacheThings.Count > 0)
-                CheckReassign();
+        internal void RebuildStock(bool executing)
+        {
+            session.lastRefresh = Find.TickManager.TicksGame;
+            var previous = tradeables;
+            tradeables = new List<Tradeable>();
+            cannotSellReasons.Clear();
+            if (!session.giftMode)
+                AddToTradeables(permanentSilver, Transactor.Trader);
+            AddAllTradeables();
 
+            var rows = new Dictionary<Thing, Tradeable>();
+            foreach (var row in tradeables)
+            {
+                bool Invalid(Thing t) => t.DestroyedOrNull() || t != permanentSilver && t.stackCount <= 0 || !rows.TryAdd(t, row);
+                row.thingsColony.RemoveAll(Invalid);
+                row.thingsTrader.RemoveAll(Invalid);
+            }
+            tradeables.RemoveAll(t => t.IsThing && t.thingsColony.Count + t.thingsTrader.Count == 0);
+
+            // Match on the side supplying the goods. A split row must never inherit the same order twice.
+            foreach (var old in previous)
+            {
+                if (!old.IsThing || old.CountToTransfer == 0) continue;
+                var source = old.CountToTransferToSource > 0 ? old.thingsTrader : old.thingsColony;
+                foreach (var thing in source)
+                {
+                    if (thing == null || !rows.TryGetValue(thing, out var row)) continue;
+                    var current = old.CountToTransferToSource > 0 ? row.thingsTrader : row.thingsColony;
+                    if (!current.Contains(thing)) continue;
+                    if (row.Interactive && row.TraderWillTrade && row.CountToTransfer == 0)
+                    {
+                        int count = row.ClampAmount(old.CountToTransfer);
+                        if (row is Tradeable_Pawn && !source.Take(System.Math.Abs(count)).SequenceEqual(current.Take(System.Math.Abs(count))))
+                            break;
+                        row.ForceTo(count);
+                    }
+                    break;
+                }
+            }
+
+            // Keep the objects watched by the count editor, but never their cached prices.
+            var reuse = new Dictionary<Thing, Tradeable>();
+            foreach (var old in previous)
+                if ((old.FirstThingTrader ?? old.FirstThingColony) is { } first)
+                    reuse[first] = old;
+            for (int i = 0; i < tradeables.Count; ++i)
+            {
+                var row = tradeables[i];
+                if ((row.FirstThingTrader ?? row.FirstThingColony) is not { } first ||
+                    !reuse.TryGetValue(first, out var old) || old.GetType() != row.GetType()) continue;
+                old.thingsColony = row.thingsColony;
+                old.thingsTrader = row.thingsTrader;
+                if (old.CountToTransfer != row.CountToTransfer) old.ForceTo(row.CountToTransfer);
+                tradeables[i] = old;
+            }
+
+            Persistent.MpTransferableReference.Discard(session, t => !tradeables.Contains(t));
+            // Vanilla prices are lazy. Execution must price the fresh stock on every peer.
+            foreach (var row in tradeables)
+            {
+                if (!row.IsThing) continue;
+                row.pricePlayerBuy = row.pricePlayerSell = -1f;
+                row.priceGain_DrugBonus = row.priceGain_AnimalProduceBonus = 0;
+                if (executing || row.CountToTransfer != 0) row.InitPriceDataIfNeeded();
+            }
             UpdateCurrencyCount();
-
-            uiShouldReset = UIShouldReset.Full;
+            revision++;
             recacheThings.Clear();
-            recacheColony = false;
-            recacheTrader = false;
+            recacheColony = recacheTrader = false;
         }
 
-        private void CheckAddRemoveColony()
+        public int[] Quote()
         {
-            foreach (Thing t in session.trader.ColonyThingsWillingToBuy(session.playerNegotiator))
-                newThings.Add(t);
-
-            for (int i = tradeables.Count - 1; i >= 0; i--)
+            var quote = new List<int> { session.giftMode ? 1 : 0 };
+            if (session.giftMode)
+                quote.Add(FactionGiftUtility.GetGoodwillChange(tradeables, session.trader.Faction));
+            else
             {
-                Tradeable tradeable = tradeables[i];
-                int toRemove = 0;
-
-                for (int j = tradeable.thingsColony.Count - 1; j >= 0; j--)
-                {
-                    Thing thingColony = tradeable.thingsColony[j];
-                    if (!newThings.Contains(thingColony))
-                        toRemove++;
-                    else
-                        oldThings.Add(thingColony);
-                }
-
-                if (toRemove == 0) continue;
-
-                if (toRemove == tradeable.thingsColony.Count + tradeable.thingsTrader.Count)
-                    tradeables.RemoveAt(i);
-                else
-                    tradeable.thingsColony.RemoveAll(t => !newThings.Contains(t));
+                var currency = CurrencyTradeable;
+                quote.Add(currency.CountToTransfer);
+                // Vanilla allows explicitly confirming a sale for less than its full price.
+                quote.Add(currency.ClampAmount(currency.CountToTransfer));
             }
-
-            foreach (Thing newThing in newThings)
-                if (!oldThings.Contains(newThing))
-                    AddToTradeables(newThing, Transactor.Colony);
-
-            newThings.Clear();
-            oldThings.Clear();
-        }
-
-        private void CheckAddRemoveTrader()
-        {
-            newThings.Add(permanentSilver);
-
-            foreach (Thing t in session.trader.Goods)
-                newThings.Add(t);
-
-            for (int i = tradeables.Count - 1; i >= 0; i--)
+            foreach (var row in tradeables)
             {
-                Tradeable tradeable = tradeables[i];
-                int toRemove = 0;
-
-                for (int j = tradeable.thingsTrader.Count - 1; j >= 0; j--)
-                {
-                    Thing thingTrader = tradeable.thingsTrader[j];
-                    if (!newThings.Contains(thingTrader))
-                        toRemove++;
-                    else
-                        oldThings.Add(thingTrader);
-                }
-
-                if (toRemove == 0) continue;
-
-                if (toRemove == tradeable.thingsColony.Count + tradeable.thingsTrader.Count)
-                    tradeables.RemoveAt(i);
-                else
-                    tradeable.thingsTrader.RemoveAll(t => !newThings.Contains(t));
+                if (row.CountToTransfer == 0 || !row.Interactive) continue;
+                var buying = row.CountToTransferToSource > 0;
+                var source = buying ? row.thingsTrader : row.thingsColony;
+                quote.Add(row.CountToTransfer);
+                if (!Persistent.LiveTransferables.Append(quote, source,
+                        buying ? row.CountToTransferToSource : row.CountToTransferToDestination)) return null;
             }
-
-            foreach (Thing newThing in newThings)
-                if (!oldThings.Contains(newThing))
-                    AddToTradeables(newThing, Transactor.Trader);
-
-            newThings.Clear();
-            oldThings.Clear();
-        }
-
-        private void CheckReassign()
-        {
-            for (int i = tradeables.Count - 1; i >= 0; i--)
-            {
-                Tradeable tradeable = tradeables[i];
-
-                CheckReassign(tradeable, Transactor.Colony);
-                CheckReassign(tradeable, Transactor.Trader);
-
-                if (recacheThings.Count == 0) break;
-            }
-        }
-
-        private void CheckReassign(Tradeable tradeable, Transactor side)
-        {
-            List<Thing> things = side == Transactor.Colony ? tradeable.thingsColony : tradeable.thingsTrader;
-
-            for (int j = things.Count - 1; j >= 1; j--)
-            {
-                Thing thing = things[j];
-                TransferAsOneMode mode = tradeable.TraderWillTrade ? TransferAsOneMode.Normal : TransferAsOneMode.InactiveTradeable;
-
-                if (recacheThings.Contains(thing))
-                {
-                    if (!TransferableUtility.TransferAsOne(tradeable.AnyThing, thing, mode))
-                        things.RemoveAt(j);
-                    else
-                        AddToTradeables(thing, side);
-                }
-            }
+            return quote.ToArray();
         }
 
         public void ExposeData()
         {
+            bool dirty = ShouldRecache;
+            Scribe_Values.Look(ref dirty, "dirty");
+            if (Scribe.mode == LoadSaveMode.LoadingVars) recacheColony = dirty;
             Scribe_Deep.Look(ref permanentSilver, "permanentSilver");
+            if (Scribe.mode == LoadSaveMode.Saving)
+            {
+                if (tradeables.RemoveAll(t => t.IsThing && t.thingsColony.All(x => x.Destroyed) && t.thingsTrader.All(x => x.Destroyed)) > 0)
+                    Persistent.MpTransferableReference.Discard(session, t => !tradeables.Contains(t));
+                revision++;
+            }
             Scribe_Collections.Look(ref tradeables, "tradeables", LookMode.Deep);
         }
-    }
-
-    public enum UIShouldReset
-    {
-        None,
-        Silent,
-        Full
     }
 
     [HarmonyPatch(typeof(TradeDeal), nameof(TradeDeal.Reset))]
@@ -457,20 +569,16 @@ namespace Multiplayer.Client
         {
             if (Multiplayer.ExecutingCmds || Multiplayer.Ticking)
             {
-                MpTradeSession trade = MpTradeSession.TryCreate(trader, playerNegotiator, giftsOnly);
-
-                if (trade != null)
-                {
-                    if (playerNegotiator.Map == Find.CurrentMap && playerNegotiator.CurJob.loadID == SyncMethods.tradeJobStartedByMe)
-                    {
-                        SyncMethods.tradeJobStartedByMe = -1;
-                        trade.OpenWindow();
-                    }
-                    else if (trader is Settlement && Find.World.renderer.wantedMode == WorldRenderMode.Planet)
-                    {
-                        trade.OpenWindow();
-                    }
-                }
+                bool requested = playerNegotiator.CurJob?.loadID == SyncMethods.tradeJobStartedByMe ||
+                    trader is Settlement && TickPatch.currentExecutingCmdIssuedBySelf;
+                if (requested) SyncMethods.tradeJobStartedByMe = -1;
+                var trade = MpTradeSession.TryCreate(trader, playerNegotiator, giftsOnly);
+                if (requested && trade == null)
+                    MpTradeSession.ShowBusy();
+                else if (trade != null && (requested && playerNegotiator.Map == Find.CurrentMap ||
+                    trader is Settlement && Find.World.renderer.wantedMode == WorldRenderMode.Planet &&
+                    playerNegotiator.Faction == Multiplayer.RealPlayerFaction))
+                    trade.OpenWindow();
 
                 return false;
             }
@@ -521,7 +629,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(Reachability __instance)
         {
-            if (Multiplayer.Client != null)
+            if (Multiplayer.Ticking || Multiplayer.ExecutingCmds)
                 Multiplayer.WorldComp.DirtyColonyTradeForMap(__instance.map);
         }
     }
@@ -531,7 +639,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(Area_Home __instance)
         {
-            if (Multiplayer.Client != null)
+            if (Multiplayer.Ticking || Multiplayer.ExecutingCmds)
                 Multiplayer.WorldComp.DirtyColonyTradeForMap(__instance.Map);
         }
     }
@@ -548,7 +656,7 @@ namespace Multiplayer.Client
         }
         static void Postfix(HaulDestinationManager __instance)
         {
-            if (Multiplayer.Client != null)
+            if (Multiplayer.Ticking || Multiplayer.ExecutingCmds)
                 Multiplayer.WorldComp.DirtyColonyTradeForMap(__instance.map);
         }
     }
@@ -558,7 +666,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(CompRottable __instance)
         {
-            if (Multiplayer.Client == null) return;
+            if (!Multiplayer.Ticking && !Multiplayer.ExecutingCmds) return;
             Multiplayer.WorldComp.DirtyColonyTradeForMap(__instance.parent.Map);
         }
     }
@@ -573,7 +681,7 @@ namespace Multiplayer.Client
         }
         static void Postfix(ListerThings __instance, Thing t)
         {
-            if (Multiplayer.Client == null) return;
+            if (!Multiplayer.Ticking && !Multiplayer.ExecutingCmds) return;
             if (t.def.category == ThingCategory.Item && ListerThings.EverListable(t.def, __instance.use))
                 Multiplayer.WorldComp.DirtyColonyTradeForMap(t.Map);
         }
@@ -589,7 +697,7 @@ namespace Multiplayer.Client
         }
         static void Postfix(Pawn_HealthTracker __instance)
         {
-            if (Multiplayer.Client != null)
+            if (Multiplayer.Ticking || Multiplayer.ExecutingCmds)
                 Multiplayer.WorldComp.DirtyColonyTradeForMap(__instance.pawn.Map);
         }
     }
@@ -600,9 +708,9 @@ namespace Multiplayer.Client
     {
         static void Postfix(CompPowerTrader __instance, bool value)
         {
-            if (Multiplayer.Client == null) return;
+            if (!Multiplayer.Ticking && !Multiplayer.ExecutingCmds) return;
             if (__instance.parent is not Building_OrbitalTradeBeacon) return;
-            if (value == __instance.powerOnInt) return;
+            if (value != __instance.powerOnInt) return;
             if (!Multiplayer.WorldComp.trading.Any(t => t.trader is TradeShip)) return;
 
             // For trade ships
@@ -616,7 +724,7 @@ namespace Multiplayer.Client
     {
         static void Prefix(Thing __instance, int value, ref bool __state)
         {
-            if (Multiplayer.Client == null) return;
+            if (!Multiplayer.Ticking && !Multiplayer.ExecutingCmds) return;
             __state = __instance.def.category == ThingCategory.Item && value != __instance.hitPointsInt;
         }
 
@@ -638,7 +746,7 @@ namespace Multiplayer.Client
         }
         static void Postfix(ThingOwner __instance)
         {
-            if (Multiplayer.Client == null) return;
+            if (!Multiplayer.Ticking && !Multiplayer.ExecutingCmds) return;
 
             if (__instance.owner is Pawn_InventoryTracker inv)
             {
@@ -675,7 +783,7 @@ namespace Multiplayer.Client
         }
         static void Postfix(Lord __instance)
         {
-            if (Multiplayer.Client == null) return;
+            if (!Multiplayer.Ticking && !Multiplayer.ExecutingCmds) return;
 
             if (__instance.LordJob is LordJob_TradeWithColony)
             {
@@ -701,7 +809,7 @@ namespace Multiplayer.Client
         }
         static void Postfix(MentalStateHandler __instance)
         {
-            if (Multiplayer.Client == null) return;
+            if (!Multiplayer.Ticking && !Multiplayer.ExecutingCmds) return;
 
             // Pawns in a mental state can't be sold
             Multiplayer.WorldComp.DirtyColonyTradeForMap(__instance.pawn.Map);
@@ -713,7 +821,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(JobDriver __instance)
         {
-            if (Multiplayer.Client == null) return;
+            if (!Multiplayer.Ticking && !Multiplayer.ExecutingCmds) return;
 
             if (__instance.job.exitMapOnArrival)
             {
@@ -737,7 +845,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(MapPawns __instance)
         {
-            if (Multiplayer.Client == null) return;
+            if (!Multiplayer.Ticking && !Multiplayer.ExecutingCmds) return;
             Multiplayer.WorldComp.DirtyColonyTradeForMap(__instance.map);
         }
     }
@@ -747,7 +855,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(Pawn_AgeTracker __instance)
         {
-            if (Multiplayer.Client == null) return;
+            if (!Multiplayer.Ticking && !Multiplayer.ExecutingCmds) return;
             if (!__instance.pawn.Spawned) return;
 
             Multiplayer.WorldComp.DirtyTradeForSpawnedThing(__instance.pawn);
@@ -764,7 +872,7 @@ namespace Multiplayer.Client
 
         static void Postfix(Pawn_AgeTracker __instance, int __state)
         {
-            if (Multiplayer.Client == null) return;
+            if (!Multiplayer.Ticking && !Multiplayer.ExecutingCmds) return;
             if (__state == __instance.AgeBiologicalYears) return;
 
             // todo?
@@ -799,7 +907,7 @@ namespace Multiplayer.Client
         // todo actually handle this
         static void Postfix(Thing t, ref bool __result, ref string reason)
         {
-            if (Multiplayer.Client == null) return;
+            if (!Multiplayer.Ticking && !Multiplayer.ExecutingCmds) return;
 
             //__result = t.Spawned;
             //reason = null;

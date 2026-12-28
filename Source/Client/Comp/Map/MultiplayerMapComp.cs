@@ -42,6 +42,7 @@ namespace Multiplayer.Client
 
         public CaravanFormingSession CreateCaravanFormingSession(Faction faction, bool reform, Action onClosed, bool mapAboutToBeRemoved, IntVec3? meetingSpot = null)
         {
+            if (reform && !mapAboutToBeRemoved && !CaravanFormingSession.CanReform(map, faction)) return null;
             var caravanForming = sessionManager.GetFirstOfType<CaravanFormingSession>(s => s.faction == faction);
             if (caravanForming == null)
             {
@@ -306,20 +307,6 @@ namespace Multiplayer.Client
         }
     }
 
-    [HarmonyPatch(typeof(MapInterface), nameof(MapInterface.Notify_SwitchedMap))]
-    static class HandleMissingDialogsGameStart
-    {
-        static void Prefix()
-        {
-            if (Multiplayer.Client == null) return;
-
-            // Trading window on resume save
-            if (!Multiplayer.WorldComp.trading.NullOrEmpty()) return;
-            // playerNegotiator == null can only happen during loading? Is this a resuming check?
-            Multiplayer.WorldComp.trading.FirstOrDefault(t => t.playerNegotiator == null)?.OpenWindow();
-        }
-    }
-
     [HarmonyPatch(typeof(WorldInterface), nameof(WorldInterface.WorldInterfaceUpdate))]
     static class HandleDialogsOnWorldRender
     {
@@ -330,7 +317,7 @@ namespace Multiplayer.Client
             if (Find.World.renderer.wantedMode == WorldRenderMode.Planet)
             {
                 // Hide trading window for map trades
-                if (Multiplayer.WorldComp.trading.All(t => t.playerNegotiator?.Map != null))
+                if (Multiplayer.WorldComp.trading.All(t => !t.Visible || t.playerNegotiator?.Map != null))
                 {
                     if (Find.WindowStack.IsOpen(typeof(TradingWindow)))
                         Find.WindowStack.TryRemove(typeof(TradingWindow), doCloseSound: false);

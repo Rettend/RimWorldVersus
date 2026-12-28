@@ -57,7 +57,7 @@ internal static class CancelColonySessions
     internal static FloatMenuOption HostOption(Session session)
     {
         var (owner, label) = Describe(session);
-        if (label == null || owner == null) return null;
+        if (label == null || owner == null || session is MpTradeSession { Visible: false }) return null;
         var name = session is MapPortalSession portal ? label.Translate(portal.portal.Label) : label.Translate();
         int id = session.SessionId;
         return new FloatMenuOption($"{"CancelButton".Translate()}: {owner.Name} — {name}", () => CancelOne(id));

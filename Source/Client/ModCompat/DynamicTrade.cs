@@ -19,7 +19,7 @@ internal static class DynamicTrade
     private sealed class View(MpTradeSession session, Window window)
     {
         internal Dialog_Trade Dialog;
-        internal bool Gift;
+        internal MpTradeDeal Preview;
         internal int[] Quote;
         internal readonly Dictionary<Tradeable, int> Counts = new();
         internal readonly MpTradeSession Session = session;
@@ -33,8 +33,6 @@ internal static class DynamicTrade
     private static FieldInfo caravan, rows, notifications, enabled, expression;
     private static Game preferenceGame;
     private static string preferencePath;
-    private static MethodInfo execute, edit, quote;
-    private static FieldInfo valid;
 
     private static void LoadPreferences()
     {
@@ -92,6 +90,11 @@ internal static class DynamicTrade
         notifications.SetValue(null, Activator.CreateInstance(notifications.FieldType));
     }
 
+    private static void Removed(TradingWindow __instance, int __0)
+    {
+        if (__instance.selectedTab == __0) Release();
+    }
+
     private static void Release()
     {
         if (active == null) return;
@@ -116,15 +119,6 @@ internal static class DynamicTrade
     {
         const string type = "DynamicTradeInterface.UserInterface.Window_DynamicTrade";
         var plan = new ModPatches(assembly, typeof(DynamicTrade));
-        // The live-session branch submits a quoted preview instead of the shared deal.
-        execute = typeof(MpTradeSession).GetMethod(nameof(MpTradeSession.TryExecute)) ?? throw new MissingMethodException("TryExecute");
-        if (execute.GetParameters().Length != 0)
-        {
-            edit = AccessTools.DeclaredMethod(typeof(TradingWindow), "Edit", [typeof(Tradeable)]) ?? throw new MissingMethodException("Edit");
-            quote = typeof(MpTradeDeal).GetMethod("Quote") ?? throw new MissingMethodException("Quote");
-            valid = Field(typeof(TradingWindow), "validCounts");
-            if (!TransferEdits.Available) throw new MissingMethodException("FlushSession");
-        }
         constructor = assembly.GetType(type, true).GetConstructor([typeof(bool)]) ?? throw new MissingMethodException(type);
         refresh = plan.Method(type, "RefreshData", "Void()");
         refreshUI = plan.Method(type, "RefreshUI", "Void()");
@@ -144,7 +138,7 @@ internal static class DynamicTrade
         plan.Native(typeof(Current), "set_Game", nameof(Changed));
         plan.Native(typeof(Multiplayer), nameof(Multiplayer.StopMultiplayer), nameof(Disconnect));
         plan.Native(typeof(Window), nameof(Window.PostClose), nameof(Closed));
-        plan.Native(typeof(TradingWindow), nameof(TradingWindow.Notify_RemovedSession), nameof(Release));
+        plan.Native(typeof(TradingWindow), nameof(TradingWindow.Notify_RemovedSession), nameof(Removed));
         plan.Method(type, "PreClose", "Void()");
         plan.Method(type, "PostClose", "Void()");
         plan.Method(type, "PreOpen", "Void()");
@@ -197,17 +191,11 @@ internal static class DynamicTrade
         if (SinglePlayer() || TradingWindow.drawingTrade == null || session == null ||
             session.NegotiatorFaction != Multiplayer.RealPlayerFaction || !Multiplayer.ShouldSync) return true;
 
-        var deal = TradeSession.deal;
+        var deal = TradingWindow.drawingTrade.preview;
         var currency = deal.CurrencyTradeable;
-        int original = currency?.CountToTransfer ?? 0;
         Rand.PushState();
-        if (edit == null) SyncFieldUtil.FieldWatchPrefix();
         try
         {
-            if (edit == null)
-                foreach (var row in deal.AllTradeables)
-                    if (row != currency || session.giftMode)
-                        SyncFields.SyncTradeableCount.Watch(new MpTransferableReference(session, row));
             deal.UpdateCurrencyCount();
             LoadPreferences();
             if (active?.Dialog != __instance)
@@ -215,35 +203,27 @@ internal static class DynamicTrade
                 Release();
                 var window = (Window)constructor.Invoke([session.giftsOnly]);
                 window.PreOpen();
-                active = new View(session, window) { Dialog = __instance, Gift = session.giftMode };
+                active = new View(session, window) { Dialog = __instance, Preview = deal };
             }
             var view = active;
-            if (view.Dirty || view.Gift != session.giftMode)
+            if (view.Dirty || view.Preview != deal)
             {
                 refresh.Invoke(view.Window, null);
                 var widget = caravanConstructor.Invoke([rows.GetValue(view.Window), currency]);
                 caravan.SetValue(view.Window, widget);
                 initialize.Invoke(widget, null);
                 refreshUI.Invoke(view.Window, null);
-                view.Gift = session.giftMode;
+                view.Preview = deal;
                 view.Dirty = false;
             }
             view.Window.windowRect = __0;
-            if (edit != null)
-            {
-                view.Counts.Clear();
-                foreach (var row in deal.AllTradeables)
-                    if (row != currency || session.giftMode) view.Counts.Add(row, row.CountToTransfer);
-            }
+            view.Counts.Clear();
+            foreach (var row in deal.AllTradeables)
+                if (row.Interactive) view.Counts.Add(row, row.CountToTransfer);
             view.Window.DoWindowContents(__0);
-            if (edit != null) SendEdits(view);
+            SendEdits(view);
         }
-        finally
-        {
-            if (edit == null && currency != null && !session.giftMode) currency.CountToTransfer = original;
-            Rand.PopState();
-            if (edit == null) SyncFieldUtil.FieldWatchPostfix();
-        }
+        finally { Rand.PopState(); }
         return false;
     }
 
@@ -251,8 +231,8 @@ internal static class DynamicTrade
     {
         if (SinglePlayer()) TradeSession.giftMode = value;
         else if (MpTradeSession.current is { giftsOnly: false } session && session.giftMode != value &&
-            session.NegotiatorFaction == Multiplayer.RealPlayerFaction && Multiplayer.ShouldSync &&
-            TransferEdits.Flush(session, true)) session.ToggleGiftMode();
+            session.NegotiatorFaction == Multiplayer.RealPlayerFaction)
+            MpTransferableReference.Reset(session, session.ToggleGiftMode);
     }
 
     private static void ResetAfterToggle(TradeDeal deal)
@@ -263,8 +243,8 @@ internal static class DynamicTrade
     private static bool Reset()
     {
         if (SinglePlayer()) return true;
-        if (Multiplayer.ShouldSync && MpTradeSession.current is { } session &&
-            session.NegotiatorFaction == Multiplayer.RealPlayerFaction && TransferEdits.Flush(session, true)) session.Reset();
+        if (MpTradeSession.current is { } session && session.NegotiatorFaction == Multiplayer.RealPlayerFaction)
+            MpTransferableReference.Reset(session, session.Reset);
         return false;
     }
 
@@ -279,17 +259,17 @@ internal static class DynamicTrade
     private static void SendEdits(View view)
     {
         foreach (var (row, count) in view.Counts)
-            if (row.CountToTransfer != count) edit.Invoke(TradingWindow.drawingTrade, [row]);
+            if (row.CountToTransfer != count) TradingWindow.drawingTrade.Edit(row);
         view.Counts.Clear();
     }
 
     private static bool Confirm(Window __instance)
     {
-        if (SinglePlayer() || edit == null) return true;
+        if (SinglePlayer()) return true;
         if (active?.Window != __instance || TradingWindow.drawingTrade is not { } window) return false;
         SendEdits(active);
-        TradeSession.deal.UpdateCurrencyCount();
-        active.Quote = (bool)valid.GetValue(window) ? (int[])quote.Invoke(TradeSession.deal, null) : null;
+        window.preview.UpdateCurrencyCount();
+        active.Quote = window.CaptureQuote();
         return active.Quote != null;
     }
 
@@ -297,14 +277,12 @@ internal static class DynamicTrade
     {
         if (SinglePlayer()) return true;
         // A confirmation can outlive the session and its selected tab.
-        if (!Multiplayer.ShouldSync) return false;
-        if (active?.Window == __instance && active.Session.NegotiatorFaction == Multiplayer.RealPlayerFaction &&
-            Multiplayer.WorldComp.trading.Contains(active.Session) && TransferEdits.Flush(active.Session, false))
-        {
-            if (edit == null) execute.Invoke(active.Session, null);
-            else if (active.Quote != null) execute.Invoke(active.Session, [active.Quote]);
-            active.Quote = null;
-        }
+        if (active?.Window != __instance || active.Quote is not { } quote) return false;
+        active.Quote = null;
+        var session = active.Session;
+        if (session.Visible && Find.WindowStack.WindowOfType<TradingWindow>()?.Selected == session &&
+            SyncFieldUtil.FlushSession(session))
+            session.TryExecute(quote);
         return false;
     }
 }

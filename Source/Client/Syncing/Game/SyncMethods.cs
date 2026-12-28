@@ -680,8 +680,14 @@ namespace Multiplayer.Client
         public static int stylingStationJobStartedByMe = -1;
 
         [MpPrefix(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.TryTakeOrderedJob))]
-        static void TryTakeOrderedJob_Prefix(Job job)
+        static bool TryTakeOrderedJob_Prefix(Job job)
         {
+            if (Multiplayer.ExecutingCmds && MpTradeSession.TraderBusy(job))
+            {
+                if (TickPatch.currentExecutingCmdIssuedBySelf) MpTradeSession.ShowBusy();
+                return false;
+            }
+
             // If Pawn_JobTracker.TryTakeOrderedJob is synced directly, JobMaker.MakeJob for its job is called in interface code (outside of a synced method)
             // UniqueIDs assigned in the interface are always negative and specific to a client
             // This assigns the job a proper id after the code is synced and no longer in the interface (Multiplayer.ExecutingCmds is true)
@@ -691,7 +697,7 @@ namespace Multiplayer.Client
                 job.loadID = Find.UniqueIDsManager.GetNextJobID();
 
                 if (!TickPatch.currentExecutingCmdIssuedBySelf)
-                    return;
+                    return true;
 
                 if (job.def == JobDefOf.TradeWithPawn || job.def == JobDefOf.UseCommsConsole)
                     tradeJobStartedByMe = job.loadID;
@@ -699,6 +705,7 @@ namespace Multiplayer.Client
                 if (job.def == JobDefOf.OpenStylingStationDialog)
                     stylingStationJobStartedByMe = job.loadID;
             }
+            return true;
         }
 
         [MpPrefix(typeof(BillStack), nameof(BillStack.AddBill))]

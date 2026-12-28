@@ -134,6 +134,7 @@ internal static class CaravanFormation
         var session = proxy?.Session;
         if (session == null && (!Controls(lord, Multiplayer.RealPlayerFaction) ||
             lord.CurLordToil is LordToil_PrepareCaravan_Pause)) return false;
+        if (session != null && !SyncFieldUtil.FlushSession(session)) return false;
         proxy?.Close();
         Pick(map, edge, cell =>
         {

@@ -55,7 +55,12 @@ namespace Multiplayer.Client.Persistent
                     Close(false);
                     return;
                 }
-                else if (session.uiDirty)
+                if (transferables != session.transferables)
+                {
+                    transferables = session.transferables;
+                    LiveTransferables.BindWidgets(transferables, pawnsTransfer, itemsTransfer, foodAndMedicineTransfer);
+                }
+                if (session.uiDirty)
                 {
                     CountToTransferChanged();
 
@@ -147,7 +152,7 @@ namespace Multiplayer.Client.Persistent
 
         private void AcceptButtonClicked()
         {
-            session.AcceptSplitSession();
+            session.Submit(transferables, session.AcceptSplitSession);
         }
 
         private void CancelButtonClicked()
@@ -158,7 +163,7 @@ namespace Multiplayer.Client.Persistent
         private void ResetButtonClicked()
         {
             SoundDefOf.Tick_Low.PlayOneShotOnCamera();
-            session.ResetSplittingSession();
+            MpTransferableReference.Reset(session, session.ResetSplittingSession);
         }
     }
 }

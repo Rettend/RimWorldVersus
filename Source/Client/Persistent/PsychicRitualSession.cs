@@ -53,6 +53,9 @@ public class PsychicRitualSession : SemiPersistentSession, ISessionWithCreationR
     {
         var map = Find.CurrentMap;
 
+        if (ritual == null || target?.Spawned != true || target.Map != map ||
+            Factions.PlayerRelations.Active && !Factions.CommandTarget.Allowed(target, Faction.OfPlayer)) return;
+
         // Get role assignments and candidate pool
         var candidatePool = ritual.FindCandidatePool();
         var assignments = MpUtil.ShallowCopy(ritual.BuildRoleAssignments(target), new MpPsychicRitualAssignments());
