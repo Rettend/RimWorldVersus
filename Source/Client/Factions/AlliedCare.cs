@@ -16,6 +16,20 @@ static class AlliedCare
         !patient.IsPrisoner && !patient.IsSlave && patient.HostFaction == null &&
         !patient.IsQuestLodger() && !patient.IsWildMan() && !patient.Drafted && !patient.IsFighting();
 
+    [HarmonyPatch]
+    static class Operations
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(WorkGiver_DoBill), "JobOnThing");
+            yield return AccessTools.Method(typeof(WorkGiver_TakeToBedToOperate), "HasJobOnThing");
+        }
+
+        static bool Prefix(Pawn pawn, Thing __1, bool forced) =>
+            forced || __1 is not Pawn patient || !PlayerRelations.Allied(pawn.Faction, patient.Faction) ||
+            Captivity.CanOperate(patient, pawn.Faction);
+    }
+
     [HarmonyPatch(typeof(WorkGiver_RescueDowned), nameof(WorkGiver_RescueDowned.ShouldSkip))]
     static class RescueScan
     {
@@ -94,7 +108,8 @@ static class AlliedCare
 
         static void Postfix(WorkGiver_Scanner __instance, Pawn pawn, Thing t, bool forced, ref bool __result)
         {
-            if (!__result || forced || t is not Pawn patient || !PlayerRelations.Allied(pawn.Faction, patient.Faction)) return;
+            if (!__result || forced || t is not Pawn patient || patient.HostFaction == pawn.Faction ||
+                !PlayerRelations.Allied(pawn.Faction, patient.Faction)) return;
             if (!Patient(patient, pawn.Faction))
             {
                 __result = false;

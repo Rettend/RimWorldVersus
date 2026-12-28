@@ -1155,12 +1155,7 @@ namespace Multiplayer.Client
                     int zoneId = data.ReadInt32();
                     if (zoneId == -1)
                         return null;
-                    var map = data.MpContext().map;
-                    var zone = map.zoneManager.AllZones.Find(z => z.ID == zoneId);
-                    if (zone != null || !Factions.PlayerRelations.Active) return zone;
-                    foreach (var other in map.MpComp().Residents)
-                        if (other.zoneManager.AllZones.Find(z => z.ID == zoneId) is { } found) return found;
-                    return null;
+                    return data.MpContext().map.zoneManager.AllZones.Find(zone => zone.ID == zoneId);
                 }, true
             },
             {

@@ -4,6 +4,7 @@ using System.Reflection.Emit;
 using HarmonyLib;
 using RimWorld;
 using Verse;
+using Verse.AI;
 
 namespace Multiplayer.Client.Factions;
 
@@ -28,6 +29,56 @@ static class AlliedBills
         if (__state.scope == null) return;
         __state.scope.Dispose();
         if (Multiplayer.InInterface) __instance.paused = __state.paused;
+    }
+
+    internal static bool Accessible(ISlotGroup slot, Faction actor) => slot switch
+    {
+        SlotGroup group => CommandTarget.Shared(group.parent, actor),
+        StorageGroup storage => CommandTarget.Shared(storage, actor),
+        _ => true
+    };
+
+    [HarmonyPatch(typeof(Toils_Recipe), nameof(Toils_Recipe.FinishRecipeAndStartStoringProduct))]
+    static class ProductCount
+    {
+        static void Postfix(Toil __result)
+        {
+            if (!PlayerRelations.Active) return;
+            __result.AddFinishAction(() =>
+            {
+                var actor = __result.actor;
+                if (actor.CurJob?.bill is not Bill_Production bill || bill.repeatMode != BillRepeatModeDefOf.TargetCount ||
+                    bill.billStack?.billGiver is not Building { Spawned: true } table ||
+                    !PlayerRelations.Allied(actor.Faction, table.Faction)) return;
+                using var scope = new FactionMapScope(table.Map, table.Faction);
+                table.Map.resourceCounter.UpdateResourceCounts();
+            });
+        }
+    }
+
+    [HarmonyPatch(typeof(RecipeWorkerCounter), nameof(RecipeWorkerCounter.CountValidThing))]
+    static class Stock
+    {
+        static bool Prefix(Thing thing)
+        {
+            if (!PlayerRelations.Active || thing.SpawnedParentOrMe is not { } root) return true;
+            if (root is Pawn carrier) return carrier.Faction == Faction.OfPlayer ||
+                PlayerRelations.Allied(Faction.OfPlayer, carrier.Faction);
+            return ColonyStock.Available(root);
+        }
+    }
+
+    [HarmonyPatch(typeof(RecipeWorkerCounter), nameof(RecipeWorkerCounter.GetCarriedCount))]
+    static class Carried
+    {
+        static void Postfix(RecipeWorkerCounter __instance, Bill_Production bill, ThingDef prodDef, ref int __result)
+        {
+            if (AlliedStorage.Current(bill.Map) is not { allies.Length: > 0 } data) return;
+            foreach (var ally in data.allies)
+                foreach (var pawn in bill.Map.mapPawns.SpawnedPawnsInFaction(ally.colony))
+                    if (pawn.carryTracker?.CarriedThing is { } item &&
+                        __instance.CountValidThing(item.GetInnerIfMinified(), bill, prodDef)) __result += item.stackCount;
+        }
     }
 
     [HarmonyPatch(typeof(Bill_Production), nameof(Bill_Production.IsZoneValid))]

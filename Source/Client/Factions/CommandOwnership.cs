@@ -97,6 +97,8 @@ static class CommandOwnership
         if (method.DeclaringType?.FullName == "AchtungMod.MultiplayerSupport" && method.Name != "ApplySettings")
             return AchtungOrder(method.Name, args, actor);
         if (!Allowed(target, actor) || args.Any(arg => !Allowed(arg, actor))) return false;
+        if (target is Bill_Production && method.Name is "SetStoreMode" or "SetIncludeGroup")
+            return args.All(arg => arg is not ISlotGroup slot || AlliedBills.Accessible(slot, actor));
         if (target is DesignationManager && method.Name == nameof(DesignationManager.AddDesignation) &&
             args is [Designation { target.Thing: { } thing }])
             return OwnedDesignations.Allowed(thing, actor);
@@ -145,7 +147,9 @@ static class CommandOwnership
         {
             if (method.Name == "SyncedSetBabyFoodAllowed")
                 return args[0] is Pawn_FoodRestrictionTracker food && CommandTarget.Owner(food.pawn) == actor;
-            if (method.Name is "SyncDesiredGenepackState" or "CompPlantable_AddCell")
+            if (method.Name == "SyncDesiredGenepackState" && args[1] is CompGenepackContainer bank)
+                return CommandTarget.Shared(bank.parent, actor);
+            if (method.Name == "CompPlantable_AddCell")
                 return CommandTarget.Allowed(args[1], actor);
             if (method.Name == "SyncTargeterInterruptingSelfCast")
                 return CommandTarget.Allowed(args[0], actor) && CommandTarget.Allowed(args[1], actor);
@@ -160,7 +164,8 @@ static class CommandOwnership
             return CommandTarget.Allowed(args[0], actor);
         if (target is Building_GeneAssembler assembler && method.Name == nameof(Building_GeneAssembler.Start))
             return args[0] is List<Genepack> packs &&
-                   packs.All(pack => assembler.GetGeneBankHoldingPack(pack)?.parent.Faction == assembler.Faction);
+                   packs.All(pack => assembler.GetGeneBankHoldingPack(pack) is { } bank &&
+                       CommandTarget.Shared(bank.parent, actor));
         if (!syncedSelection) return true;
 
         // SyncUtil installed the selection serialized with this command.
