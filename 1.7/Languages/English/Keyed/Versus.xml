@@ -38,9 +38,9 @@
   <MpVersusFactionSetupFailed>Could not create the colony. Check the log.</MpVersusFactionSetupFailed>
   <MpVersusReloadPreviousSave>Colony setup failed. Reload the previous save.</MpVersusReloadPreviousSave>
   <MpVersusRelations>Faction relations</MpVersusRelations>
-  <MpVersusNowAllies>{0} and {1} are now allies.</MpVersusNowAllies>
-  <MpVersusNowNeutral>{0} and {1} are now neutral.</MpVersusNowNeutral>
-  <MpVersusNowAtWar>{0} and {1} are now at war.</MpVersusNowAtWar>
+  <MpVersusNowAllies>You are now allied with {0}.</MpVersusNowAllies>
+  <MpVersusNowNeutral>You are now neutral with {0}.</MpVersusNowNeutral>
+  <MpVersusNowAtWar>You are now at war with {0}.</MpVersusNowAtWar>
   <MpVersusWantsAlliance>{0} offers an alliance.</MpVersusWantsAlliance>
   <MpVersusWantsPeace>{0} offers peace.</MpVersusWantsPeace>
   <MpVersusAllianceOffer>Alliance offer</MpVersusAllianceOffer>
@@ -50,7 +50,17 @@
   <MpVersusOfferAlliance>Offer alliance</MpVersusOfferAlliance>
   <MpVersusOfferPeace>Offer peace</MpVersusOfferPeace>
   <MpVersusDeclareWar>Declare war</MpVersusDeclareWar>
-  <MpVersusEndAlliance>End alliance</MpVersusEndAlliance>
+  <MpVersusEndAlliance>Leave alliance</MpVersusEndAlliance>
+  <MpVersusAtWarWith>at war with {0}</MpVersusAtWarWith>
+  <MpVersusAlsoAllies>You will also be allied with {0}.</MpVersusAlsoAllies>
+  <MpVersusAlsoJoining>Your allies: {0}.</MpVersusAlsoJoining>
+  <MpVersusAlsoWar>You will also be at war with {0}.</MpVersusAlsoWar>
+  <MpVersusTheirWar>Your new allies will go to war with {0}.</MpVersusTheirWar>
+  <MpVersusYouLeft>You left your alliance with {0}.</MpVersusYouLeft>
+  <MpVersusLeft>{0} left your alliance.</MpVersusLeft>
+  <MpVersusLeave>You will leave your alliance with {0}.</MpVersusLeave>
+  <MpVersusWarSides>{0} will go to war with {1}.</MpVersusWarSides>
+  <MpVersusPeaceSides>{0} will make peace with {1}.</MpVersusPeaceSides>
   <MpVersusAcceptAlliance>Accept alliance</MpVersusAcceptAlliance>
   <MpVersusAcceptPeace>Accept peace</MpVersusAcceptPeace>
   <MpVersusDecline>Decline</MpVersusDecline>

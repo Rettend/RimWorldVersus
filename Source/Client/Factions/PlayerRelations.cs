@@ -19,11 +19,39 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
     internal static bool CanNegotiate(Faction a, Faction b) => Pair(a, b) && Participating(a) && Participating(b);
     public static PlayerRelations Current => Find.World.GetComponent<PlayerRelations>();
 
+    static Faction Get(int id) => Find.FactionManager.GetById(id);
+    static IEnumerable<Faction> Players => Find.FactionManager.AllFactions.Where(Player).OrderBy(f => f.loadID);
+
+    internal static AllianceGroups Groups() => new(Players.Select(f => f.loadID), (a, b) => Get(a).RelationKindWith(Get(b)));
+
     public override void ExposeData()
     {
         offers.ExposeData();
-        if (Active && Scribe.mode == LoadSaveMode.PostLoadInit)
-            RelationOffers.Normalize(Find.FactionManager.AllFactions, Multiplayer.WorldComp.spectatorFaction);
+        if (!Active || Scribe.mode != LoadSaveMode.PostLoadInit || Multiplayer.WorldComp.spectatorFaction == null) return;
+        RelationOffers.Normalize(Find.FactionManager.AllFactions, Multiplayer.WorldComp.spectatorFaction);
+        var groups = Groups();
+        foreach (var f in Players.Where(f => ColonyOwnership.Instance.Retired(f.loadID)))
+            groups.Remove(f.loadID);
+        groups.Normalize();
+        Apply(groups, loading: true);
+    }
+
+    public override void WorldComponentTick()
+    {
+        if (Active && Find.TickManager.TicksGame % 250 == 0)
+            RemoveEliminated();
+    }
+
+    void RemoveEliminated(AllianceGroups arrival = null)
+    {
+        AllianceGroups groups = arrival;
+        foreach (var f in Players.Where(f => !Participating(f)))
+        {
+            offers.Retire(f.loadID);
+            if (Players.Any(other => other != f && f.RelationKindWith(other) != FactionRelationKind.Neutral))
+                (groups ??= Groups()).Remove(f.loadID);
+        }
+        if (arrival == null && groups != null) Apply(groups);
     }
 
     internal static IEnumerable<(Faction, Faction)> Pairs() =>
@@ -55,50 +83,65 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
 
     internal void Establish(Faction actor, List<int> retired, int[] choices)
     {
+        var groups = Groups();
         foreach (var id in retired)
         {
             offers.Retire(id);
-            if (Find.FactionManager.GetById(id) is not { } old) continue;
-            foreach (var other in Find.FactionManager.AllFactions.Where(f => Pair(old, f)).OrderBy(f => f.loadID))
-            {
-                if (old.RelationKindWith(other) == FactionRelationKind.Neutral) continue;
-                RelationOffers.Set(old, other, FactionRelationKind.Neutral);
-                Refresh(old, other);
-            }
+            if (Player(Get(id))) groups.Remove(id);
         }
 
-        var notifications = new List<System.Action>();
+        RemoveEliminated(groups);
+        var selected = new List<(int, FactionRelationKind)>();
         for (int i = 0; i < choices.Length; i += 2)
+            if (CanNegotiate(actor, Get(choices[i])))
+                selected.Add((choices[i], (FactionRelationKind)choices[i + 1]));
+
+        var targets = groups.Arrive(actor.loadID, selected);
+        Apply(groups, arrival: true);
+        foreach (var id in targets)
         {
-            var other = Find.FactionManager.GetById(choices[i]);
-            if (CanNegotiate(actor, other))
-                Update(actor, other, (FactionRelationKind)choices[i + 1], Action.Choose, notifications);
+            offers.Propose(actor.loadID, id, FactionRelationKind.Ally);
+            Propose(actor, Get(id), FactionRelationKind.Ally, groups);
         }
-        foreach (var notify in notifications)
-            notify();
     }
 
-    void Update(Faction actor, Faction other, FactionRelationKind kind, Action action, List<System.Action> notifications = null)
+    void Update(Faction actor, Faction other, FactionRelationKind kind, Action action)
     {
-        if (!Pair(actor, other)) return;
-        var previous = actor.RelationKindWith(other);
-        var result = offers.Update(actor, other, kind, action);
-        if (result == RelationOffers.Result.Unchanged) return;
-        if (result == RelationOffers.Result.Changed)
+        RemoveEliminated();
+        var groups = Groups();
+        switch (offers.Update(groups, actor, other, kind, action))
         {
-            Refresh(actor, other);
-            // No existing jobs target a new colony. Lord transitions cannot be rolled back.
-            if (notifications == null)
-                foreach (var map in Find.Maps)
-                {
-                    React(map, actor, other, previous);
-                    React(map, other, actor, previous);
-                }
+            case RelationOffers.Result.Proposed:
+                Propose(actor, other, kind, groups);
+                break;
+            case RelationOffers.Result.Changed:
+                Apply(groups, leaver: actor.RelationKindWith(other) == FactionRelationKind.Ally ? actor : null);
+                break;
         }
+    }
 
-        void Send() => Notify(actor, other, kind, result == RelationOffers.Result.Proposed);
-        if (notifications == null) Send();
-        else notifications.Add(Send);
+    void Apply(AllianceGroups groups, bool arrival = false, bool loading = false, Faction leaver = null)
+    {
+        var changes = groups.Changes();
+        foreach (var change in changes)
+            RelationOffers.Set(Get(change.A), Get(change.B), change.After);
+        offers.Prune(groups, changes);
+        if (loading || changes.Count == 0) return;
+
+        foreach (var change in changes)
+        {
+            var a = Get(change.A);
+            var b = Get(change.B);
+            Refresh(a, b);
+            // Colony creation can roll back, but lord transitions cannot.
+            if (arrival) continue;
+            foreach (var map in Find.Maps)
+            {
+                React(map, a, b, change.Before);
+                React(map, b, a, change.Before);
+            }
+        }
+        Notify(changes, leaver);
     }
 
     internal static void Refresh(Faction actor, Faction other)
@@ -149,18 +192,41 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
         finally { map.PopFaction(); }
     }
 
-    static void Notify(Faction a, Faction b, FactionRelationKind kind, bool proposal)
+    static void Propose(Faction actor, Faction other, FactionRelationKind kind, AllianceGroups groups)
     {
-        var text = proposal
-            ? (kind == FactionRelationKind.Ally ? "MpVersusWantsAlliance" : "MpVersusWantsPeace").Translate(a.Name)
-            : kind switch
+        var text = (kind == FactionRelationKind.Ally ? "MpVersusWantsAlliance" : "MpVersusWantsPeace").Translate(actor.Name);
+        FactionLetterStack.Deliver(groups.Members(other.loadID).Select(Get).Where(Participating), null,
+            () => RelationLetter.Send(actor, Faction.OfPlayer, kind, true, text));
+    }
+
+    static void Notify(List<AllianceGroups.Change> changes, Faction leaver)
+    {
+        foreach (var player in Players.Where(Participating))
+        {
+            int id = player.loadID;
+            var affected = changes.Where(c => c.A == id || c.B == id)
+                .Select(c => (other: Get(c.A == id ? c.B : c.A), c.After)).ToList();
+            if (affected.Count == 0) continue;
+            var lines = new List<string>();
+            if (leaver != null)
+                lines.Add(leaver == player
+                    ? "MpVersusYouLeft".Translate(string.Join(", ", affected.Select(c => c.other.Name)))
+                    : "MpVersusLeft".Translate(leaver.Name));
+            foreach (var group in affected.GroupBy(c => c.After))
             {
-                FactionRelationKind.Ally => "MpVersusNowAllies".Translate(a.Name, b.Name),
-                FactionRelationKind.Hostile => "MpVersusNowAtWar".Translate(a.Name, b.Name),
-                _ => "MpVersusNowNeutral".Translate(a.Name, b.Name)
-            };
-        FactionLetterStack.Deliver(Find.FactionManager.AllFactions.Where(Participating), proposal ? b : null,
-            () => RelationLetter.Send(a, b, kind, proposal, text));
+                if (leaver != null && group.Key == FactionRelationKind.Neutral) continue;
+                var key = group.Key switch
+                {
+                    FactionRelationKind.Ally => "MpVersusNowAllies",
+                    FactionRelationKind.Hostile => "MpVersusNowAtWar",
+                    _ => "MpVersusNowNeutral"
+                };
+                lines.Add(key.Translate(string.Join(", ", group.Select(c => c.other.Name))));
+            }
+            var first = affected[0];
+            FactionLetterStack.Deliver(new[] { player }, player,
+                () => RelationLetter.Send(first.other, player, first.After, false, string.Join("\n", lines)));
+        }
     }
 }
 

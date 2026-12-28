@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using RimWorld;
 using Verse;
 
@@ -45,7 +46,10 @@ public sealed class RelationOffers : IExposable
         {
             var ab = a.RelationWith(b, allowNull: true);
             var ba = b.RelationWith(a, allowNull: true);
-            var kind = ab?.kind ?? ba?.kind ?? FactionRelationKind.Neutral;
+            var kind = ab?.kind == FactionRelationKind.Hostile || ba?.kind == FactionRelationKind.Hostile
+                ? FactionRelationKind.Hostile
+                : ab?.kind == FactionRelationKind.Ally || ba?.kind == FactionRelationKind.Ally
+                    ? FactionRelationKind.Ally : FactionRelationKind.Neutral;
             if (ab == null || ba == null)
                 a.SetRelation(new FactionRelation(b, kind));
             Set(a, b, kind);
@@ -69,19 +73,35 @@ public sealed class RelationOffers : IExposable
 
     internal void Retire(int id) => offers.RemoveAll(offer => offer.from == id || offer.to == id);
 
+    internal void Prune(AllianceGroups groups, List<AllianceGroups.Change> changes)
+    {
+        var seen = new HashSet<(int, int)>();
+        offers.RemoveAll(o =>
+        {
+            if (!groups.ValidOffer(o.from, o.to, o.kind) ||
+                changes.Any(c => AllianceGroups.Invalidates(c, o.from, o.to, o.kind))) return true;
+            int a = groups.Members(o.from)[0], b = groups.Members(o.to)[0];
+            return !seen.Add(a < b ? (a, b) : (b, a));
+        });
+    }
+
     public Offer Pending(Faction from, Faction to) =>
-        offers.Find(o => o.from == from.loadID && o.to == to.loadID);
+        offers.Find(o => Member(from, o.from) && Member(to, o.to));
+
+    static bool Member(Faction faction, int id) => faction.loadID == id ||
+        Find.FactionManager.GetById(id) is { } other && faction.RelationKindWith(other) == FactionRelationKind.Ally;
 
     public enum Action { Choose, Accept, Decline, Withdraw }
 
     public enum Result { Unchanged, Proposed, Changed }
 
-    public Result Update(Faction actor, Faction other, FactionRelationKind kind, Action action)
+    internal Result Update(AllianceGroups groups, Faction actor, Faction other, FactionRelationKind kind, Action action)
     {
         if (actor == other || kind is < FactionRelationKind.Hostile or > FactionRelationKind.Ally) return Result.Unchanged;
         var outgoing = Pending(actor, other);
         var incoming = Pending(other, actor);
-        var previous = actor.RelationKindWith(other);
+        int a = actor.loadID, b = other.loadID;
+        var previous = groups.Relation(a, b);
         switch (action)
         {
             case Action.Decline:
@@ -91,24 +111,24 @@ public sealed class RelationOffers : IExposable
                 if (outgoing?.kind == kind) offers.Remove(outgoing);
                 return Result.Unchanged;
             case Action.Accept:
-                if (incoming?.kind != kind) return Result.Unchanged;
+                if (incoming?.kind != kind || !groups.ValidOffer(a, b, kind)) return Result.Unchanged;
                 break;
             case Action.Choose:
                 if (previous == kind) return Result.Unchanged;
-                if (kind > previous && incoming?.kind != kind)
+                if (kind > previous)
                 {
-                    if (outgoing?.kind == kind) return Result.Unchanged;
-                    offers.Remove(outgoing);
-                    offers.Add(new Offer { from = actor.loadID, to = other.loadID, kind = kind });
+                    if (outgoing != null || incoming != null || !groups.ValidOffer(a, b, kind)) return Result.Unchanged;
+                    Propose(a, b, kind);
                     return Result.Proposed;
                 }
                 break;
             default: return Result.Unchanged;
         }
 
-        offers.Remove(outgoing);
-        offers.Remove(incoming);
-        Set(actor, other, kind);
+        groups.Choose(a, b, kind);
         return Result.Changed;
     }
+
+    internal void Propose(int a, int b, FactionRelationKind kind) =>
+        offers.Add(new Offer { from = a, to = b, kind = kind });
 }

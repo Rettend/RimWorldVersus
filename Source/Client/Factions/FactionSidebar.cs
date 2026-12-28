@@ -60,7 +60,7 @@ namespace Multiplayer.Client
 
         private static void DrawFactionChooser(Rect inRect)
         {
-            var allPlayerFactions = Find.FactionManager.AllFactions.Where(f => PlayerRelations.Player(f) && !ColonyOwnership.Instance.Retired(f.loadID)).ToList();
+            var allPlayerFactions = RelationMenu.Grouped(Find.FactionManager.AllFactions.Where(f => PlayerRelations.Player(f) && !ColonyOwnership.Instance.Retired(f.loadID)));
 
             // Join Faction Headline
             inRect.yMin += 5f;

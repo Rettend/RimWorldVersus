@@ -35,7 +35,7 @@ public class FactionsWindow : Window
         }
         Layouter.BeginScroll(ref scroll, spacing: 0f);
 
-        var factions = Find.FactionManager.AllFactions.Where(f => f.IsPlayer && !ColonyOwnership.Instance.Retired(f.loadID)).ToList();
+        var factions = RelationMenu.Grouped(Find.FactionManager.AllFactions.Where(f => f.IsPlayer && !ColonyOwnership.Instance.Retired(f.loadID)));
 
         void DrawFactionInLastRect(Faction faction)
         {
