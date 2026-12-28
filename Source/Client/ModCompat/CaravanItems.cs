@@ -16,7 +16,7 @@ internal static class CaravanItems
     private static MethodInfo widgets, addSelection;
     private static bool selectionEnabled;
     private static readonly ConditionalWeakTable<List<TransferableOneWay>, object> opened = new();
-    private static WeakReference<Window> displayed;
+    private static System.WeakReference<Window> displayed;
     private static bool building, selecting;
 
     internal static ModPatches Resolve(Assembly assembly)
