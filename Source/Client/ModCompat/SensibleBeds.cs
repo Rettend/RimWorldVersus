@@ -68,7 +68,7 @@ internal static class SensibleBeds
     private static bool DeferRemoval(ref bool __result)
     {
         if (!Multiplayer.InInterface) return true;
-        __result = true;
+        __result = Multiplayer.ShouldSync;
         return false;
     }
 
