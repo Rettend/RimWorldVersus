@@ -1,0 +1,123 @@
+# Multiplayer rules
+
+How Versus works when several colonies live on the same map: what's shared, what's separate, and what changes when you're neutral, allied or at war.
+
+Neutral is the default and works well for playing against the environment side by side. Make an alliance to share things, or go to war to fight each other.
+
+## The basics
+
+- Each player has their own colony with three colonists and the same starting supplies.
+- You can only give orders to your own colonists, animals, mechs and buildings.
+- Everyone on a map shares the land, the weather and the clock.
+- Your colony keeps running when you disconnect, as long as the game is running. It can still be attacked.
+
+## Neutral, allied and at war
+
+| | Neutral | Allied | At war |
+| --- | --- | --- | --- |
+| **Doors** | Closed to each other | Open, unless the owner forbids the door | Closed to each other |
+| **Colonists and turrets** | Don't attack each other on their own | Don't attack each other on their own | Attack each other |
+| **Trading with your stock** | Your own only | The whole alliance's | Your own only |
+| **Storage and item counts** | Separate | Shared | Separate |
+| **Taking their items** | No | Yes | Yes, you can steal them |
+| **Workbenches** | Your own only | Shared | Your own only |
+| **Research** | Separate | Work counts for everyone | Separate |
+| **Zones on the map** | You can see theirs | You can see and work theirs | Hidden |
+| **Orders and areas** | Hidden | You can see theirs in their player color | Hidden |
+
+Some things stay the same in all three:
+
+- Nobody can claim or deconstruct another colony's buildings, or remove its floors, while that colony is alive. At war you can still destroy them.
+- Power grids can connect, whoever owns them. If your conduits touch, you share power.
+- Home areas aren't protected land. Others can build, mine, cut and hunt there.
+- Attacking someone by hand doesn't start a war. You're only at war once someone declares it.
+
+## Who owns an item
+
+- An item is yours if your colony made, mined, harvested, bought or received it. That includes quest rewards and drop pods sent to you.
+- Things that nobody owns, such as loot from raiders or items lying around the map, belong to whoever hauls them first. Allowing them doesn't claim them.
+- Drawing a home area or stockpile over someone's items doesn't make them yours.
+- Select an item to see if it belongs to another colony. Unless you're allied or at war, you can't allow or use it.
+- To give something to a neutral player, drop it outside your storage and forbid it. Then anyone can take it.
+
+## Alliances
+
+You can change relations in **Factions**, which you open from the chat window, or by selecting another player's colonist or settlement.
+
+- An alliance is a group. If you join someone who already has allies, you're allied with all of them.
+- Any member can invite someone, accept an offer, make peace or declare war for the whole group.
+- Alliances and peace need the other side to accept. War starts right away.
+- Joining an alliance also means joining its wars. You can't join while you're at war with one of its members.
+- You can leave at any time. You become neutral with your former allies and stay in any wars you were in.
+- If you declare war on an ally, you leave and are at war with your whole former alliance.
+
+### What allies share
+
+- **Items and storage:** colonists haul to, take from and eat from each other's storage. Any ally can change storage settings.
+- **Bills:** colonists can work at each other's benches. Only the owner can add or change bills. "Do until you have X" counts the whole alliance's stock.
+- **Growing, fishing and other zones:** colonists work in each other's zones, and any ally can change what they do. Only the owner can rename, move, resize or delete a zone.
+- **Trade and caravans:** you can sell, spend or load anything in the alliance's stock, including silver.
+- **Care:** doctors help allied patients, and colonists put out allied fires, after taking care of their own.
+- **Dining and recreation:** colonists use each other's tables, chairs and recreation.
+- **Research:** see below.
+
+### What stays separate
+
+- Colonists, prisoners, slaves, animals and mechs
+- Work priorities, schedules and policies
+- Mining, cutting, hunting and building orders. Your colonists don't do an ally's orders on their own.
+- Allowed areas and home areas
+- Beds, except when an ally is rescued or treated
+- Colony wealth and raids
+- The research queue
+
+### Research
+
+- When you become allies, everyone is raised to at least half of the best progress in the group on every project. Nobody loses progress, and this never finishes a project by itself.
+- While you're allied, research work counts for everyone, and each colony can still pick its own project.
+- If a project is finished but you're missing something it needs, yours waits just short of done until you have it.
+- You keep all research when you leave.
+
+### When someone leaves
+
+Stored items go to whoever owns the storage. Other items stay with the colony that owns them. Shared work stops, and loading a caravan or transport pod is canceled if the supplies are no longer yours.
+
+## Raids and events
+
+- **Each colony has its own storyteller,** so your raids depend on your own wealth and colonists. The storyteller type and difficulty are the same for everyone.
+- **Raids head for the colony they were sent to,** but they also fight other colonies they run into. Other colonies can help you, but don't have to.
+- **Events that affect the whole map take turns.** Eclipses, crop blight, mass animal insanity and similar events come from one colony's storyteller per day, so more players doesn't mean more of them.
+- **Goodwill with other factions is separate.** One colony can be friends with a faction that attacks another.
+- **Traders can deal with anyone they're not hostile to,** one colony at a time. For orbital traders you need your own comms console.
+
+## Quests and special finds
+
+- Each colony gets its own quests and rewards. You can see other colonies' quests, or hide them with the button in the Quests tab.
+- Quests the game only gives once, such as the Empire's introduction and the ship escape, are given to each colony separately. If you join late, you still get them.
+- Each colony gets its own quest for a grav engine.
+- When someone joins, an extra anima tree and an ancient exostrider wreck appear on the map. They don't belong to anyone.
+- A gravship can't launch from a shared map unless there's a grav anchor, because launching would remove the map for everyone.
+
+## Time and pausing
+
+The host chooses who controls the speed: everyone, the slowest choice, or only the host. By default, everyone does.
+
+**These don't pause the game:** trading, forming a caravan, loading transport pods, most rituals, and growth moments. A trade that's left open closes after 6 in-game hours.
+
+**These pause it for everyone:**
+
+- Someone joining or setting up their colony
+- Threats, unless the host turns that off
+- Trading when caravans meet
+- Loading a portal, such as a cave entrance
+- Psychic rituals
+- Gravship launches and landings
+
+## Joining, losing and leaving
+
+- You can join a game at any time. You start as a spectator, then settle on another colony's map or stay to watch.
+- The game picks a safe landing spot at least 45 tiles from other colonies. If there's no room, you can't settle on that map.
+- Your colony is saved under your player name. To change it, use the button in the chat window or type `/name NewName`, and your colony moves with you.
+- You lose when none of your colonists are left anywhere. Others can then claim what you built, and you can start a new colony on the same map.
+- You can send caravans and settle elsewhere. You can't abandon a map while another colony lives there.
+- The host can give a colony to another player by dragging their name onto it in **Factions**.

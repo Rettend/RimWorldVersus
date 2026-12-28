@@ -324,6 +324,8 @@ namespace Multiplayer.Client.Util
 
 namespace Multiplayer.Client.Factions
 {
+    static class ColonyGravEngine { public static bool Foreign(Verse.Thing source) => false; }
+
     // Membership fixture. Production's native map/pawn adapter is covered by a
     // local-reference build, not this executable's managed presentation checks.
     static class SharedMapFactionArrival

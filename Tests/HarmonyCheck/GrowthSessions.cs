@@ -48,6 +48,9 @@ internal static class GrowthSessions
         foreach (var holder in new[] { vat, caravan })
         {
             var pawn = New("Verse.Pawn");
+            var health = Init(pawn, "health");
+            var status = AccessTools.Field(health.GetType(), "healthState");
+            status.SetValue(health, Enum.Parse(status.FieldType, "Mobile"));
             Set(pawn, "mapIndexOrState", (sbyte)-1);
             Set(pawn, "holdingOwner", Container(holder));
             var letter = New("RimWorld.ChoiceLetter_GrowthMoment");

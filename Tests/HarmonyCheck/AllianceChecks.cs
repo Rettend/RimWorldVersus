@@ -96,6 +96,7 @@ internal static class AllianceChecks
                 throw new Exception("YART replaced the researcher's dialog");
             Console.WriteLine("ALLIES two- and three-member research groups, YART setting filter");
             InterfaceReads(game, mp);
+            ColonyChecks.Orders(game, mp, world, a, b);
         }
         finally
         {
@@ -110,7 +111,7 @@ internal static class AllianceChecks
         var get = AccessTools.Method(type, "Get");
         var record = AccessTools.Method(type, "Record");
         var blocked = AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.NeutralItems"), "Owner");
-        var stack = AccessTools.Method(type.GetNestedType("Stack", BindingFlags.NonPublic), "Postfix");
+        var stack = AccessTools.Method(type.GetNestedType("Stack", BindingFlags.NonPublic), "Merges");
         var stock = AccessTools.Method(type, "Stock");
         var def = RuntimeHelpers.GetUninitializedObject(game.GetType("Verse.ThingDef"));
         var category = AccessTools.Field(def.GetType(), "category");
@@ -127,9 +128,10 @@ internal static class AllianceChecks
         foreach (var owner in new[] { null, actor, ally, neutral, enemy })
         {
             record.Invoke(null, [second, owner]);
-            object[] args = [first, second, true];
-            stack.Invoke(null, args);
-            if ((bool)args[2] != (owner == actor || owner == ally) ||
+            bool shared = owner == actor || owner == ally;
+            if ((bool)stack.Invoke(null, [actor, owner, actor]) != (shared || owner == null) ||
+                (bool)stack.Invoke(null, [owner, actor, neutral]) != shared ||
+                (bool)stack.Invoke(null, [null, owner, actor]) != (shared || owner == null) ||
                 (bool)stock.Invoke(null, [second, actor]) != (owner == null || owner == actor || owner == ally) ||
                 (blocked.Invoke(null, [second, actor]) != null) != (owner == neutral) ||
                 get.Invoke(null, [second]) != owner) throw new Exception("Item ownership mismatch");

@@ -82,9 +82,27 @@ static class ItemOwnership
         static void Postfix(Thing __instance, Thing other, ref bool __result)
         {
             if (!__result || !PlayerRelations.Active) return;
-            var a = Get(__instance);
-            var b = Get(other);
-            __result = a == b || PlayerRelations.Allied(a, b);
+            __result = Merges(Get(__instance), Get(other), Faction.OfPlayerSilentFail);
+        }
+
+        // Unclaimed goods have to fit on a colony's own stacks, or full storage could never take them.
+        static bool Merges(Faction a, Faction b, Faction actor) => a == b || PlayerRelations.Allied(a, b) ||
+            actor != null && (a == null || b == null) && ((a ?? b) == actor || PlayerRelations.Allied(actor, a ?? b));
+    }
+
+    [HarmonyPatch]
+    static class Absorb
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(Thing), nameof(Thing.TryAbsorbStack));
+            yield return AccessTools.Method(typeof(ThingWithComps), nameof(Thing.TryAbsorbStack));
+        }
+
+        static void Prefix(Thing __instance, Thing other)
+        {
+            if (PlayerRelations.Active && Get(__instance) == null && Get(other) is { } owner && __instance.CanStackWith(other))
+                Set(__instance, owner);
         }
     }
 
@@ -139,9 +157,30 @@ static class ItemOwnership
     {
         static void Prefix(Thing thing)
         {
-            if (!PlayerRelations.Active || thing.ParentHolder is not { } holder || holder is CompTransporter) return;
+            if (!PlayerRelations.Active) return;
+            if (thing.ParentHolder is not { } holder)
+            {
+                if (leavings != null && Get(thing) == null) Set(thing, leavings);
+                return;
+            }
+            if (holder is CompTransporter) return;
             if (Holder(holder) is { } faction) Set(thing, PlayerRelations.Player(faction) ? faction : null);
         }
+    }
+
+    static Faction leavings;
+
+    [HarmonyPatch(typeof(GenLeaving), nameof(GenLeaving.DoLeavingsFor),
+        [typeof(Thing), typeof(Map), typeof(DestroyMode), typeof(CellRect), typeof(System.Predicate<IntVec3>), typeof(List<Thing>)])]
+    static class Leavings
+    {
+        static void Prefix(Thing diedThing, out Faction __state)
+        {
+            __state = leavings;
+            leavings = diedThing is Building && PlayerRelations.Player(diedThing.Faction) ? diedThing.Faction : null;
+        }
+
+        static void Finalizer(Faction __state) => leavings = __state;
     }
 
     [HarmonyPatch(typeof(Thing), nameof(Thing.PreTraded))]

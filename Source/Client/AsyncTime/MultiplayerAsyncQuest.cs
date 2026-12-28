@@ -115,7 +115,15 @@ namespace Multiplayer.Client.Comp
                 return false;
 
             if (__instance.State == QuestState.NotYetAccepted && __instance.parts != null)
+            {
+                if (QuestAcceptance.StellarchBusy(__instance))
+                {
+                    if (TickPatch.currentExecutingCmdIssuedBySelf)
+                        Messages.Message("MpVersusStellarchBusy".Translate(), MessageTypeDefOf.RejectInput, false);
+                    return false;
+                }
                 __state = QuestOwnership.Scope.Enter(__instance, accepting: true);
+            }
             return true;
         }
 

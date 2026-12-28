@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using HarmonyLib;
+using Multiplayer.Client.Factions;
 using RimWorld;
 using Verse;
 
@@ -93,6 +94,12 @@ public static class MapSetup
         foreach (var thing in map.listerThings.AllThings.OfType<ThingWithComps>()
                      .Where(t => t.GetComp<CompForbiddable>() is { forbiddenInt: false }).OrderBy(t => t.thingIDNumber))
             customData.unforbidden.Add(thing);
+
+        // Everything allowed or stored before hosting is the host's, except chunks lying around.
+        foreach (var item in map.listerThings.AllThings)
+            if (item.def.category == ThingCategory.Item && (item.GetSlotGroup() != null ||
+                !item.def.designateHaulable && customData.unforbidden.Contains(item)))
+                ItemOwnership.Migrate(item, f);
     }
 
     public static void InitNewFactionData(Map map, Faction f)
