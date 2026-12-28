@@ -53,6 +53,8 @@ public class PlayerNameTest
     [TestCase(true, "NewHost")]
     [TestCase(false, "NewGuest")]
     [TestCase(false, "gUEST")]
+    [TestCase(false, "a_1")]
+    [TestCase(false, "ABCDEFGHIJKLMNO")]
     public void RenameKeepsAuthorityAndPublishesOnlyTheNameChange(bool isHost, string name)
     {
         var player = isHost ? host : guest;
@@ -92,20 +94,62 @@ public class PlayerNameTest
 
     [TestCase("hOST")]
     [TestCase("oFfLiNe")]
-    [TestCase("Connecting")]
     [TestCase("ab")]
     [TestCase("ABCDEFGHIJKLMNOP")]
+    [TestCase("José")]
     [TestCase("bad-name")]
     [TestCase("two words")]
     public void RefusalIsPrivateAndLeavesTheOriginalOwner(string name)
     {
         server.factions.owners[13] = new("Offline", 981);
-        server.playerManager.OnConnected(new Capture("connecting"));
         Rename(guest, name);
         Assert.That(guest.Username, Is.EqualTo("Guest"));
         Assert.That(server.factions.Home(guest), Is.EqualTo(12));
         Assert.That(Read<ServerChatPacket>(guest, Packets.Server_Chat).Single().msg, Is.Not.Empty);
         Assert.That(Raw(host), Is.Empty);
+    }
+
+    [Test]
+    public void ActiveGuestAndConnectingPlayerKeepTheirReservations()
+    {
+        var joining = server.playerManager.OnConnected(new Capture(""));
+        Assert.That(server.playerManager.ReserveName(joining, "Waiting"), Is.Null);
+        Rename(host, "guest");
+        Rename(host, "WAITING");
+        Assert.That(host.Username, Is.EqualTo("Host"));
+        Assert.That(server.HostPlayer, Is.SameAs(host));
+        Assert.That(joining.Username, Is.EqualTo("Waiting"));
+        Assert.That(Raw(guest), Is.Empty);
+        Assert.That(Raw(joining), Is.Empty);
+        Assert.That(Read<ServerChatPacket>(host, Packets.Server_Chat).Count(), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void SharedColonyOnlyFollowsTheHost()
+    {
+        server.settings.multifaction = false;
+        guest.FactionId = host.FactionId;
+        Rename(guest, "NewGuest");
+        Assert.That(Read<ServerCommandPacket>(host, Packets.Server_Command), Is.Empty);
+        Rename(host, "NewHost");
+        var command = Read<ServerCommandPacket>(guest, Packets.Server_Command).Single();
+        Assert.That(command.type, Is.EqualTo(CommandType.RenameOwner));
+        Assert.That(new ByteReader(command.data).ReadInt32(), Is.EqualTo(host.FactionId));
+        Assert.That(server.HostPlayer, Is.SameAs(host));
+    }
+
+    [Test]
+    public void APlayerCatchingUpGetsLiveChangesBeforeWorldReady()
+    {
+        var loading = Join("Loading");
+        loading.status = PlayerStatus.Simulating;
+        Raw(loading).Clear();
+        Rename(guest, "NewGuest");
+        Assert.That(Read<ServerCommandPacket>(loading, Packets.Server_Command).Single().type, Is.EqualTo(CommandType.RenameOwner));
+        var update = Read<ServerPlayerListPacket>(loading, Packets.Server_PlayerList).Single();
+        Assert.That(update.playerId, Is.EqualTo(guest.id));
+        Assert.That(update.username, Is.EqualTo("NewGuest"));
+        Assert.That(Read<ServerChatPacket>(loading, Packets.Server_Chat).Single().msg, Is.EqualTo("Guest is now NewGuest."));
     }
 
     [Test]
