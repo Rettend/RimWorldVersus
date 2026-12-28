@@ -35,6 +35,7 @@ namespace Multiplayer.Client
 
             if (!fromReplay)
                 SetupGameFromSingleplayer();
+            Multiplayer.GameComp.hostSettings.Capture();
 
             // Server already pre-inited in HostWindow
             PrepareLocalServer(settings, fromReplay);

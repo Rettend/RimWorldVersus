@@ -117,9 +117,11 @@ static class CommandOwnership
             (source.Caster == null || !CommandTarget.Allowed(source.Caster, actor))) return false;
         if (target is CompAssignableToPawn assignment && args.FirstOrDefault() is Pawn candidate)
         {
-            if (assignment.parent?.Faction != actor || CommandTarget.Owner(candidate) != actor) return false;
+            if (assignment.parent?.Faction != actor || !PlayerRelations.Player(actor)) return false;
             if (method.Name == nameof(CompAssignableToPawn.TryUnassignPawn))
-                return assignment.assignedPawns.Contains(candidate);
+                return assignment.assignedPawns.Contains(candidate) &&
+                    (ModCompat.PersonalDoors.IsDoorList(assignment) || CommandTarget.Owner(candidate) == actor);
+            if (CommandTarget.Owner(candidate) != actor) return false;
             if (assignment is CompAssignableToPawn_Bed bed && method.Name == nameof(CompAssignableToPawn.TryAssignPawn))
                 return bed.parent.Spawned && candidate.Spawned && candidate.Map == bed.parent.Map && bed.CanAssignTo(candidate);
         }
