@@ -139,6 +139,8 @@ foreach ($mod in $todo) {
     } else {
         $options = @()
         if ($id -eq '2917732219') { $options = @('/XF',"$cache\$id\1.7\Assemblies\0Harmony.dll") }
+        if ($id -eq '1414302321') { $options = @('/XF','0Harmony.dll') }
+        if ($id -in '3520130671','3609897594') { $options = @('/XF','FloatSubMenu.dll') }
         Copy-Tree "$cache\$id" $temp $options
     }
     if (([xml][IO.File]::ReadAllText("$temp\About\About.xml")).ModMetaData.packageId.Trim() -ne $mod.id) { throw "Wrong package: $($mod.name)" }
