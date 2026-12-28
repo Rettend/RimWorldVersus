@@ -100,6 +100,16 @@ namespace Multiplayer.Client.Patches
         }
     }
 
+    [HarmonyPatch(typeof(ResearchManager), nameof(ResearchManager.FinishProject))]
+    static class ResearchDialogOnlyForOwnColony
+    {
+        static void Prefix(ref bool doCompletionDialog)
+        {
+            if (Multiplayer.Client != null && Faction.OfPlayer != Multiplayer.RealPlayerFaction)
+                doCompletionDialog = false;
+        }
+    }
+
     [HarmonyPatch(typeof(DesignatorManager), nameof(DesignatorManager.Deselect))]
     static class CancelDesignatorDeselection
     {
