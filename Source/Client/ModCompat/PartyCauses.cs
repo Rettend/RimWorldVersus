@@ -15,6 +15,8 @@ namespace Multiplayer.Client.ModCompat;
 
 internal static class PartyCauses
 {
+    [ThreadStatic] private static SkillDef skill;
+    [ThreadStatic] private static Faction receiver;
     private static PropertyInfo first, second, origin, day, definition;
     private static FieldInfo causes, lastDay, lifetime;
     private static readonly ConditionalWeakTable<object, History> history = new();
@@ -49,8 +51,9 @@ internal static class PartyCauses
             var result = Activator.CreateInstance(first.DeclaringType, date, def);
             origin.SetValue(result, location);
             first.SetValue(result, subject);
-            second.SetValue(result, otherType != null && GenTypes.GetTypeInAnyAssembly(otherType) is { } type
-                ? GenDefDatabase.GetDefSilentFail(type, otherDef) : other);
+            object target = otherType != null && GenTypes.GetTypeInAnyAssembly(otherType) is { } type
+                ? GenDefDatabase.GetDefSilentFail(type, otherDef) : other;
+            second.SetValue(result, target is SkillDef learned ? learned.label : target);
             return result;
         }
     }
@@ -72,6 +75,12 @@ internal static class PartyCauses
         if (lifetime == null || lastDay == null) throw new MissingFieldException(tracker);
         void Random(List<CodeInstruction> il) => ModPatches.Replace(il, OpCodes.Callvirt, "System.Random.Next", 1,
             AccessTools.Method(typeof(PartyCauses), nameof(Roll)));
+        plan.Add("MeaningfulParties.Patches.TaleRecorder_RecordTale", "Prefix", "static Void(TaleDef,Object[])",
+            nameof(Tale), finalizer: nameof(EndTale), change: il =>
+                ModPatches.Replace(il, OpCodes.Callvirt, "Verse.Pawn.get_IsColonist", 1,
+                    AccessTools.Method(typeof(PartyCauses), nameof(Colonist))));
+        plan.Add("MeaningfulParties.Patches.IncidentWorker_TryExecute", "Postfix",
+            "static Void(IncidentWorker,IncidentParms,Boolean&)", nameof(Incident), finalizer: nameof(EndIncident));
         plan.Add(tracker, "WorldComponentTick", "Void()", change: Random);
         plan.Add(tracker, "ColonistsAndBondedAnimals", "static IEnumerable`1()", nameof(Colonists));
         plan.Add(tracker, "PushPartyCause", "Void(PartyCause)", nameof(Record));
@@ -81,6 +90,30 @@ internal static class PartyCauses
         plan.Native(typeof(WorldComponent), nameof(WorldComponent.ExposeData), postfix: nameof(Expose));
         return plan;
     }
+
+    private static bool Colonist(Pawn pawn) => Multiplayer.Client == null ? pawn.IsColonist :
+        Patches.RecacheColonistBelieverCountPatch.IsColonistAnyFaction(pawn);
+
+    private static void Tale(TaleDef __0, object[] __1, out SkillDef __state)
+    {
+        __state = skill;
+        skill = __0.defName == "GainedMasterSkillWithPassion" ? __1.ElementAtOrDefault(1) as SkillDef : null;
+    }
+
+    private static void EndTale(SkillDef __state) => skill = __state;
+
+    private static bool Incident(IncidentWorker __0, IncidentParms __1, out Faction __state)
+    {
+        __state = receiver;
+        receiver = null;
+        if (Multiplayer.Client == null || __0.def.defName is not
+            ("RaidEnemy" or "GameEndedWanderersJoin" or "GiveQuest_EndGame_ShipEscape" or "Infestation" or "ManhunterPack"))
+            return true;
+        receiver = SharedMapIncidentContext.ReceivingFaction(__1?.target as Map) ?? Faction.OfPlayerSilentFail;
+        return PlayerRelations.Participating(receiver);
+    }
+
+    private static void EndIncident(Faction __state) => receiver = __state;
 
     private static int Roll(System.Random random, int max) => Multiplayer.Client == null ? random.Next(max) : Rand.Range(0, max);
 
@@ -116,9 +149,9 @@ internal static class PartyCauses
         if (Multiplayer.Client == null || (int)lifetime.GetValue(def) <= 0) return true;
         if (Multiplayer.InInterface) return false;
         var subject = first.GetValue(__0) as Thing;
-        var other = second.GetValue(__0);
+        var other = skill ?? second.GetValue(__0);
         if (other is LocalTargetInfo target) other = target.Thing;
-        var owner = (subject as Pawn)?.HostFaction ?? subject?.Faction ?? (other as Thing)?.Faction;
+        var owner = (subject as Pawn)?.HostFaction ?? subject?.Faction ?? (other as Thing)?.Faction ?? receiver;
         var map = (origin.GetValue(__0) as Map)?.uniqueID ?? -1;
         var events = history.GetOrCreateValue(__instance).events;
         events.RemoveAll(Expired);
