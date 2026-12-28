@@ -57,6 +57,30 @@ public class SharedMapSetupLockTest
     }
 
     [Test]
+    public void LandingRecoveryRechecksTheColonyBeforeOrderingTheAbort()
+    {
+        var owner = AddPlayer(2, "pilot", 12);
+        owner.hasJoined = true;
+        var partner = AddPlayer(3, "partner", 12);
+        partner.hasJoined = true;
+        byte[] abort = ByteWriter.GetBytes(917);
+        int before = server.commands.SentCmds;
+        server.commands.AbortLandingIfVacant(12, 0, abort);
+        owner.FactionId = 11;
+        server.commands.AbortLandingIfVacant(12, 0, abort);
+        partner.FactionId = 11;
+        owner.FactionId = 12;
+        server.commands.AbortLandingIfVacant(12, 0, abort);
+        Assert.That(server.commands.SentCmds, Is.EqualTo(before));
+        owner.FactionId = 11;
+        server.commands.AbortLandingIfVacant(12, 0, abort);
+        var cmd = ScheduledCommand.Deserialize(new ByteReader(server.worldData.mapCmds[0].Single()));
+        Assert.That(cmd.type, Is.EqualTo(CommandType.Sync));
+        Assert.That(cmd.factionId, Is.EqualTo(12));
+        Assert.That(cmd.playerId, Is.EqualTo(ScheduledCommand.NoPlayer));
+        Assert.That(cmd.data, Is.EqualTo(abort));
+    }
+    [Test]
     public void OnlyTheLastDepartureCancelsAndClientsCannotForgeCleanup()
     {
         host.hasJoined = spectator.hasJoined = true;

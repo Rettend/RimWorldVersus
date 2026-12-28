@@ -100,6 +100,12 @@ namespace Multiplayer.Common
             SentCmds++;
         }
 
+        public void AbortLandingIfVacant(int owner, int mapId, byte[] command)
+        {
+            if (server.IsStandaloneServer || !server.factions.IsVacant(owner)) return;
+            Send(CommandType.Sync, owner, mapId, command);
+        }
+
         public void PauseAll()
         {
             if (server.settings.timeControl == TimeControl.LowestWins)

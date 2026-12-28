@@ -107,10 +107,12 @@ public class FactionOwnership(MultiplayerServer server)
         return true;
     }
 
+    internal bool IsVacant(int id) => server.settings.multifaction && id != Spectator &&
+        !server.playerManager.Players.Any(p => p.hasJoined && !p.IsArbiter && p.FactionId == id);
+
     internal void CancelIfVacant(int id)
     {
-        if (!server.settings.multifaction || id == Spectator ||
-            server.playerManager.Players.Any(p => p.hasJoined && !p.IsArbiter && p.FactionId == id)) return;
+        if (!IsVacant(id)) return;
         server.commands.Send(CommandType.CancelSessions, ScheduledCommand.NoFaction, ScheduledCommand.Global,
             ByteWriter.GetBytes(id, false));
     }

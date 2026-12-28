@@ -1,7 +1,10 @@
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
+using Multiplayer.Common;
 using RimWorld;
 using RimWorld.Planet;
+using UnityEngine;
 using Verse;
 
 namespace Multiplayer.Client.Patches;
@@ -10,11 +13,59 @@ namespace Multiplayer.Client.Patches;
 static class LandingOrders
 {
     internal static bool Owned(GravshipLandingMarker marker, Faction actor) =>
-        marker?.gravship is { } ship && (!Factions.PlayerRelations.Active ||
-            actor != null && (ship.Engine?.Faction ?? ship.Faction) == actor);
+        marker?.gravship != null && (!Factions.PlayerRelations.Active ||
+            actor != null && Owner(marker) == actor);
 
-    static bool Prefix(WorldComponent_GravshipController __instance) =>
-        Multiplayer.Client == null || Owned(__instance.landingMarker, Multiplayer.RealPlayerFaction);
+    static bool Prefix(WorldComponent_GravshipController __instance)
+    {
+        if (Multiplayer.Client == null || Owned(__instance.landingMarker, Multiplayer.RealPlayerFaction)) return true;
+
+        var marker = __instance.landingMarker;
+        var map = __instance.landingMap;
+        if (Multiplayer.LocalServer == null || map == null || !CanRecover(marker) ||
+            Find.ScreenshotModeHandler.Active || !WorldRendererUtility.DrawingMap) return false;
+
+        var rect = new Rect(UI.screenWidth / 2f - 110f, UI.screenHeight - 220f, 220f, 70f);
+        Widgets.DrawWindowBackground(rect);
+        var button = rect.ContractedBy(10f);
+        if (Widgets.ButtonText(button, "AbortLandGravship".Translate()))
+            Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("AbortLandConfirmation".Translate(),
+                () => RequestAbort(__instance, marker, map)));
+        TooltipHandler.TipRegion(button, "AbortLandGravshipDesc".Translate());
+        return false;
+    }
+
+    static Faction Owner(GravshipLandingMarker marker) => marker?.gravship is { } ship ? ship.Engine?.Faction ?? ship.Faction : null;
+
+    static bool CanRecover(GravshipLandingMarker marker)
+    {
+        var owner = Owner(marker);
+        return Factions.PlayerRelations.Active && Factions.PlayerRelations.Player(owner) &&
+            !Multiplayer.session.players.Any(p => !p.IsArbiter && p.factionId == owner.loadID);
+    }
+
+    static void RequestAbort(WorldComponent_GravshipController controller, GravshipLandingMarker marker, Map map)
+    {
+        var server = Multiplayer.LocalServer;
+        if (server == null || !Multiplayer.ShouldSync || Multiplayer.GhostMode || controller != Find.GravshipController ||
+            controller.landingMarker != marker || controller.landingMap != map || !CanRecover(marker)) return;
+
+        int factionId = Owner(marker).loadID;
+        int mapId = map.uniqueID;
+        var data = AbortCommand(controller);
+        // Only the server can issue the normal abort on behalf of an absent colony.
+        server.Enqueue(() => server.commands.AbortLandingIfVacant(factionId, mapId, data));
+    }
+
+    static byte[] AbortCommand(WorldComponent_GravshipController controller)
+    {
+        var abort = Sync.handlers.OfType<SyncMethod>().Single(h => h.method.DeclaringType == typeof(WorldComponent_GravshipController)
+            && h.method.Name == nameof(WorldComponent_GravshipController.AbortLanding));
+        var writer = new ByteWriter();
+        writer.WriteInt32(abort.syncId);
+        SyncSerialization.WriteSync(writer, controller);
+        return writer.ToArray();
+    }
 
     static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
