@@ -13,6 +13,9 @@ namespace Multiplayer.Client.ModCompat;
 
 internal static class HelpfulAllies
 {
+    private static Func<ModSettings> options;
+    private static ModSettings Host(ModSettings local) => SinglePlayer() ? local : options();
+
     private static FieldInfo tend, rescue, enemies, beds;
 
     internal static ModPatches Resolve(Assembly assembly)
@@ -20,6 +23,7 @@ internal static class HelpfulAllies
         const string patch = "PawnTendAndRescuePatch";
         var plan = new ModPatches(assembly, typeof(HelpfulAllies));
         var settings = assembly.GetType("AlliesAreHelpfulSettings", true);
+        options = PawnSettings.Register("mpAllies", settings, "AlliesAreHelpfulMod");
         FieldInfo Cache(string name) => AccessTools.Field(assembly.GetType(patch, true), name)
             ?? throw new MissingFieldException(name);
         tend = Cache("_cachedTendTargets");
@@ -30,7 +34,7 @@ internal static class HelpfulAllies
         plan.Add(patch, "Postfix", "static Void(Pawn)", nameof(Prepare), finalizer: nameof(End),
             change: il =>
             {
-                FixedPawnSettings.Pin(il, settings);
+                PawnSettings.Redirect(il, settings, typeof(HelpfulAllies), nameof(Host));
                 ModPatches.Replace(il, OpCodes.Callvirt, "Verse.AI.JobQueue.EnqueueLast", 1,
                     AccessTools.Method(typeof(HelpfulAllies), nameof(RepeatRescue)));
             });

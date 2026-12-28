@@ -10,33 +10,9 @@ using Verse;
 
 namespace Multiplayer.Client.ModCompat;
 
-internal static class FixedPawnSettings
-{
-    private static class Defaults<T> where T : ModSettings, new()
-    {
-        internal static readonly T value = new();
-    }
-
-    private static T Read<T>(T local) where T : ModSettings, new() =>
-        Multiplayer.Client == null ? local : Defaults<T>.value;
-
-    internal static void Pin(List<CodeInstruction> il, Type settings, int expected = 1)
-    {
-        var read = AccessTools.Method(typeof(FixedPawnSettings), nameof(Read)).MakeGenericMethod(settings);
-        int count = 0;
-        for (int i = il.Count - 1; i >= 0; i--)
-        {
-            if (!(il[i].opcode == OpCodes.Ldsfld && il[i].operand is FieldInfo f && f.FieldType == settings ||
-                il[i].opcode == OpCodes.Callvirt && il[i].operand is MethodInfo m && m.Name == "GetSettings" && m.ReturnType == settings)) continue;
-            il.Insert(i + 1, new CodeInstruction(OpCodes.Call, read));
-            count++;
-        }
-        if (count != expected) throw new InvalidOperationException($"Unexpected reads of {settings}: {count}");
-    }
-}
-
 internal static class PriorityTreatment
 {
+    private static Func<ModSettings> options;
     private static FieldInfo patients;
     private static MethodInfo scan;
     private static Func<bool> anyPatients;
@@ -48,7 +24,8 @@ internal static class PriorityTreatment
         const string mod = root + "TKS_PriorityTreatment";
         var plan = new ModPatches(assembly, typeof(PriorityTreatment));
         var settings = assembly.GetType(mod + "Settings", true);
-        void Pin(List<CodeInstruction> il) => FixedPawnSettings.Pin(il, settings);
+        options = PawnSettings.Register("mpPriorityCare", settings, mod);
+        void Pin(List<CodeInstruction> il) => PawnSettings.Redirect(il, settings, typeof(PriorityTreatment), nameof(Host));
         patients = AccessTools.Field(assembly.GetType(component, true), "tendablePawns")
             ?? throw new MissingFieldException("tendablePawns");
         scan = plan.Method(component, "SomeoneNeedsTreatment", "List`1()");
@@ -68,6 +45,8 @@ internal static class PriorityTreatment
             "static Void(Bill_Medical,Pawn,Boolean&)", change: Pin);
         return plan;
     }
+
+    private static ModSettings Host(ModSettings local) => SinglePlayer() ? local : options();
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
 
