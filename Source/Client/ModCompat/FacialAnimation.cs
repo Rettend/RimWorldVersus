@@ -134,7 +134,9 @@ internal static class FacialAnimation
     {
         if (Multiplayer.Client == null) return true;
         int slot = Array.FindIndex(parts, p => ___comp.GetType().Name == p + "ControllerComp");
-        Change((Pawn)___comp.parent, slot, __0.defName, 0);
+        var members = fields[___comp.GetType()];
+        Change((Pawn)___comp.parent, slot, __0.defName, Pack((Color)members[1].GetValue(___comp)),
+            slot == 3 ? Pack((Color)members[2].GetValue(___comp)) : 0);
         return false;
     }
 
@@ -150,18 +152,26 @@ internal static class FacialAnimation
     private static void Eye(ThingComp comp, int index, Color color)
     {
         if (Multiplayer.Client == null) fields[comp.GetType()][index].SetValue(comp, color);
-        else Change((Pawn)comp.parent, 9 + index, null, Pack(color));
+        else
+        {
+            var members = fields[comp.GetType()];
+            if (members[0].GetValue(comp) is Def face)
+                Change((Pawn)comp.parent, 9 + index, face.defName, Pack(color), Pack((Color)members[3 - index].GetValue(comp)));
+        }
     }
 
     private static int Pack(Color32 c) => c.r | c.g << 8 | c.b << 16 | c.a << 24;
 
+    private static Color Unpack(int rgba) =>
+        new Color32((byte)rgba, (byte)(rgba >> 8), (byte)(rgba >> 16), (byte)(rgba >> 24));
+
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void Change(Pawn pawn, int slot, string name, int rgba)
+    private static void Change(Pawn pawn, int slot, string name, int rgba, int other = 0)
     {
         var actor = TickPatch.currentExecutingCmdFaction;
         if (!PlayerRelations.Player(actor) || pawn is not { Spawned: true, Dead: false, IsPrisoner: false, story: not null } ||
-            pawn.Faction != actor || slot is < 0 or > 11 || slot < 9 && string.IsNullOrEmpty(name)) return;
-        Color color = new Color32((byte)rgba, (byte)(rgba >> 8), (byte)(rgba >> 16), (byte)(rgba >> 24));
+            pawn.Faction != actor || slot is < 0 or > 11 || slot != 9 && string.IsNullOrEmpty(name)) return;
+        var color = Unpack(rgba);
         if (slot == 6)
         {
             var head = DefDatabase<HeadTypeDef>.GetNamedSilentFail(name);
@@ -177,11 +187,18 @@ internal static class FacialAnimation
             var comp = pawn.AllComps.FirstOrDefault(c => c.GetType().Name == part && fields.ContainsKey(c.GetType()));
             if (comp == null) return;
             int index = slot >= 10 ? slot - 9 : 0;
-            var field = fields[comp.GetType()][index];
-            object value = index == 0 ? GenDefDatabase.GetDefSilentFail(field.FieldType, name) : color;
-            if (value == null) return;
-            saved.GetValue(comp, Capture)[index] = value;
-            field.SetValue(comp, value);
+            var members = fields[comp.GetType()];
+            var face = GenDefDatabase.GetDefSilentFail(members[0].FieldType, name);
+            if (face == null) return;
+            var values = saved.GetValue(comp, Capture);
+            if (index == 0 || values[0] == null)
+            {
+                values[0] = face;
+                values[index == 2 ? 2 : 1] = color;
+                if (values.Length == 3) values[index == 2 ? 1 : 2] = Unpack(other);
+            }
+            else values[index] = color;
+            Apply(comp, values);
         }
         pawn.Drawer.renderer.SetAllGraphicsDirty();
         PortraitsCache.SetDirty(pawn);
