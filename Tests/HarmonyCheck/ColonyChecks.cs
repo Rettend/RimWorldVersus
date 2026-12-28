@@ -176,6 +176,87 @@ internal static class ColonyChecks
             var own = New("RimWorld.Building_GravEngine");
             Set(own, "factionInt", a);
             engines.Add(own);
+            var worldComp = AccessTools.Field(state.GetType(), "worldComp").GetValue(state);
+            var colonies = (IDictionary)Init(worldComp, "factionData");
+            colonies.Add(1, null);
+            var facility = New("Verse.Building");
+            Set(facility, "factionInt", b);
+            var links = New("RimWorld.CompAffectedByFacilities");
+            Set(links, "parent", own);
+            bool Links() => (bool)Call("GravshipFacilities+FacilityLink", "Prefix", links, facility);
+            if (!Links()) throw new Exception("Single colony facility behavior changed");
+            colonies.Add(2, null);
+            if (Links()) throw new Exception("Allied facility linked to another engine");
+            var engineDef = New("Verse.ThingDef");
+            Set(own, "def", engineDef);
+            var linking = new object[] { links, null };
+            Call("GravshipFacilities+Linking", "Prefix", linking);
+            try
+            {
+                var tank = New("Verse.Building");
+                Set(tank, "factionInt", a);
+                var firstCandidate = new[] { facility, tank }.FirstOrDefault(candidate =>
+                    (bool)Call("GravshipFacilities+Candidate", "Prefix", candidate, engineDef));
+                if (firstCandidate != tank) throw new Exception("Foreign tank exhausted maxSimultaneous");
+            }
+            finally { Call("GravshipFacilities+Linking", "Finalizer", linking[1]); }
+            Set(links, "parent", engine);
+            if (!Links()) throw new Exception("Quest engine refused its colony's facility");
+            Set(engine, "factionInt", a);
+            if (Links()) throw new Exception("Claimed engine kept previous facilities");
+            Set(facility, "factionInt", a);
+            if (!Links()) throw new Exception("Claimed facility failed to reconnect");
+            Set(engine, "factionInt", null);
+            Console.WriteLine("COLONIES gravship facility isolation, quest owner, claims and single colony fallback");
+
+            Init(worldComp, "eliminatedOwners");
+            var animal = New("Verse.Pawn");
+            Set(animal, "def", New("Verse.ThingDef"));
+            var hunt = New("Verse.Designation");
+            var huntField = AccessTools.Field(hunt.GetType(), "def");
+            var def = RuntimeHelpers.GetUninitializedObject(huntField.FieldType);
+            huntField.SetValue(hunt, def);
+            Set(def, "targetType", Enum.Parse(AccessTools.Field(def.GetType(), "targetType").FieldType, "Thing"));
+            var residents = Array.CreateInstance(Client("FactionMapData"), 2);
+            IDictionary OrdersFor(int index, object colony)
+            {
+                var data = RuntimeHelpers.GetUninitializedObject(residents.GetType().GetElementType());
+                residents.SetValue(data, index);
+                Set(data, "colony", colony);
+                var designations = New("Verse.DesignationManager");
+                Set(data, "designationManager", designations);
+                return (IDictionary)Init(designations, "thingDesignations");
+            }
+            var bOrders = OrdersFor(0, b);
+            var aOrders = OrdersFor(1, a);
+            var orders = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(hunt.GetType()));
+            orders.Add(hunt);
+            var hunters = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(animal.GetType()));
+            object Winner(object killer) => Call("ItemSources+Hunt", "Winner", animal, killer, hunters, residents, def);
+            if (Winner(a) != null) throw new Exception("Unordered kill claimed");
+            bOrders.Add(animal, orders);
+            if (Winner(null) != b || Winner(a) != b) throw new Exception("Bleed-out or unrelated killer stole hunt");
+            aOrders.Add(animal, orders);
+            if (Winner(null) != a || Winner(b) != b) throw new Exception("Hunt ties depend on resident order");
+            var hunter = New("Verse.Pawn");
+            Set(hunter, "factionInt", b);
+            var jobs = New("Verse.AI.Pawn_JobTracker");
+            Set(hunter, "jobs", jobs);
+            var hunting = New("Verse.AI.Job");
+            Set(jobs, "curJob", hunting);
+            var huntJob = New("Verse.JobDef");
+            Set(huntJob, "driverClass", game.GetType("RimWorld.JobDriver_Hunt", true));
+            Set(hunting, "def", huntJob);
+            Set(hunting, "targetA", Activator.CreateInstance(game.GetType("Verse.LocalTargetInfo"), [animal]));
+            hunters.Add(hunter);
+            bOrders.Clear();
+            if (Winner(null) != b || Winner(a) != a) throw new Exception("Hunter and killing blow priority reversed");
+            aOrders.Clear();
+            if (Winner(null) != b) throw new Exception("Hunt job without designation ignored");
+            Set(huntJob, "driverClass", game.GetType("Verse.AI.JobDriver_AttackMelee", true));
+            if (Winner(b) != null) throw new Exception("Ordinary attack treated as hunt");
+            Console.WriteLine("COLONIES hunt designations, bleed-out, active hunter, killing blow and unrelated attack");
+
             var pawn = New("Verse.Pawn");
             Set(pawn, "factionInt", a);
             Set(pawn, "def", New("Verse.ThingDef"));

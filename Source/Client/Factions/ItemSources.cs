@@ -31,12 +31,59 @@ static class ItemSources
         }
     }
 
+    [HarmonyPatch(typeof(Pawn), nameof(Pawn.Kill))]
+    static class Hunt
+    {
+        [System.ThreadStatic] internal static (Pawn animal, Faction owner) current;
+
+        // Kill despawns the animal and clears designations before MakeCorpse.
+        static void Prefix(Pawn __instance, DamageInfo? dinfo, out (Pawn, Faction) __state)
+        {
+            __state = current;
+            current = default;
+            if (!PlayerRelations.Active || __instance.Faction != null || !__instance.RaceProps.Animal ||
+                __instance.Map is not { } map || map.MpComp() is not { } comp) return;
+
+            current = (__instance, Winner(__instance, dinfo?.Instigator?.Faction, map.mapPawns.AllPawnsSpawned,
+                comp.Residents, DesignationDefOf.Hunt));
+        }
+
+        static Faction Winner(Pawn animal, Faction killer, IReadOnlyList<Pawn> pawns, FactionMapData[] residents,
+            DesignationDef hunt)
+        {
+            Faction hunter = null, designated = null;
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                var pawn = pawns[i];
+                if (pawn.CurJob is not { } job || job.targetA.Thing != animal ||
+                    !typeof(JobDriver_Hunt).IsAssignableFrom(job.def.driverClass) || !Eligible(pawn.Faction)) continue;
+                if (pawn.Faction == killer) return killer;
+                if (hunter == null || pawn.Faction.loadID < hunter.loadID) hunter = pawn.Faction;
+            }
+            foreach (var data in residents)
+            {
+                if (data.designationManager.DesignationOn(animal, hunt) == null) continue;
+                var colony = data.colony ?? Find.FactionManager.GetById(data.factionId);
+                if (!Eligible(colony)) continue;
+                if (colony == killer) return killer;
+                if (designated == null || colony.loadID < designated.loadID) designated = colony;
+            }
+            return hunter ?? designated;
+        }
+
+        static bool Eligible(Faction faction) => PlayerRelations.Player(faction) &&
+            !Multiplayer.WorldComp.eliminatedOwners.Contains(faction.loadID);
+
+        static void Finalizer((Pawn, Faction) __state) => current = __state;
+    }
+
     [HarmonyPatch(typeof(Pawn), nameof(Pawn.MakeCorpse), typeof(Building_Grave), typeof(bool), typeof(float))]
     static class Death
     {
         static void Postfix(Pawn __instance, Corpse __result)
         {
-            if (__instance.Faction != null) ItemOwnership.Set(__result, __instance.Faction);
+            var owner = __instance.Faction ?? (Hunt.current.animal == __instance ? Hunt.current.owner : null);
+            if (owner != null) ItemOwnership.Set(__result, owner);
         }
     }
 

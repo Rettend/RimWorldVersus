@@ -207,6 +207,26 @@ internal static class AllianceChecks
             if (get.Invoke(null, [second]) != actor) throw new Exception("Split did not copy owner");
             var pawn = RuntimeHelpers.GetUninitializedObject(game.GetType("Verse.Pawn"));
             AccessTools.Field(pawn.GetType(), "factionInt").SetValue(pawn, actor);
+            var hunt = AccessTools.Field(mp.GetType("Multiplayer.Client.Factions.ItemSources+Hunt"), "current");
+            var death = AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.ItemSources+Death"), "Postfix");
+            var recipe = AccessTools.Method(mp.GetType("Multiplayer.Client.Factions.ItemSources+Recipe"), "Postfix");
+            var prey = RuntimeHelpers.GetUninitializedObject(pawn.GetType());
+            var corpse = RuntimeHelpers.GetUninitializedObject(game.GetType("Verse.Corpse"));
+            AccessTools.Field(corpse.GetType(), "def").SetValue(corpse, def);
+            var prior = hunt.GetValue(null);
+            try
+            {
+                hunt.SetValue(null, Activator.CreateInstance(hunt.FieldType, [prey, actor]));
+                death.Invoke(null, [RuntimeHelpers.GetUninitializedObject(pawn.GetType()), corpse]);
+                if (get.Invoke(null, [corpse]) != null) throw new Exception("Nested death inherited hunt");
+                death.Invoke(null, [prey, corpse]);
+                if (get.Invoke(null, [corpse]) != actor) throw new Exception("Hunt lost before hauling");
+                var meat = Item();
+                recipe.Invoke(null, [meat, pawn]);
+                if (get.Invoke(null, [meat]) != actor) throw new Exception("Butchery lost worker ownership");
+            }
+            finally { hunt.SetValue(null, prior); }
+            Console.WriteLine("ALLIES hunt corpse before pickup, nested death and butchery");
             var trade = AccessTools.Method(type.GetNestedType("Trade", BindingFlags.NonPublic), "Prefix");
             var action = trade.GetParameters()[1].ParameterType;
             trade.Invoke(null, [second, Enum.Parse(action, "PlayerSells"), pawn]);

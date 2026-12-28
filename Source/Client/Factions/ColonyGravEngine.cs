@@ -61,11 +61,15 @@ internal static class ColonyGravEngine
 
     static Building_GravEngine Search(Map map, Faction faction)
     {
+        var def = ThingDefOf.GravEngine;
+        var spawned = map.listerThings.ThingsOfDef(def);
+        if (GravshipFacilities.Active)
+            foreach (var thing in spawned)
+                if (thing is Building_GravEngine engine && Owner(engine) == faction) return engine;
+
         bool Mine(Thing thing) => thing.GetInnerIfMinified() is Building_GravEngine engine &&
             (Owner(engine) is not { } owner || owner == faction);
-
-        var def = ThingDefOf.GravEngine;
-        var found = map.listerThings.ThingsOfDef(def).Find(Mine) ??
+        var found = spawned.Find(Mine) ??
                     map.listerThings.ThingsOfDef(def.minifiedDef).Find(Mine);
         if (found == null)
         {
