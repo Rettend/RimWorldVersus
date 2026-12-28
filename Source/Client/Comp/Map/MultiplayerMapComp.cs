@@ -19,6 +19,42 @@ namespace Multiplayer.Client
         public Map map;
 
         // SortedDictionary to ensure determinism
+        CustomFactionMapData[] permissions = [];
+        internal CustomFactionMapData[] Permissions
+        {
+            get
+            {
+                if (permissions.Length != customFactionData.Count)
+                {
+                    permissions = new CustomFactionMapData[customFactionData.Count];
+                    customFactionData.Values.CopyTo(permissions, 0);
+                }
+                return permissions;
+            }
+        }
+
+        internal void InvalidateResidents()
+        {
+            permissions = [];
+            residents = [];
+            selected = null;
+        }
+
+        internal FactionMapData selected;
+        FactionMapData[] residents = [];
+        internal FactionMapData[] Residents
+        {
+            get
+            {
+                if (residents.Length != factionData.Count)
+                {
+                    residents = new FactionMapData[factionData.Count];
+                    factionData.Values.CopyTo(residents, 0);
+                }
+                return residents;
+            }
+        }
+
         public SortedDictionary<int, FactionMapData> factionData = new();
         public SortedDictionary<int, CustomFactionMapData> customFactionData = new();
 
@@ -145,6 +181,7 @@ namespace Multiplayer.Client
 
         internal void SetFactionData(FactionMapData data)
         {
+            selected = data;
             map.designationManager = data.designationManager;
             map.areaManager = data.areaManager;
             map.zoneManager = data.zoneManager;
@@ -173,8 +210,8 @@ namespace Multiplayer.Client
 
         public void Notify_ThingDespawned(Thing t)
         {
-            foreach (var data in customFactionData.Values)
-                data.unforbidden.Remove(t);
+            foreach (var data in Permissions)
+                data.SetAllowed(t, false);
         }
 
         public void ExposeData()
@@ -228,7 +265,7 @@ namespace Multiplayer.Client
 
             if (Scribe.mode == LoadSaveMode.LoadingVars)
             {
-                factionData[currentFactionId] = FactionMapData.NewFromMap(map, currentFactionId);
+                selected = factionData[currentFactionId] = FactionMapData.NewFromMap(map, currentFactionId);
                 factionData[currentFactionId].ExposeModData();
                 // During deep load this comp is not in game.mapComps yet, so
                 // faction nodes cannot resolve it through map.MpComp().
@@ -249,6 +286,7 @@ namespace Multiplayer.Client
         {
             Scribe_Custom.LookValueDeep(ref customFactionData, "customFactionMapData", map);
             customFactionData ??= new SortedDictionary<int, CustomFactionMapData>();
+            permissions = [];
         }
 
         public void WriteSessionData(ByteWriter writer)

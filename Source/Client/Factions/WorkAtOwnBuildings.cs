@@ -33,5 +33,6 @@ static class WorkAtOwnBuildings
 
     static bool Unavailable(Thing t, Pawn pawn) =>
         t.IsForbidden(pawn) || t is Building && PlayerRelations.Pair(t.Faction, pawn.Faction) &&
-        pawn.Map.designationManager.DesignationOn(t) == null;
+        pawn.Map.designationManager.DesignationOn(t) == null &&
+        !(t is Building_WorkTable or Building_ResearchBench && PlayerRelations.Allied(pawn.Faction, t.Faction));
 }

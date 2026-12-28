@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using Multiplayer.Client.Persistent;
+using Multiplayer.Client.Util;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
@@ -34,7 +35,7 @@ static class CommandOwnership
 
     static bool Allowed(object obj, Faction actor) => obj switch
     {
-        TabStorageWrapper storage => CommandTarget.Allowed(storage.Storage, actor),
+        TabStorageWrapper storage => CommandTarget.Shared(storage.Storage, actor),
         PenAnimalsWrapper animals => CommandTarget.Allowed(animals.PenMarker, actor),
         PenAutocutWrapper pen => CommandTarget.Allowed(pen.PenMarker, actor),
         DefaultAutocutWrapper cut => CommandTarget.Allowed(cut.AutoCut, actor),
@@ -66,6 +67,8 @@ static class CommandOwnership
             if (path.Contains("/guest/")) return OwnsCaptive(pawn, actor);
             if (path.EndsWith("/playerSettings/medCare")) return Captivity.CanTreat(pawn, actor);
         }
+        if (target is Zone_Fishing && path is "targetCount" or "repeatCount" or "unpauseAtCount" or
+            "pauseWhenSatisfied" or "repeatMode" or "targetPopulationPct") return CommandTarget.Shared(target, actor);
         return Allowed(target, actor) && CommandTarget.Allowed(target, actor);
     }
 
@@ -94,6 +97,8 @@ static class CommandOwnership
         if (method.DeclaringType?.FullName == "AchtungMod.MultiplayerSupport" && method.Name != "ApplySettings")
             return AchtungOrder(method.Name, args, actor);
         if (!Allowed(target, actor) || args.Any(arg => !Allowed(arg, actor))) return false;
+        if (target is Bill_Production && method.Name is "SetStoreMode" or "SetIncludeGroup")
+            return args.All(arg => arg is not ISlotGroup slot || AlliedBills.Accessible(slot, actor));
         if (target is DesignationManager && method.Name == nameof(DesignationManager.AddDesignation) &&
             args is [Designation { target.Thing: { } thing }])
             return OwnedDesignations.Allowed(thing, actor);
@@ -128,15 +133,23 @@ static class CommandOwnership
         if (target is CompForbiddable && method.Name == "set_Forbidden") return PlayerRelations.Player(actor);
         if (syncedSelection && target is Blueprint_Build && method.Name == nameof(Blueprint_Build.ChangeStyleOfAllSelected))
             return Find.Selector.selected.Count > 0;
+        if (target is Zone_Growing && (method == MpMethodUtil.GetLambda(typeof(Zone_Growing), "GetGizmos", lambdaOrdinal: 1) ||
+            method == MpMethodUtil.GetLambda(typeof(Zone_Growing), "GetGizmos", lambdaOrdinal: 3)) ||
+            target is Zone_Fishing && method == MpMethodUtil.GetLambda(typeof(Zone_Fishing), "GetGizmos", lambdaOrdinal: 1))
+            return CommandTarget.Shared(target, actor);
         if (!CommandTarget.Allowed(target, actor)) return false;
         if (method.DeclaringType?.DeclaringType == typeof(StorageGroupUtility) &&
             method.Name == "<StorageGroupMemberGizmos>b__0")
-            return CommandTarget.Allowed(StorageGroupUtility.tmpMembers, actor);
+            return StorageGroupUtility.tmpMembers.Count > 0 &&
+                StorageGroupUtility.tmpMembers.TrueForAll(m => CommandTarget.Shared(m, actor) &&
+                    AlliedStorage.Owner(m) == AlliedStorage.Owner(StorageGroupUtility.tmpMembers[0]));
         if (method.DeclaringType == typeof(SyncMethods))
         {
             if (method.Name == "SyncedSetBabyFoodAllowed")
                 return args[0] is Pawn_FoodRestrictionTracker food && CommandTarget.Owner(food.pawn) == actor;
-            if (method.Name is "SyncDesiredGenepackState" or "CompPlantable_AddCell")
+            if (method.Name == "SyncDesiredGenepackState" && args[1] is CompGenepackContainer bank)
+                return CommandTarget.Shared(bank.parent, actor);
+            if (method.Name == "CompPlantable_AddCell")
                 return CommandTarget.Allowed(args[1], actor);
             if (method.Name == "SyncTargeterInterruptingSelfCast")
                 return CommandTarget.Allowed(args[0], actor) && CommandTarget.Allowed(args[1], actor);
@@ -151,7 +164,8 @@ static class CommandOwnership
             return CommandTarget.Allowed(args[0], actor);
         if (target is Building_GeneAssembler assembler && method.Name == nameof(Building_GeneAssembler.Start))
             return args[0] is List<Genepack> packs &&
-                   packs.All(pack => assembler.GetGeneBankHoldingPack(pack)?.parent.Faction == assembler.Faction);
+                   packs.All(pack => assembler.GetGeneBankHoldingPack(pack) is { } bank &&
+                       CommandTarget.Shared(bank.parent, actor));
         if (!syncedSelection) return true;
 
         // SyncUtil installed the selection serialized with this command.

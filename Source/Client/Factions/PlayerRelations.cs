@@ -15,6 +15,9 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
     public static bool Active => Multiplayer.Client != null && Multiplayer.game?.gameComp?.multifaction == true;
     public static bool Player(Faction f) => f is { IsPlayer: true, temporary: false } && f != Multiplayer.game?.worldComp?.spectatorFaction;
     public static bool Pair(Faction a, Faction b) => Active && a != b && Player(a) && Player(b);
+    internal static bool Allied(Faction a, Faction b) =>
+        Pair(a, b) && a.RelationWith(b, allowNull: true)?.kind == FactionRelationKind.Ally;
+
     internal static bool Participating(Faction faction) => Player(faction) && !FactionElimination.IsEliminated(faction);
     internal static bool CanNegotiate(Faction a, Faction b) => Pair(a, b) && Participating(a) && Participating(b);
     public static PlayerRelations Current => Find.World.GetComponent<PlayerRelations>();
@@ -81,7 +84,7 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
         return true;
     }
 
-    internal void Establish(Faction actor, List<int> retired, int[] choices)
+    internal List<AllianceGroups.Change> Establish(Faction actor, List<int> retired, int[] choices)
     {
         var groups = Groups();
         foreach (var id in retired)
@@ -97,12 +100,14 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
                 selected.Add((choices[i], (FactionRelationKind)choices[i + 1]));
 
         var targets = groups.Arrive(actor.loadID, selected);
+        var changes = groups.Changes();
         Apply(groups, arrival: true);
         foreach (var id in targets)
         {
             offers.Propose(actor.loadID, id, FactionRelationKind.Ally);
             Propose(actor, Get(id), FactionRelationKind.Ally, groups);
         }
+        return changes;
     }
 
     void Update(Faction actor, Faction other, FactionRelationKind kind, Action action)
@@ -127,11 +132,14 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
             RelationOffers.Set(Get(change.A), Get(change.B), change.After);
         offers.Prune(groups, changes);
         if (loading || changes.Count == 0) return;
+        if (!arrival) AlliedItems.Apply(changes);
 
         foreach (var change in changes)
         {
             var a = Get(change.A);
             var b = Get(change.B);
+            if (!arrival && change.Before == FactionRelationKind.Ally)
+                foreach (var map in Find.Maps) AlliedJobs.Stop(map, a, b);
             Refresh(a, b);
             // Colony creation can roll back, but lord transitions cannot.
             if (arrival) continue;
@@ -141,6 +149,7 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
                 React(map, b, a, change.Before);
             }
         }
+        if (changes.Exists(change => change.After == FactionRelationKind.Ally)) AlliedResearch.Merge(changes);
         Notify(changes, leaver);
     }
 

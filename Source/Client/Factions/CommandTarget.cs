@@ -32,11 +32,20 @@ internal static class CommandTarget
             owner != actor && PlayerRelations.Player(owner) || !Allowed(item, actor));
     }
 
+    internal static bool Shared(object target, Faction actor)
+    {
+        if (target is StorageGroup group)
+            return group.members.Count > 0 && group.members.TrueForAll(member => Shared(member, actor));
+        var owner = AlliedStorage.Owner(target);
+        return owner == actor || PlayerRelations.Allied(actor, owner);
+    }
+
     internal static bool Allowed(object target, Faction actor)
     {
         if (target == null) return true;
         switch (target)
         {
+            case Zone zone: return AlliedStorage.Owner(zone) == actor;
             case Xenogerm implant: return Allowed(implant.targetPawn, actor);
             case HumanEmbryo embryo: return Allowed(embryo.implantTarget, actor);
             case HumanOvum ovum: return Allowed(ovum.fertilizingMan, actor);
@@ -69,10 +78,12 @@ internal static class CommandTarget
             case MechanitorControlGroup group: return Allowed(group.Tracker?.Pawn, actor);
             case MechCarrierGizmo carrier: return Allowed(carrier.carrier, actor);
             case Dialog_CreateXenogerm dialog: return Allowed(dialog.geneAssembler, actor);
-            case StorageSettings settings: return Allowed(settings.owner, actor);
+            case StorageSettings settings: return Shared(settings.owner, actor);
             case StorageGroup storage: return storage.members.TrueForAll(member => Allowed(member, actor));
             case Command_LoadToTransporter load: return Allowed(load.transComp, actor) && Allowed(load.transporters, actor);
-            case Command_SetPlantToGrow plant: return Allowed(plant.settable, actor) && Allowed(plant.settables, actor);
+            case Command_SetPlantToGrow plant:
+                return Shared(plant.settable, actor) && (plant.settables == null ||
+                    plant.settables.TrueForAll(s => Shared(s, actor)));
             case Command_SetTargetFuelLevel fuel: return Allowed(fuel.refuelable, actor) && Allowed(fuel.refuelables, actor);
             case IEnumerable<object> receivers when target is IEnumerable<Thing> or IEnumerable<ThingComp> or
                 IEnumerable<IStorageGroupMember> or IEnumerable<IPlantToGrowSettable>:
@@ -115,7 +126,11 @@ internal static class CommandTarget
             fields.Add(type, links);
         }
         foreach (var link in links)
-            if (!Allowed(link.GetValue(target), actor)) return false;
+            if (type.DeclaringType == typeof(StorageGroupUtility) && link.GetValue(target) is IStorageGroupMember member)
+            {
+                if (!Shared(member, actor)) return false;
+            }
+            else if (!Allowed(link.GetValue(target), actor)) return false;
         return true;
     }
 }

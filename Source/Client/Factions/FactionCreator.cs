@@ -102,6 +102,7 @@ public static class FactionCreator
             var time = Multiplayer.AsyncWorldTime;
             var previousSetup = MapSetup.SetupNextMapFromTickZero;
             SharedMapCreationRollback rollback = null;
+            List<AllianceGroups.Change> changes = null;
             time.PreContext();
             int depth = FactionContext.stack.Count;
             try
@@ -157,7 +158,7 @@ public static class FactionCreator
                     FactionExtensions.PopFaction();
                 }
 
-                SharedMapFactionArrival.EstablishColony(faction, creation.Owner, relations);
+                changes = SharedMapFactionArrival.EstablishColony(faction, creation.Owner, relations);
                 draft.RegisterXenotypes();
                 creation.Finish(faction);
                 if (issuer)
@@ -177,6 +178,7 @@ public static class FactionCreator
             }
             catch (Exception error)
             {
+                changes = null;
                 try
                 {
                     Current.Game.InitData = previousInit;
@@ -202,6 +204,7 @@ public static class FactionCreator
                 Current.Game.InitData = previousInit;
                 time.PostContext();
             }
+            AlliedItems.Arrived(changes);
         }, "GeneratingMap", doAsynchronously: false, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
         creation.deferred = true;
     }

@@ -226,8 +226,8 @@ internal static partial class MintMenus
         if (source != null)
         {
             // Native Equip and Wear require a spawned target, even when dragging between two pawn rows.
-            int owner = LooseItemWealth.Owner(source.Position, source.Map.MpComp().factionData.Values, actor.loadID);
-            if (owner >= 0 && owner != actor.loadID) return;
+            int owner = LooseItemWealth.Owner(source.Position, source.Map.MpComp().Residents, actor.loadID);
+            if (owner >= 0 && !AlliedStorage.InGroup(source.Map, actor, owner)) return;
             if (item.def.destroyOnDrop || !EquipmentUtility.CanEquip(item, pawn) ||
                 !pawn.CanReach(source, PathEndMode.ClosestTouch, Danger.Deadly)) return;
             if (item is Apparel apparel)

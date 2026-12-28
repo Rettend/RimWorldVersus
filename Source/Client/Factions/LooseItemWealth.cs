@@ -21,11 +21,12 @@ internal static class LooseItemWealth
             if (SharedMapIncidentContext.IsSharedResident(map, Find.FactionManager.GetById(data.factionId)))
                 residents.Add(data);
 
+        var included = residents.ToArray();
         int factionId = Faction.OfPlayer.loadID;
-        watcher.tmpThings.RemoveAll(item => item.Spawned && Owner(item.Position, residents) != factionId);
+        watcher.tmpThings.RemoveAll(item => item.Spawned && Owner(item.Position, included) != factionId);
     }
 
-    internal static int Owner(IntVec3 cell, IEnumerable<FactionMapData> residents, int seller = -1)
+    internal static int Owner(IntVec3 cell, FactionMapData[] residents, int seller = -1)
     {
         bool Prefer(int candidate, int current) =>
             current < 0 || candidate == seller || current != seller && candidate < current;
@@ -37,7 +38,7 @@ internal static class LooseItemWealth
             var storage = data.haulDestinationManager.SlotGroupParentAt(cell);
             if (storage is Thing building && building.Faction != null)
                 return building.Faction.loadID;
-            if (storage != null && Prefer(data.factionId, stockpile))
+            if (storage is Zone zone && zone.zoneManager == data.zoneManager && Prefer(data.factionId, stockpile))
                 stockpile = data.factionId;
             if (data.areaManager.Home[cell] && Prefer(data.factionId, home))
                 home = data.factionId;

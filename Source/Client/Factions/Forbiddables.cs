@@ -132,6 +132,8 @@ namespace Multiplayer.Client
                 return false;
             }
 
+            if (t is Building && PlayerRelations.Allied(faction, t.Faction))
+                faction = t.Faction;
             __result = !t.Map.MpComp().GetCustomFactionData(faction).unforbidden.Contains(t);  // use faction-specific data directly
             return false;  // skip vanilla
         }
@@ -164,8 +166,7 @@ namespace Multiplayer.Client
 
             if (Multiplayer.Client != null && ___parent.Spawned)
             {
-                var set = ___parent.Map.MpComp().GetCurrentCustomFactionData().unforbidden;
-                changed = value ? set.Remove(___parent) : set.Add(___parent);
+                changed = AlliedItems.Set(___parent.Map, ___parent, !value);
             }
 
             // After the prefix the method early returns if (value == forbiddenInt)
@@ -208,7 +209,7 @@ namespace Multiplayer.Client
             if (ThingContext.stack.Any(p => p.Item1?.def == ThingDefOf.ActiveDropPod)) return;
 
             if (__instance is ThingWithComps t && t.GetComp<CompForbiddable>() != null && !t.GetComp<CompForbiddable>().forbiddenInt)
-                map.MpComp().GetCurrentCustomFactionData().unforbidden.Add(__instance);
+                AlliedItems.Set(map, __instance, true);
         }
     }
 
@@ -224,8 +225,12 @@ namespace Multiplayer.Client
         }
 
         // forbiddenInt holds whichever colony changed it last, so it can't be carried along as is.
-        internal static bool ForbiddenForEveryone(Thing thing) =>
-            !thing.Map.MpComp().customFactionData.Values.Any(data => data.unforbidden.Contains(thing));
+        internal static bool ForbiddenForEveryone(Thing thing)
+        {
+            foreach (var data in thing.Map.MpComp().Permissions)
+                if (data.unforbidden.Contains(thing)) return false;
+            return true;
+        }
     }
 
     [HarmonyPatch(typeof(CompForbiddable), nameof(CompForbiddable.PostSplitOff))]

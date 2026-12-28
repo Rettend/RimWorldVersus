@@ -108,7 +108,7 @@ public class MapPortalSession : ExposableSession, ITickingSession, ISessionWithT
         }
 
         var dialog = CurrentDialog();
-        if (!LiveTransferables.Restore(request, dialog.transferables, owner) || dialog.TryAccept())
+        if (!LiveTransferables.Restore(request, dialog.transferables, owner, loading: true) || dialog.TryAccept())
             Remove();
     }
 

@@ -32,6 +32,8 @@ static class SendablePawns
         {
             // A carrier owns its inventory even when standing on another colony's shelf.
             if (current is Pawn pawn) return Allowed(pawn, actor);
+            if (current is Building and IHaulDestination && current != thing && current.Spawned &&
+                PlayerRelations.Allied(actor, current.Faction)) return true;
             if (!CommandTarget.Allowed(current, actor) || !ColonyStock.Available(current)) return false;
             if (current.Spawned) return true;
         }
@@ -47,7 +49,7 @@ static class SendablePawns
             foreach (var thing in row.things)
             {
                 if (remaining <= 0) break;
-                if (!Available(thing, actor)) return false;
+                if (!Available(thing, actor) || AlliedLoading.Committed(thing, actor)) return false;
                 remaining -= thing.stackCount;
             }
             if (remaining > 0) return false;
@@ -67,5 +69,6 @@ static class SendableItems
         yield return AccessTools.Method(typeof(Dialog_EnterPortal), nameof(Dialog_EnterPortal.AddToTransferables));
     }
 
-    static bool Prefix(Thing t) => !PlayerRelations.Active || SendablePawns.Available(t, Faction.OfPlayer);
+    static bool Prefix(Thing t) => !PlayerRelations.Active ||
+        SendablePawns.Available(t, Faction.OfPlayer) && !AlliedLoading.Committed(t, Faction.OfPlayer);
 }

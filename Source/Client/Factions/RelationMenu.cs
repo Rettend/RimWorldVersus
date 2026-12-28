@@ -110,6 +110,7 @@ static class RelationMenu
             }
             Wars(a, "MpVersusAlsoWar");
             Wars(b, "MpVersusTheirWar");
+            lines.Add("MpVersusSharedResearch".Translate());
         }
         else if (groups.Relation(a, b) == FactionRelationKind.Ally)
         {

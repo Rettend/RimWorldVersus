@@ -167,10 +167,19 @@ internal static class QuestRewardChoice
 [HarmonyPatch(typeof(Quest), nameof(Quest.Notify_SignalReceived))]
 internal static class QuestSignals
 {
-    static void Prefix(Quest __instance, Signal signal, ref QuestOwnership.Scope __state)
+    static bool Prefix(Quest __instance, Signal signal, ref QuestOwnership.Scope __state)
     {
+        if (QuestOwnership.Enabled && signal.global && signal.tag == ResearchManager.ResearchCompletedSignal)
+        {
+            // Each manager emits its own global completion. Unowned quests hear only the original.
+            if (__instance.TryGetPlayerFaction(out var owner)
+                ? !Multiplayer.WorldComp.factionData.TryGetValue(owner.loadID, out var data) || data.researchManager != Find.ResearchManager
+                : AlliedResearch.Receiving)
+                return false;
+        }
         if (QuestOwnership.Enabled && (signal.global || signal.tag.StartsWith($"Quest{__instance.id}.", StringComparison.Ordinal)))
             __state = QuestOwnership.Scope.Enter(__instance);
+        return true;
     }
 
     static void Finalizer(QuestOwnership.Scope __state) => __state.Dispose();

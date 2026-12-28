@@ -85,7 +85,8 @@ public static class MapSetup
     private static void InitFactionDataFromMap(Map map, Faction f)
     {
         var mapComp = map.MpComp();
-        mapComp.factionData[f.loadID] = FactionMapData.NewFromMap(map, f.loadID);
+        mapComp.selected = mapComp.factionData[f.loadID] = FactionMapData.NewFromMap(map, f.loadID);
+        mapComp.selected.colony = f;
 
         var customData = mapComp.customFactionData[f.loadID] = CustomFactionMapData.New(f.loadID, map);
 
@@ -99,6 +100,7 @@ public static class MapSetup
         var mapComp = map.MpComp();
 
         mapComp.factionData[f.loadID] = FactionMapData.New(f.loadID, map);
+        mapComp.factionData[f.loadID].colony = f;
         mapComp.factionData[f.loadID].areaManager.AddStartingAreas();
 
         mapComp.customFactionData[f.loadID] = CustomFactionMapData.New(f.loadID, map);

@@ -60,6 +60,8 @@ static class BiotechJobs
         if (driver is JobDriver_AbsorbXenogerm or JobDriver_PrisonerBloodfeed || job.def == JobDefOf.DeliverToBed)
             return !CaptiveGenes.Allowed(a as Pawn, actor);
         var building = driver is JobDriver_HaulToContainer or JobDriver_CarryGenepackToContainer ? b : a;
+        if (driver is JobDriver_CarryGenepackToContainer && PlayerRelations.Allied(actor, building?.Faction))
+            return false;
         return PlayerRelations.Pair(building?.Faction, actor) ||
                driver is JobDriver_CarryToBuilding && !CaptiveGenes.Allowed(b as Pawn, actor);
     }
@@ -111,7 +113,8 @@ static class BiotechPatients
 static class GeneFacilities
 {
     internal static bool Prefix(CompAffectedByFacilities __instance, Thing facility) =>
-        __instance.parent is not Building_GeneAssembler || __instance.parent.Faction == facility.Faction || !PlayerRelations.Active;
+        __instance.parent is not Building_GeneAssembler || __instance.parent.Faction == facility.Faction || !PlayerRelations.Active ||
+        facility.TryGetComp<CompGenepackContainer>() != null && PlayerRelations.Allied(__instance.parent.Faction, facility.Faction);
 }
 
 [HarmonyPatch(typeof(Thing), nameof(Thing.SetFaction))]
