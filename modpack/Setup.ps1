@@ -1,0 +1,147 @@
+param([string]$GameFolder, [string]$HostAddress, [string]$HomeFolder = "$env:LOCALAPPDATA\VersusPlay",
+      [string]$Desktop = [Environment]::GetFolderPath('DesktopDirectory'), [switch]$Update)
+. "$PSScriptRoot\Check.ps1"
+. "$PSScriptRoot\Download.ps1"
+$root = [IO.Path]::GetFullPath($HomeFolder).TrimEnd('\')
+if ($root.Contains('=')) { throw 'Choose a destination without an equals sign.' }
+$game = "$root\Game"
+$config = "$root\Profile\Config"
+$steam = "$root\Steam"
+$cache = "$steam\steamapps\workshop\content\294100"
+$mark = "$root\.versus-install"
+function Check-Game($dir) {
+    if (![IO.File]::Exists("$dir\Version.txt")) { throw "No Version.txt in $dir. Choose the folder containing RimWorld.exe." }
+    $version = [IO.File]::ReadAllText("$dir\Version.txt").Trim()
+    if ($version -notmatch '^1\.7\.5028(?:\.1140)?(?:\s|$)') { throw "Found $version. You need RimWorld 1.7.5028." }
+    foreach ($item in 'RimWorld.exe','RimWorldWin64_Data') {
+        if (!(Test-Path -LiteralPath "$dir\$item")) { throw "Missing $item. Check the Windows 64-bit game files." }
+    }
+    foreach ($dlc in 'Core','Royalty','Biotech','Odyssey') {
+        if (![IO.File]::Exists("$dir\Data\$dlc\About\About.xml")) { throw "Missing $dlc. Install it in $dir\Data and try again." }
+    }
+}
+function Copy-Tree($from,$to,$options) {
+    & robocopy.exe $from $to /E /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP @options
+    if ($LASTEXITCODE -ge 8) { throw "Could not copy $from. Check free space and close Versus." }
+}
+function Check-Links($path) {
+    $dir = [IO.DirectoryInfo]$path
+    if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected link: $path" }
+    foreach ($entry in $dir.EnumerateFileSystemInfos()) {
+        if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected link: $entry" }
+        if ($entry -is [IO.DirectoryInfo]) { Check-Links $entry.FullName }
+    }
+}
+if ($GameFolder) { $GameFolder = (Get-Item -LiteralPath $GameFolder).FullName; Check-Game $GameFolder }
+if (Test-Path -LiteralPath $root) {
+    if (![IO.File]::Exists($mark) -or [IO.File]::ReadAllText($mark) -ne $root) { throw "This folder already exists: $root. Choose another folder with -HomeFolder." }
+    Check-Links $root
+}
+if (![IO.File]::Exists("$root\game.ready")) {
+    if (!$GameFolder) {
+        $GameFolder = (Read-Host 'Paste the folder containing RimWorld.exe, then press Enter').Trim().Trim('"')
+        if (!$GameFolder) { throw 'No folder selected.' }
+        $GameFolder = (Get-Item -LiteralPath $GameFolder).FullName
+        Check-Game $GameFolder
+    }
+    if ($root.StartsWith($GameFolder,[StringComparison]::OrdinalIgnoreCase)) { throw 'Choose the original game folder.' }
+    Make $root
+    [IO.File]::WriteAllText($mark,$root)
+    Write-Host 'Copying RimWorld and the three expansions...'
+    Make $game
+    Get-ChildItem -LiteralPath $GameFolder -File | Where-Object { $_.Name -notmatch '^(unins|goggame|RimBridge)|\.(lnk|cmd|bat|ps1)$' } |
+        Copy-Item -Destination $game -Force
+    foreach ($part in 'RimWorldWin64_Data','MonoBleedingEdge','vulkan','Data\Core','Data\Royalty','Data\Biotech','Data\Odyssey') {
+        if ([IO.Directory]::Exists("$GameFolder\$part")) { Copy-Tree "$GameFolder\$part" "$game\$part" @() }
+    }
+    Check-Game $game
+    [IO.File]::WriteAllText("$root\game.ready",'ok')
+}
+Check-Game $game
+if (![IO.File]::Exists("$config\Mod_Versus_Multiplayer.xml")) {
+    while ($true) {
+        if (!$PSBoundParameters.ContainsKey('HostAddress')) {
+            $HostAddress = Read-Host "Joining a friend? Paste the address they gave you. If you're the host, just press Enter"
+        }
+        $HostAddress = $HostAddress.Trim()
+        if (!$HostAddress -or $HostAddress -match '^[A-Za-z0-9][A-Za-z0-9.-]*(:\d{1,5})?$') { break }
+        if ($PSBoundParameters.ContainsKey('HostAddress')) { throw "This isn't a valid address: $HostAddress" }
+        Write-Host "That isn't a valid address. It looks like 100.101.102.103:30502."
+    }
+    if ($HostAddress -and $HostAddress -notmatch ':') { $HostAddress += ':30502' }
+}
+Make "$game\Mods"
+Make $config
+$expected = @{}
+foreach ($line in [IO.File]::ReadAllLines("$PSScriptRoot\tested.txt")) {
+    $key,$value = $line.Split(':')
+    $expected[$key] = $value
+}
+$expected.Versus = [IO.File]::ReadAllText("$PSScriptRoot\Versus.sha256").Trim()
+$todo = @()
+$downloads = @()
+foreach ($mod in $mods) {
+    $key = $mod.folder
+    if ($key -notmatch '^(\d+|Versus|versus\.local\.vtetextures)$' -or !$expected[$key]) { throw "Unknown mod: $key" }
+    $id = if ($key -eq 'versus.local.vtetextures') { '2016436324' } else { $key }
+    $target = "$game\Mods\$key"
+    try { $actual = Fingerprint $target } catch [System.Management.Automation.RuntimeException] { $actual = 'unreadable' }
+    $last = "$root\$id.installed"
+    $known = [IO.File]::Exists($last) -and [IO.File]::ReadAllText($last) -eq $actual
+    if (($key -eq 'Versus' -or !$Update) -and ($actual -eq $expected[$key] -or ($key -ne 'Versus' -and $known))) { continue }
+    $todo += $mod
+    if ($key -ne 'Versus' -and ($Update -or ![IO.File]::Exists("$steam\$id.ready") -or ![IO.File]::Exists("$cache\$id\About\About.xml"))) {
+        $downloads += $id
+    }
+}
+Download-Mods $downloads
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+foreach ($mod in $todo) {
+    $key = $mod.folder
+    Write-Host "Installing $($mod.name)"
+    $target = "$game\Mods\$key"
+    $temp = "$root\$([guid]::NewGuid())\$key"
+    Make $temp
+    $id = $key
+    if ($key -eq 'Versus') {
+        [IO.Compression.ZipFile]::ExtractToDirectory("$PSScriptRoot\Versus.zip",$temp)
+        if ((Fingerprint $temp) -ne $expected.Versus) { throw 'Versus is damaged. Extract the package again.' }
+    } elseif ($key -eq 'versus.local.vtetextures') {
+        $id = '2016436324'
+        Make "$temp\About"
+        Copy-Item -LiteralPath "$PSScriptRoot\TexturesAbout.xml" -Destination "$temp\About\About.xml"
+        Copy-Item -LiteralPath "$cache\$id\LICENSE" -Destination $temp
+        foreach ($part in 'Textures','1.6\Textures') { Copy-Tree "$cache\$id\$part" "$temp\Textures" @('*.png') }
+    } else {
+        $options = @()
+        if ($id -eq '2917732219') { $options = @('/XF',"$cache\$id\1.7\Assemblies\0Harmony.dll") }
+        Copy-Tree "$cache\$id" $temp $options
+    }
+    if (([xml][IO.File]::ReadAllText("$temp\About\About.xml")).ModMetaData.packageId.Trim() -ne $mod.id) { throw "Wrong package: $($mod.name)" }
+    $previous = "$root\$([guid]::NewGuid()).old"
+    if ([IO.Directory]::Exists($target)) { [IO.Directory]::Move($target,$previous) }
+    [IO.Directory]::Move($temp,$target)
+    [IO.Directory]::Delete([IO.Path]::GetDirectoryName($temp))
+    [IO.File]::WriteAllText("$root\$id.installed",(Fingerprint $target))
+    if ([IO.Directory]::Exists($previous) -and $Update) {
+        Check-Links $previous
+        [IO.Directory]::Delete($previous,$true)
+    }
+}
+Copy-Item -LiteralPath "$PSScriptRoot\ModsConfig.xml" -Destination "$config\ModsConfig.xml" -Force
+. "$PSScriptRoot\Settings.ps1"
+$link = "$Desktop\RimWorld Versus.lnk"
+$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+if ([IO.File]::Exists($link) -and $shortcut.TargetPath -ne "$game\RimWorld.exe") { throw "Another shortcut already uses $link. Rename it and try again." }
+$shortcut.TargetPath = "$game\RimWorld.exe"
+$shortcut.WorkingDirectory = $game
+$shortcut.Arguments = "-savedatafolder=`"$root\Profile`""
+$shortcut.Save()
+$diff = @(foreach ($mod in $mods) {
+    $hash = Fingerprint "$game\Mods\$($mod.folder)"
+    if ($hash -ne $expected[$mod.folder]) { "$($mod.name): $hash" }
+})
+if ($diff.Count) {
+    Write-Host 'Workshop files differ from testing. A mod may have updated. Compare these with the host before playing:' -ForegroundColor Yellow
+    $diff | ForEach-Object { Write-Host $_ }
+} else { Write-Host 'Everything matches' -ForegroundColor Green }

@@ -1,0 +1,11 @@
+RimWorld Versus modpack
+
+Double-click Setup.cmd and follow the questions.
+
+You need RimWorld 1.7.5028 for 64-bit Windows with Royalty, Biotech and
+Odyssey. Setup copies the game to %LOCALAPPDATA%\VersusPlay, downloads the
+other mods from the Steam Workshop and adds a RimWorld Versus shortcut to
+your desktop. Your usual game, mods and saves stay as they are.
+
+Hosting, joining and help:
+https://github.com/Rettend/RimWorldVersus

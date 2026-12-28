@@ -1,4 +1,4 @@
-# Build Versus for RimWorld 1.7
+# Build Versus
 
 Use PowerShell 7 and .NET SDK 10.0.402. From the repository root:
 
@@ -21,9 +21,8 @@ compatibility. Keep game and Harmony DLLs out of the mod.
 
 The helper exports translations from Multiplayer-Locale revision `c5dfc61`
 in the initialized submodule, then adds `1.7/Languages` from this repository.
-Both clients need the same Versus build (protocol 17001, package `rwmt.Multiplayer`).
-Disable the separate Versus add-on and any other copy of Multiplayer.
-For RimWorld 1.6, use `versus/shared-map` and its build instructions.
+Both clients need the same Versus build (protocol 17009, package `rwmt.Multiplayer`).
+Disable any other copy of Multiplayer.
 
 ## Headless tests
 
@@ -37,3 +36,16 @@ foreach ($project in Get-ChildItem Tests/*/*.csproj) {
 
 The tests cover networking, managed fixtures and selected native method bodies.
 Joining, saving, reloading and simulation across two game clients still need a live check.
+
+## Desync tracing modes
+
+RNG, world, map, and command synchronization checks remain enabled in every mode.
+The normal **Fast** setting records lightweight event context (tick, RNG state and
+thing identity), without walking managed call stacks or formatting stack strings.
+**None** disables diagnostic event history. **Slow** additionally captures detailed
+managed stacks for each eligible event and can significantly increase CPU and memory
+usage. Use Slow only when collecting diagnostics for a reproducible issue.
+
+Diagnostic history also requires the session's desync trace logging to be enabled.
+The selector is available in the normal mod settings in Release builds, and the
+chosen mode is saved. Managed tracing works on ARM64 as well as x64.

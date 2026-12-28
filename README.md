@@ -1,91 +1,92 @@
 # Versus
 
-Versus lets players run separate colonies on the same map. Each faction
-starts with three customizable colonists and equal supplies. Factions begin
-neutral and have separate storytellers and colony controls.
+Versus is a RimWorld multiplayer mod where each player runs their own colony on the same map. It's a fork of [Multiplayer](https://github.com/rwmt/Multiplayer) for RimWorld 1.7.
 
-This fork includes Multiplayer and the Versus scenario in one mod. Ordinary
-same-faction co-op is also supported. Use the same build on every client; the
-separate Versus add-on is no longer needed.
+- Each colony starts with three colonists you can customize and the same supplies.
+- Colonies start neutral. Players can form alliances or fight each other.
+- Each colony has its own storyteller, letters, research and faction relations.
+- You can only give orders to your own colonists and buildings.
+- You can ping the map and chat with everyone or only your allies.
 
-To start, choose the **Versus** scenario and a temperate forest site. Host the
-first colony with multiple factions enabled, then pause. Other players join as
-spectators, select the existing settlement and use **Settle Faction** to customize
-their colonists. Setup defaults to the match's scenario.
+This is an unofficial fork. Please report Versus problems [here](https://github.com/Rettend/RimWorldVersus/issues), not to the Multiplayer team.
 
-See [Local build](docs/local-build.md) for building this fork. It is based on
-Multiplayer 0.11.5; the links and credits below refer to the upstream project.
+## Requirements
 
-Local installation helpers and development notes are in [versus/](versus/README.md).
+- 64-bit Windows
+- RimWorld 1.7.5028
+- For the modpack: Royalty, Biotech and Odyssey
 
-## Links
-[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=2606448745) |
-[Website](https://rimworldmultiplayer.com) |
-[Discord](https://discord.gg/S4bxXpv) |
-[Documentation](https://hackmd.io/@rimworldmultiplayer/docs/)
+Everyone needs the same game version, expansions and mods. Versus has been tested with GOG copies of the game. The Steam version hasn't been tested. Ideology and Anomaly haven't been tested either, and the modpack turns them off.
 
-## Development
-[Git Releases](https://github.com/rwmt/Multiplayer/releases) |
-[Installation](https://hackmd.io/@rimworldmultiplayer/docs/https%3A%2F%2Fhackmd.io%2F%40rimworldmultiplayer%2Fplay%23Installation) |
-[Hosting](https://hackmd.io/@rimworldmultiplayer/docs/https%3A%2F%2Fhackmd.io%2F%40rimworldmultiplayer%2Fplay%23Installation#Hosting-and-Joining) |
-[FAQ](https://hackmd.io/@rimworldmultiplayer/docs/https%3A%2F%2Fhackmd.io%2F%40rimworldmultiplayer%2Ffaq%23Common-Questions#FAQ) |
-[Contributing](https://github.com/rwmt/Multiplayer/blob/master/CONTRIBUTORS.md) |
-[DEV Wiki](https://hackmd.io/@rimworldmultiplayer/docs/https%3A%2F%2Fhackmd.io%2F%40rimworldmultiplayer%2Fdev-home)
+## Install the modpack
 
-Upstream contributions target the [dev](https://github.com/rwmt/Multiplayer/tree/dev) branch.
+The modpack has Versus and [64 other mods](modpack/MODS.md) that work with it. Setup makes a separate copy of RimWorld, so your usual game, mods and saves stay as they are.
 
-For the pinned, install-free Versus test build, see [Local build](docs/local-build.md).
+1. Download `RimWorld-Versus-modpack.zip` from the [latest release](https://github.com/Rettend/RimWorldVersus/releases/latest) and extract it.
+2. Double-click `Setup.cmd`. If Windows shows a warning, choose **More info**, then **Run anyway**.
+3. Paste the folder that contains `RimWorld.exe`, such as `C:\GOG Games\RimWorld`.
+4. If you're joining a friend, paste the address they gave you. If you're the host, press Enter.
+5. Wait for **Everything matches**, then start the game from the **RimWorld Versus** shortcut on your desktop.
 
-## Building for RimWorld 1.7
+Setup downloads the other mods from the Steam Workshop. You don't need a Steam account. If a download fails, run Setup again.
 
-This source branch targets RimWorld 1.7, .NET 10, and Harmony 3. This fork
-pins SDK 10.0.402 in `global.json`.
-Prepatcher is not required. Normal builds have no game-version selector.
+If Setup lists mods that differ from testing, those mods have been updated since. They may still work, but everyone needs the same versions, so compare the list with your friends before you play.
 
-```sh
-dotnet build Source/Multiplayer.sln -c Release
-dotnet test Source/Tests/Tests.csproj -c Release --no-build
-```
+## Install only the mod
 
-The client build stages resolved mod dependencies into `1.7/Assemblies` and
-`1.7/AssembliesCustom`. Game and Harmony DLLs are supplied by the game/mod
-installation and must not be packaged. Full host/join, reload/rejoin, stockpile
-filter/cache, and ritual scenarios still require live game testing.
+1. Install [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077).
+2. Download `Versus-mod-only.zip` from the [latest release](https://github.com/Rettend/RimWorldVersus/releases/latest) and extract the `Versus` folder into RimWorld's `Mods` folder.
+3. Turn off the original Multiplayer mod. Versus replaces it, and they can't be used together.
+4. Turn on Harmony and Versus, with Versus after Harmony.
 
-## Desync tracing modes
+Mods outside the modpack haven't been tested and can cause desyncs.
 
-RNG, world, map, and command synchronization checks remain enabled in every mode.
-The normal **Fast** setting records lightweight event context (tick, RNG state and
-thing identity), without walking managed call stacks or formatting stack strings.
-**None** disables diagnostic event history. **Slow** additionally captures detailed
-managed stacks for each eligible event and can significantly increase CPU and memory
-usage. Use Slow only when collecting diagnostics for a reproducible issue.
+## Connect over the internet
 
-Diagnostic history also requires the session's desync trace logging to be enabled.
-The selector is available in the normal mod settings in Release builds, and the
-chosen mode is saved. Managed tracing works on ARM64 as well as x64.
+[Tailscale](https://tailscale.com/download/windows) is the easiest way to connect without changing your router. It's free for personal use.
 
-## Upstream workshop releases
+1. The host and every friend install Tailscale and sign in with their own accounts.
+2. The host opens the [Tailscale machines page](https://login.tailscale.com/admin/machines), chooses **... > Share** next to their PC, and sends each friend an invite link. Sharing lets friends reach the PC over the network, so only share it with people you trust.
+3. The host gives friends the PC's Tailscale address with the port, such as `100.101.102.103:30502`.
+4. The host opens PowerShell as administrator and runs this once:
 
-`./workshop_bundler.sh` builds the current RimWorld 1.7 mod and retains 1.5 and
-1.6 in the release package. The older versions come from their frozen upstream
-release sources; they do not share the 1.7 implementation. For 1.6, the bundler
-uses `rw-1.6` when available, otherwise commit
-`9df94bd04ea9a94c00bd39a276e58c4c2f965740`.
+   ```powershell
+   New-NetFirewallRule -DisplayName "RimWorld Versus" -Direction Inbound -Program "$env:LOCALAPPDATA\VersusPlay\Game\RimWorld.exe" -Protocol UDP -LocalPort 30502 -RemoteAddress 100.64.0.0/10 -Action Allow
+   ```
 
-## Donations
+   If you installed only the mod, use the path of your own `RimWorld.exe`.
 
-If you’re feeling generous these are people who have contributed greatly to the mod’s development and upkeep.
+## Play
 
-**[Zetrith](https://patreon.com/zetrith)** - Creator, Core, Support\
-**[NotFood](https://ko-fi.com/notfood)** - Core, Mod Compatiblity, Compatibility Commissions\
-**[Sokyran](https://ko-fi.com/sokyran)** - Core, Mod Compatiblity, Compatibility Commissions\
-[Nebual](https://ko-fi.com/Nebual) - Core\
-[Thomas107500](https://ko-fi.com/thomas107500) - Mod Compatiblity\
-[Luz](https://ko-fi.com/llavorre) - Support, Admin\
-[Mistress Mia](https://ko-fi.com/miaamakiir) - Support, Admin\
-[Swept](https://ko-fi.com/swept) - Support, Admin, Website
+**Host:** Start a new game with the **Versus** scenario. Once you're on the map, open the menu and choose to host. Turn on **Multifaction** and **Direct**.
 
-## Notes
-Thanks to Pardeike for making [Harmony](https://github.com/pardeike/Harmony) and RevenantX for creating [LiteNetLib](https://github.com/RevenantX/LiteNetLib)
+**Everyone else:** Open **Multiplayer > Direct**, check the address and click **Connect**. If the game asks to use the host's settings, accept and restart it. After joining, open the world map, select the host's settlement and click **Settle Faction** to create your colony on the same map.
 
+Keep the same player name every time, because your colony is saved under it. To continue later, the host opens **Multiplayer > Host** and picks the save.
+
+| Action | Default control |
+| --- | --- |
+| Ping | Tap Numpad 0, `\` or the forward mouse button |
+| Choose a ping | Hold the ping key, move the mouse and let go |
+| Ping only your allies | Hold Shift while pinging |
+| Jump to a ping | Back mouse button |
+| Chat | `=` |
+
+## Known limits
+
+- Versus works only with RimWorld 1.7.5028. A game update can break it.
+- Start Versus with a new game. Saves from older versions won't load.
+- Most mod settings are locked during a multiplayer game. Change them before you host.
+- A mod update can stop you from hosting or joining. The message names the mod. Avoid running `Update mods.cmd` right before you play.
+
+## Build from source
+
+See [Build Versus](docs/local-build.md). To make the release files from a build, run `powershell -ExecutionPolicy Bypass -File modpack\Package.ps1 artifacts\local-mod\Multiplayer`.
+
+## Credits
+
+Versus is built on [Multiplayer](https://github.com/rwmt/Multiplayer) by Zetrith, NotFood, Sokyran and its other contributors. The RimWorld 1.7 support started from [romangr's pull request](https://github.com/rwmt/Multiplayer/pull/1000). You can [support the Multiplayer developers](https://github.com/rwmt/Multiplayer#donations).
+
+Thanks to Pardeike for [Harmony](https://github.com/pardeike/Harmony), RevenantX for [LiteNetLib](https://github.com/RevenantX/LiteNetLib), and the authors of every mod in the modpack.
+
+Versus uses the [MIT license](LICENSE). The mods in the modpack belong to their authors and are downloaded from their Workshop pages.

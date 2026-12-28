@@ -61,3 +61,7 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+modpack/*.cmd text eol=crlf
+modpack/*.ps1 text eol=crlf
+modpack/*.txt text eol=crlf

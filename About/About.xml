@@ -6,7 +6,7 @@
     <li>1.7</li>
   </supportedVersions>
   <author>RimWorld Multiplayer Team; Rettend</author>
-  <url>https://github.com/rwmt/Multiplayer</url>
+  <url>https://github.com/Rettend/RimWorldVersus</url>
   <modVersion></modVersion> <!-- filled out by workshop_bundler.sh -->
   <description>Separate colonies on one map, with three customizable colonists and equal starting supplies for each faction. Includes Multiplayer for shared-map play and ordinary co-op.
 

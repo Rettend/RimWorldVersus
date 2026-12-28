@@ -1,0 +1,327 @@
+[
+  {
+    "id": "brrainz.harmony",
+    "name": "Harmony",
+    "folder": "2009463077"
+  },
+  {
+    "id": "m00nl1ght.GeologicalLandforms",
+    "name": "Geological Landforms",
+    "folder": "2773943594"
+  },
+  {
+    "id": "rwmt.Multiplayer",
+    "name": "Versus",
+    "folder": "Versus"
+  },
+  {
+    "id": "imranfish.xmlextensions",
+    "name": "XML Extensions",
+    "folder": "2574315206"
+  },
+  {
+    "id": "Arylice.Rimworld.AutomaticStumpChopping",
+    "name": "[ARY] Automatic Stump Chopping [1.5 to 1.7]",
+    "folder": "3357749890"
+  },
+  {
+    "id": "FrozenSnowFox.BetterExplorationLoot",
+    "name": "[FSF] Better Exploration Loot",
+    "folder": "3526957922"
+  },
+  {
+    "id": "FrozenSnowFox.NoDefaultShelfStorage",
+    "name": "[FSF] No Default Shelf Storage",
+    "folder": "945085502"
+  },
+  {
+    "id": "brrainz.achtung",
+    "name": "Achtung!",
+    "folder": "730936602"
+  },
+  {
+    "id": "Kattalisk.AllProductionXP",
+    "name": "All Production Gives XP",
+    "folder": "3539744423"
+  },
+  {
+    "id": "duz.almosttherefork",
+    "name": "Almost There! Fork",
+    "folder": "3515165298"
+  },
+  {
+    "id": "ColossalFossil.AnimalsAreFunContinued",
+    "name": "Animals are fun! (Continued)",
+    "folder": "3245454244"
+  },
+  {
+    "id": "com.bymarcin.ArchitectIcons",
+    "name": "Architect Icons",
+    "folder": "1195427067"
+  },
+  {
+    "id": "Meltup.BeautifulOutdoors",
+    "name": "Beautiful Outdoors",
+    "folder": "2011794898"
+  },
+  {
+    "id": "Dillyo.BetterScrollBars",
+    "name": "Better Scroll Bars",
+    "folder": "3579237751"
+  },
+  {
+    "id": "Creeper.BetterInfoCard",
+    "name": "BetterInfoCard",
+    "folder": "2890920739"
+  },
+  {
+    "id": "tk421storm.BetterInspectCard",
+    "name": "BetterInspectCard",
+    "folder": "3538143191"
+  },
+  {
+    "id": "Linnun.bettersliders",
+    "name": "BetterSliders Continued",
+    "folder": "3663410182"
+  },
+  {
+    "id": "Cerule.CleaningAreaRelaunched",
+    "name": "Cleaning Area Relaunched",
+    "folder": "3586697885"
+  },
+  {
+    "id": "avilmask.CommonSense",
+    "name": "Common Sense",
+    "folder": "1561769193"
+  },
+  {
+    "id": "CaesarV6.DamageIndicators",
+    "name": "Damage Indicators [1.7]",
+    "folder": "2016331497"
+  },
+  {
+    "id": "Owlchemist.DoorClearance",
+    "name": "Door Clearance",
+    "folder": "3261310587"
+  },
+  {
+    "id": "telardo.DragSelect",
+    "name": "DragSelect",
+    "folder": "2599942235"
+  },
+  {
+    "id": "Dubwise.DubsMintMenus",
+    "name": "Dubs Mint Menus",
+    "folder": "1446523594"
+  },
+  {
+    "id": "dubwise.dubsmintminimap",
+    "name": "Dubs Mint Minimap",
+    "folder": "1662119905"
+  },
+  {
+    "id": "Hawkwood.FloorsAreAlmostWorthless",
+    "name": "Floors Are (Absolutely) Worthless",
+    "folder": "2960126462"
+  },
+  {
+    "id": "Mlie.FoodAlert",
+    "name": "Food Alert (Continued)",
+    "folder": "2017538067"
+  },
+  {
+    "id": "ka.functionalroom.latest",
+    "name": "Functional Room [Continued]",
+    "folder": "3534334227"
+  },
+  {
+    "id": "SuperPox.GravshipBiofuelRefineryRetexture",
+    "name": "Gravship Biofuel Refinery Retexture",
+    "folder": "3553790634"
+  },
+  {
+    "id": "Syrus.HeatMap",
+    "name": "Heat Map (Continued)",
+    "folder": "2552838384"
+  },
+  {
+    "id": "AmCh.ImprovedNeedIndicator",
+    "name": "Improved Need Indicator",
+    "folder": "3211635205"
+  },
+  {
+    "id": "Mlie.JustPutItOverThere",
+    "name": "Just Put It Over There",
+    "folder": "2856471776"
+  },
+  {
+    "id": "Buggy.RimWorld.LetterPermanentInjury",
+    "name": "Letter Permanent Injury",
+    "folder": "2592535960"
+  },
+  {
+    "id": "Krafs.LevelUp",
+    "name": "Level Up!",
+    "folder": "1701592470"
+  },
+  {
+    "id": "IssacZhuang.MuzzleFlash",
+    "name": "Muzzle Flash",
+    "folder": "2917732219"
+  },
+  {
+    "id": "llunak.NoDefaultGatherSpot",
+    "name": "No Default Gather Spot",
+    "folder": "2901774438"
+  },
+  {
+    "id": "DarthSergeant.NurseJobWardens",
+    "name": "Nurse Job - Prisoners",
+    "folder": "3606988458"
+  },
+  {
+    "id": "Mehni.PickUpAndHaul",
+    "name": "Pick Up And Haul",
+    "folder": "1279012058"
+  },
+  {
+    "id": "Mlie.ProstheticNoMissingBodyParts",
+    "name": "Prosthetic No Missing Body Parts (Continued)",
+    "folder": "2739055353"
+  },
+  {
+    "id": "DawnsGlow.qualcolor",
+    "name": "Quality Colors (Continued)",
+    "folder": "3513846773"
+  },
+  {
+    "id": "sdknm2.QualityOfBuilding",
+    "name": "Quality Of Building",
+    "folder": "2101676323"
+  },
+  {
+    "id": "brrainz.rangefinder",
+    "name": "Range Finder",
+    "folder": "1332119637"
+  },
+  {
+    "id": "Jaxe.RimHUD",
+    "name": "RimHUD",
+    "folder": "1508850027"
+  },
+  {
+    "id": "crtdgd.RoomQualityColors",
+    "name": "Room Quality Colors",
+    "folder": "3407965871"
+  },
+  {
+    "id": "BP.ShowBuildableMaterialCount",
+    "name": "Show Buildable Material Count",
+    "folder": "3245101540"
+  },
+  {
+    "id": "Mlie.ShowMeYourHands",
+    "name": "Show Me Your Hands",
+    "folder": "2475965842"
+  },
+  {
+    "id": "kathanon.ShowWeaponTallies",
+    "name": "Show Weapon Tallies",
+    "folder": "2901520677"
+  },
+  {
+    "id": "ray1203.SimpleCameraSetting",
+    "name": "SimpleCameraSetting",
+    "folder": "3232415388"
+  },
+  {
+    "id": "Mlie.SmarterDeconstructionAndMining",
+    "name": "Smarter Deconstruction and Mining (Continued)",
+    "folder": "3261302741"
+  },
+  {
+    "id": "Krelinos.SocialEXPFromTrade",
+    "name": "Social Experience from Trade",
+    "folder": "3400608063"
+  },
+  {
+    "id": "Wemd.SoilContrast",
+    "name": "Soil Contrast",
+    "folder": "1561838700"
+  },
+  {
+    "id": "Defi.StabilizeBleeding",
+    "name": "Stabilize Bleeding",
+    "folder": "3521178066"
+  },
+  {
+    "id": "Scherub.StonecuttingExtended",
+    "name": "Stonecutting Extended",
+    "folder": "2571676542"
+  },
+  {
+    "id": "cyanobot.TalkingIsntEverything",
+    "name": "Talking Isn't Everything",
+    "folder": "3265662295"
+  },
+  {
+    "id": "uglytogether.leeh",
+    "name": "Ugly Together",
+    "folder": "2884233923"
+  },
+  {
+    "id": "visibleraidpoints.1trickPwnyta",
+    "name": "Visible Raid Points",
+    "folder": "2562730174"
+  },
+  {
+    "id": "visiblewealth.1trickPwnyta",
+    "name": "Visible Wealth",
+    "folder": "3461137081"
+  },
+  {
+    "id": "bodlosh.WeaponStats",
+    "name": "WeaponStats",
+    "folder": "974066449"
+  },
+  {
+    "id": "co.uk.epicguru.whatsthatmod",
+    "name": "What's That Mod",
+    "folder": "2258431182"
+  },
+  {
+    "id": "Tixiv.WhoShotMyLegOff",
+    "name": "Who shot my leg off?",
+    "folder": "3491552121"
+  },
+  {
+    "id": "ai.improved.icons",
+    "name": "Architect Icons: Improved",
+    "folder": "2879451234"
+  },
+  {
+    "id": "keyz182.KeyzAllowUtilities",
+    "name": "Keyz' Allow Utilities",
+    "folder": "3524716849"
+  },
+  {
+    "id": "versus.local.vtetextures",
+    "name": "Vanilla Textures Expanded (local textures only)",
+    "folder": "versus.local.vtetextures"
+  },
+  {
+    "id": "ferny.BetterArchitect",
+    "name": "Better Architect Menu",
+    "folder": "3563882422"
+  },
+  {
+    "id": "ferny.consistenttext",
+    "name": "Consistent Text",
+    "folder": "3578462306"
+  },
+  {
+    "id": "dhultgren.smarterconstruction",
+    "name": "Smarter Construction",
+    "folder": "2202185773"
+  }
+]
