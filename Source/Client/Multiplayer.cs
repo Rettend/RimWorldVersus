@@ -123,6 +123,7 @@ namespace Multiplayer.Client
 
             EarlyInit.ProcessEnvironment();
             EarlyInit.EarlyPatches(harmony);
+            ModCompat.Numbers.Early();
             MpReflection.allAssembliesHook = RwAllAssemblies;
             EarlyInit.InitSync();
             CheckInterfaceVersions();

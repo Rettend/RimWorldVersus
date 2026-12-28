@@ -26,6 +26,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static void Init()
     {
+        Install("mehni.numbers", "Numbers", "Numbers", Numbers.Resolve);
         Install("winggar.meaningfulparties", "Wing's Meaningful Parties", "MeaningfulParties", PartyCauses.Resolve);
         Install("nals.facialanimation", "Facial Animation", "FacialAnimation", FacialAnimation.Resolve);
         Install("ninagoblin.alliesarehelpful", "Allies are Helpful", "AlliesAreHelpful", HelpfulAllies.Resolve);
