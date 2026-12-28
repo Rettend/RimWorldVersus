@@ -6,7 +6,14 @@ namespace Tests;
 public class TestJoiningState(ConnectionBase connection, bool keepAlive, Action receivedWorld) : AsyncConnectionState(connection)
 {
     [TypedPacketHandler]
-    public void HandleKeepAlive(ServerKeepAlivePacket packet) { }
+    public void HandleKeepAlive(ServerKeepAlivePacket packet)
+    {
+        if (keepAlive)
+            connection.Send(new ClientKeepAlivePacket(packet.id, 17, false, 0), false);
+    }
+
+    [TypedPacketHandler]
+    public void HandleTimeControl(ServerTimeControlPacket packet) { }
 
     private const string RwVersion = "1.0.0";
 
@@ -40,13 +47,13 @@ public class TestJoiningState(ConnectionBase connection, bool keepAlive, Action 
         await TypedPacket<ServerJoinDataPacket>();
 
         connection.Send(Packets.Client_WorldRequest);
-        if (keepAlive)
-            connection.Send(new ClientKeepAlivePacket(0, 17, false, 0));
         p = await Packet(Packets.Server_WorldDataStart);
         p.Seek(p.Length);
         p = await Packet(Packets.Server_WorldData).Fragmented();
         p.Seek(p.Length);
 
+        var list = await TypedPacket<ServerPlayerListPacket>();
+        Assert.That(list.action, Is.EqualTo(PlayerListAction.List));
         receivedWorld();
         connection.Close(MpDisconnectReason.Generic);
         connection.ChangeState(ConnectionStateEnum.Disconnected);
