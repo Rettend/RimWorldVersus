@@ -30,8 +30,18 @@ namespace Multiplayer.Client
                     }
 
                     var defTypeIndex = Array.IndexOf(DefSerialization.DefTypes, def.GetType());
-                    if (defTypeIndex == -1)
+                    if (defTypeIndex < 0 || defTypeIndex >= DefSerialization.NamedDef)
                         throw new SerializationException($"Unknown def type {def.GetType()}");
+
+                    if (def.shortHash == 0)
+                    {
+                        if (DefSerialization.GetNamedDef(def.GetType(), def.defName) != def)
+                            throw new SerializationException($"Unregistered runtime def {def}");
+                        data.WriteUShort(DefSerialization.NamedDef);
+                        data.WriteUShort((ushort)defTypeIndex);
+                        data.WriteString(def.defName);
+                        return;
+                    }
 
                     data.WriteUShort((ushort)defTypeIndex);
                     data.WriteUShort(def.shortHash);
@@ -41,9 +51,15 @@ namespace Multiplayer.Client
                     if (defTypeIndex == ushort.MaxValue)
                         return null;
 
-                    ushort shortHash = data.ReadUShort();
+                    bool named = defTypeIndex == DefSerialization.NamedDef;
+                    if (named) defTypeIndex = data.ReadUShort();
+                    if (defTypeIndex >= DefSerialization.DefTypes.Length)
+                        throw new SerializationException($"Unknown def type index {defTypeIndex}");
 
                     var defType = DefSerialization.DefTypes[defTypeIndex];
+                    if (named) return DefSerialization.GetNamedDef(defType, data.ReadString());
+
+                    ushort shortHash = data.ReadUShort();
                     var def = DefSerialization.GetDef(defType, shortHash);
 
                     if (def == null)

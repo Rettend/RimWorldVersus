@@ -27,6 +27,17 @@ namespace Multiplayer.Client
             }
         }
 
+        // Late additions such as Achtung's Rescuing have no short hash. Keep old zero-hash packets distinct.
+        internal const ushort NamedDef = ushort.MaxValue - 1;
+
+        internal static Def GetNamedDef(Type type, string name)
+        {
+            var def = GenDefDatabase.GetDef(hashableType[type], name, false);
+            if (def == null || def.GetType() != type || def.shortHash != 0)
+                throw new SerializationException($"Couldn't find runtime def {type} named {name}");
+            return def;
+        }
+
         private static Dictionary<Type, MethodInfo> methodCache = new();
 
         public static Def GetDef(Type defType, ushort hash)
