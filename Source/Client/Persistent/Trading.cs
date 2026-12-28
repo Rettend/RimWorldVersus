@@ -164,8 +164,11 @@ namespace Multiplayer.Client
             if (negotiatorWait < 0)
             {
                 var caravan = playerNegotiator.GetCaravan();
-                return caravan == null || !caravan.Spawned || caravan.Faction != owner ||
-                    trader is Settlement settlement && (!settlement.Spawned || CaravanVisitUtility.SettlementVisitedNow(caravan) != settlement);
+                if (caravan == null || !caravan.Spawned || caravan.Faction != owner) return true;
+                if (trader is not Settlement settlement) return false;
+                if (!giftsOnly) return CaravanVisitUtility.SettlementVisitedNow(caravan) != settlement;
+                return caravan.pather.Moving || caravan.Tile != settlement.Tile ||
+                    !CaravanArrivalAction_OfferGifts.CanOfferGiftsTo(caravan, settlement);
             }
 
             if (!Waiting(playerNegotiator, negotiatorWait) || !Find.Maps.Contains(Map))
@@ -197,7 +200,12 @@ namespace Multiplayer.Client
             {
                 SetTradeSession(this);
                 deal.RebuildStock(executing: true);
-                if (quote == null || deal.Quote() is not { } current || !quote.SequenceEqual(current)) return;
+                if (!Persistent.TradeTerms.Matches(quote, deal.Quote()))
+                {
+                    if (TickPatch.currentExecutingCmdIssuedBySelf)
+                        Messages.Message("MpVersusTradeChanged".Translate(), MessageTypeDefOf.RejectInput, historical: false);
+                    return;
+                }
                 if (deal.TryExecute(out bool traded))
                 {
                     if (traded) playerNegotiator.GetCaravan()?.RecacheInventory();
@@ -484,7 +492,9 @@ namespace Multiplayer.Client
         public int[] Quote()
         {
             var quote = new List<int> { session.giftMode ? 1 : 0 };
-            if (!session.giftMode)
+            if (session.giftMode)
+                quote.Add(FactionGiftUtility.GetGoodwillChange(tradeables, session.trader.Faction));
+            else
             {
                 var currency = CurrencyTradeable;
                 quote.Add(currency.CountToTransfer);

@@ -1,0 +1,14 @@
+using System.Linq;
+
+namespace Multiplayer.Client.Persistent;
+
+internal static class TradeTerms
+{
+    internal static bool Matches(int[] offered, int[] current)
+    {
+        if (offered == null || current == null || current.Length < 2 || offered.Length != current.Length ||
+            offered[0] != current[0]) return false;
+        if (current[0] == 0) return current.SequenceEqual(offered);
+        return current[1] >= offered[1] && current.Skip(2).SequenceEqual(offered.Skip(2));
+    }
+}
