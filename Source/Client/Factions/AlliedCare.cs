@@ -53,6 +53,7 @@ static class AlliedCare
             yield return AccessTools.Method(typeof(WorkGiver_Tend), "HasJobOnThing");
             yield return AccessTools.Method(typeof(WorkGiver_FeedPatient), "HasJobOnThing");
             yield return AccessTools.Method(typeof(WorkGiver_RescueDowned), "HasJobOnThing");
+            yield return MpMethodUtil.GetLambda(typeof(JobDriver_FoodFeedPatient), "MakeNewToils", lambdaOrdinal: 0);
             yield return MpMethodUtil.GetLambda(typeof(JobDriver_TendPatient), "MakeNewToils", lambdaOrdinal: 1);
         }
 
@@ -66,6 +67,8 @@ static class AlliedCare
                         instruction.operand = AccessTools.Method(typeof(Assistance), nameof(Rescue));
                     if (method.DeclaringType == typeof(HealthAIUtility) && method.Name == "ShouldBeTendedNowByPlayer")
                         instruction.operand = AccessTools.Method(typeof(Assistance), nameof(Tend));
+                    if (method.DeclaringType == typeof(FoodUtility) && method.Name == "ShouldBeFedBySomeone")
+                        instruction.operand = AccessTools.Method(typeof(Assistance), nameof(StillNeedsFood));
                     if (method.DeclaringType == typeof(FeedPatientUtility) && method.Name == "ShouldBeFed")
                         instruction.operand = AccessTools.Method(typeof(Assistance), nameof(Feed));
                 }
@@ -88,11 +91,54 @@ static class AlliedCare
             return HealthAIUtility.ShouldBeTendedNowByPlayer(patient);
         }
 
+        static bool StillNeedsFood(Pawn patient) => PlayerRelations.Allied(Faction.OfPlayer, patient.Faction) &&
+            patient.HostFaction == null ? Patient(patient, Faction.OfPlayer) && Feed(patient) :
+            FoodUtility.ShouldBeFedBySomeone(patient);
+
         static bool Feed(Pawn patient)
         {
             if (!Patient(patient, Faction.OfPlayer)) return FeedPatientUtility.ShouldBeFed(patient);
             using var scope = new FactionMapScope(patient.MapHeld, patient.Faction);
             return FeedPatientUtility.ShouldBeFed(patient);
+        }
+    }
+
+    [HarmonyPatch(typeof(JobGiver_Work), nameof(JobGiver_Work.TryIssueJobPackage))]
+    static class Search
+    {
+        [System.ThreadStatic] static (Pawn pawn, JobGiver_Work giver, bool? local) current;
+
+        static void Prefix(JobGiver_Work __instance, Pawn pawn, out (Pawn, JobGiver_Work, bool?) __state)
+        {
+            __state = current;
+            current = (pawn, __instance, null);
+        }
+
+        static void Finalizer((Pawn, JobGiver_Work, bool?) __state) => current = __state;
+
+        internal static bool Local(Pawn pawn)
+        {
+            if (pawn.workSettings == null) return false;
+            if (current.pawn == pawn && current.local.HasValue) return current.local.Value;
+            bool found = HasWork(pawn, pawn.workSettings.WorkGiversInOrderEmergency) ||
+                         HasWork(pawn, pawn.workSettings.WorkGiversInOrderNormal);
+            if (current.pawn == pawn) current.local = found;
+            return found;
+        }
+
+        static bool HasWork(Pawn pawn, List<WorkGiver> givers)
+        {
+            foreach (var giver in givers)
+            {
+                if (giver is not (WorkGiver_Tend or WorkGiver_RescueDowned or WorkGiver_FeedPatient)) continue;
+                if (current.pawn == pawn && !current.giver.PawnCanUseWorkGiver(pawn, giver)) continue;
+                var scanner = (WorkGiver_Scanner)giver;
+                foreach (var candidate in scanner.PotentialWorkThingsGlobal(pawn))
+                    if (candidate is Pawn other && (other.HostFaction ?? other.Faction) == pawn.Faction &&
+                        !other.IsForbidden(pawn) && scanner.HasJobOnThing(pawn, other) &&
+                        pawn.CanReach(other, scanner.PathEndMode, scanner.MaxPathDanger(pawn))) return true;
+            }
+            return false;
         }
     }
 
@@ -106,23 +152,11 @@ static class AlliedCare
             yield return AccessTools.Method(typeof(WorkGiver_RescueDowned), "HasJobOnThing");
         }
 
-        static void Postfix(WorkGiver_Scanner __instance, Pawn pawn, Thing t, bool forced, ref bool __result)
+        static void Postfix(Pawn pawn, Thing t, bool forced, ref bool __result)
         {
             if (!__result || forced || t is not Pawn patient || patient.HostFaction == pawn.Faction ||
                 !PlayerRelations.Allied(pawn.Faction, patient.Faction)) return;
-            if (!Patient(patient, pawn.Faction))
-            {
-                __result = false;
-                return;
-            }
-            foreach (var candidate in __instance.PotentialWorkThingsGlobal(pawn))
-                if (candidate is Pawn other && (other.HostFaction ?? other.Faction) == pawn.Faction &&
-                    !other.IsForbidden(pawn) && __instance.HasJobOnThing(pawn, other) &&
-                    pawn.CanReach(other, __instance.PathEndMode, __instance.MaxPathDanger(pawn)))
-                {
-                    __result = false;
-                    return;
-                }
+            __result = Patient(patient, pawn.Faction) && !Search.Local(pawn);
         }
     }
 

@@ -8,7 +8,6 @@ using Verse;
 
 namespace Multiplayer.Client.Factions;
 
-// Orders given by the player don't pass through this check, so an ally's bench can still be used on request.
 [HarmonyPatch]
 static class WorkAtOwnBuildings
 {
