@@ -32,6 +32,7 @@ namespace Multiplayer.Client
         internal int lastRefresh = -1;
 
         public Faction NegotiatorFaction => owner;
+        internal bool Visible => owner != null && owner == Multiplayer.RealPlayerFaction;
 
         public string Label
         {
@@ -266,7 +267,9 @@ namespace Multiplayer.Client
 
         public void OpenWindow(bool sound = true)
         {
+            if (!Visible) return;
             int tab = Multiplayer.WorldComp.trading.IndexOf(this);
+            if (tab < 0) return;
             if (Find.WindowStack.IsOpen<TradingWindow>())
             {
                 Find.WindowStack.WindowOfType<TradingWindow>().selectedTab = tab;
@@ -282,11 +285,8 @@ namespace Multiplayer.Client
 
         public void CloseWindow(bool sound = true)
         {
-            int tab = Multiplayer.WorldComp.trading.IndexOf(this);
-            if (Find.WindowStack.IsOpen<TradingWindow>())
-            {
+            if (Visible && Find.WindowStack.WindowOfType<TradingWindow>()?.Selected == this)
                 Find.WindowStack.TryRemove(typeof(TradingWindow), doCloseSound: sound);
-            }
         }
 
         public void Tick()
@@ -362,15 +362,14 @@ namespace Multiplayer.Client
 
         public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
         {
-            if (playerNegotiator?.Map != entry.map)
+            if (!Visible || playerNegotiator?.Map != entry.map)
                 return null;
 
             return new FloatMenuOption("MpTradingSession".Translate(), () =>
             {
                 SwitchToMapOrWorld(entry.map);
                 CameraJumper.TryJumpAndSelect(playerNegotiator);
-                Find.WindowStack.Add(new TradingWindow()
-                    { selectedTab = Multiplayer.WorldComp.trading.IndexOf(this) });
+                OpenWindow();
             });
         }
 

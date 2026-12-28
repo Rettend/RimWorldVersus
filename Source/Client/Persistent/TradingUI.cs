@@ -29,6 +29,8 @@ namespace Multiplayer.Client
         }
 
         public int selectedTab = -1;
+        internal MpTradeSession Selected => Multiplayer.WorldComp.trading.ElementAtOrDefault(selectedTab)
+            is { Visible: true } session ? session : null;
         private int selectedSession = -1;
         private Dialog_Trade dialog;
         internal MpTradeDeal offer;
@@ -44,12 +46,12 @@ namespace Multiplayer.Client
             var trading = Multiplayer.WorldComp.trading;
             for (int i = 0; i < trading.Count; i++)
             {
+                if (!trading[i].Visible) continue;
                 int j = i;
                 tabs.Add(new TabRecord(trading[i].Label, () => selectedTab = j, () => selectedTab == j));
             }
 
-            if ((selectedTab < 0 || selectedTab >= trading.Count) && trading.Count > 0)
-                selectedTab = 0;
+            if (Selected == null) selectedTab = trading.FindIndex(t => t.Visible);
 
             if (selectedTab == -1 || tabs.Count == 0)
             {
@@ -63,7 +65,7 @@ namespace Multiplayer.Client
 
             inRect.yMin += 10f;
 
-            var session = Multiplayer.WorldComp.trading[selectedTab];
+            var session = Selected;
             var map = session.Map;
             map.PushFaction(session.NegotiatorFaction);
             try
@@ -460,7 +462,7 @@ namespace Multiplayer.Client
         static void Prefix(ref bool __state)
         {
             TradingWindow trading = Find.WindowStack.WindowOfType<TradingWindow>();
-            if (trading?.preview is { } preview && Multiplayer.WorldComp.trading.ElementAtOrDefault(trading.selectedTab) == preview.session)
+            if (trading?.preview is { } preview && trading.Selected == preview.session)
             {
                 MpTradeSession.SetPreview(preview);
                 __state = true;
@@ -483,7 +485,7 @@ namespace Multiplayer.Client
         {
             if (Multiplayer.Client == null) return true;
             TradingWindow trading = Find.WindowStack.WindowOfType<TradingWindow>();
-            if (trading == null || Multiplayer.WorldComp.trading.ElementAtOrDefault(trading.selectedTab) is not { } session ||
+            if (trading == null || trading.Selected is not { } session ||
                 trading.preview?.session != session || !trading.preview.tradeables.Contains(__instance))
             {
                 __result = "";
@@ -540,7 +542,7 @@ namespace Multiplayer.Client
         {
             if (TradeSession.deal != null || Multiplayer.Client == null) return true;
             var trading = Find.WindowStack.WindowOfType<TradingWindow>();
-            if (trading?.offer == null || trading.offer.session != Multiplayer.WorldComp.trading.ElementAtOrDefault(trading.selectedTab))
+            if (trading?.offer == null || trading.offer.session != trading.Selected)
                 return false;
             TradingWindow.drawingTrade = trading;
             MpTradeSession.SetPreview(trading.offer);

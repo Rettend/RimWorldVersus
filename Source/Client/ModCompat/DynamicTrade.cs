@@ -90,6 +90,11 @@ internal static class DynamicTrade
         notifications.SetValue(null, Activator.CreateInstance(notifications.FieldType));
     }
 
+    private static void Removed(TradingWindow __instance, int __0)
+    {
+        if (__instance.selectedTab == __0) Release();
+    }
+
     private static void Release()
     {
         if (active == null) return;
@@ -133,7 +138,7 @@ internal static class DynamicTrade
         plan.Native(typeof(Current), "set_Game", nameof(Changed));
         plan.Native(typeof(Multiplayer), nameof(Multiplayer.StopMultiplayer), nameof(Disconnect));
         plan.Native(typeof(Window), nameof(Window.PostClose), nameof(Closed));
-        plan.Native(typeof(TradingWindow), nameof(TradingWindow.Notify_RemovedSession), nameof(Release));
+        plan.Native(typeof(TradingWindow), nameof(TradingWindow.Notify_RemovedSession), nameof(Removed));
         plan.Method(type, "PreClose", "Void()");
         plan.Method(type, "PostClose", "Void()");
         plan.Method(type, "PreOpen", "Void()");
@@ -275,7 +280,7 @@ internal static class DynamicTrade
         if (active?.Window != __instance || active.Quote is not { } quote) return false;
         active.Quote = null;
         var session = active.Session;
-        if (session.NegotiatorFaction == Multiplayer.RealPlayerFaction && Multiplayer.WorldComp.trading.Contains(session) &&
+        if (session.Visible && Find.WindowStack.WindowOfType<TradingWindow>()?.Selected == session &&
             SyncFieldUtil.FlushSession(session))
             session.TryExecute(quote);
         return false;
