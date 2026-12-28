@@ -8,7 +8,7 @@ using Verse;
 
 namespace Multiplayer.Client.ModCompat;
 
-internal static class MintMenus
+internal static partial class MintMenus
 {
     private static Assembly mint;
 
@@ -73,10 +73,9 @@ internal static class MintMenus
             plan.Add(hooks + "H_DesignatorManager_Select", "Prefix", "static Boolean(Designator)", prefix: nameof(AllowOriginal));
         plan.Add(hooks + "Patch_InterfaceTryActivate", "Prefix", "static Boolean()", prefix: nameof(AllowOriginal));
         plan.Add(root + "Patch_CompAssignableToPawn", "Prefix", "static Boolean(CompAssignableToPawn&)", prefix: nameof(AllowOriginal));
-        Block(root + "MintPawns_GearButton", "Activate", "Void()");
+        Gear(plan);
         Block(root + "Dialog_PowerManager", "SwitchOffAllOf", "Void(ThingDef)");
-        foreach (var type in new[] { "MintPawns_GearButton", "MainButtonWorker_MintBillMenu" })
-            plan.Add(root + type, "get_Disabled", "Boolean()", prefix: nameof(AllowOriginal));
+        plan.Add(root + "MainButtonWorker_MintBillMenu", "get_Disabled", "Boolean()", prefix: nameof(AllowOriginal));
 
         plan.Native(typeof(MainButtonWorker), "get_Visible", prefix: nameof(Visible));
         plan.Native(typeof(MainTabsRoot), nameof(MainTabsRoot.ToggleTab), prefix: nameof(Tab));
@@ -98,11 +97,13 @@ internal static class MintMenus
     private static bool Tab(MainButtonDef __0) =>
         SinglePlayer() || __0?.workerClass?.Assembly != mint && __0?.tabWindowClass?.Assembly != mint;
 
-    private static bool Visible(MainButtonWorker __instance) => Tab(__instance.def);
+    private static bool Visible(MainButtonWorker __instance) => Tab(__instance.def) ||
+        __instance.GetType() == gearButton && __instance.def.tabWindowClass == null;
 
     private static bool WindowAllowed(Window __0) =>
         SinglePlayer() || __0.GetType().Assembly != mint ||
-        __0.GetType().FullName is "DubsMintMenus.Dialog_FancyDanPlantSetterBob" or "DubsMintMenus.Dialog_Options";
+        __0.GetType().FullName is "DubsMintMenus.Dialog_FancyDanPlantSetterBob" or "DubsMintMenus.Dialog_Options"
+            or GearWindow or StockPicker;
 
     private static bool Table() => SinglePlayer() ||
         Find.Selector.SingleSelectedThing is Building_WorkTable { Spawned: true } table && table.Faction == Faction.OfPlayer;

@@ -66,6 +66,7 @@ foreach (var attr in patch.GetCustomAttributes(mpPatch, false))
 }
 
 if (args.Length == 3) ModMetadata.Check(mp, args[1], args[2]);
+MintGear.Check(game, mp);
 LongMethods.Check(mp);
 var caravan = GrowthSessions.Check(game, mp);
 ModPolicies.Check(game, mp, caravan);

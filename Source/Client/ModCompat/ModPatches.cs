@@ -187,9 +187,11 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         targets.Add(target);
     }
 
-    internal void Native(Type type, string name, string prefix = null, string postfix = null, string finalizer = null)
+    internal void Native(Type type, string name, string prefix = null, string postfix = null, string finalizer = null,
+        Type[] parameters = null)
     {
-        var method = type.GetMethods(Declared).Single(m => m.Name == name);
+        var method = type.GetMethods(Declared).Single(m => m.Name == name &&
+            (parameters == null || m.GetParameters().Select(p => p.ParameterType).SequenceEqual(parameters)));
         AddTarget(new Target(method, Hook(prefix), Hook(postfix), Hook(finalizer), [], null));
     }
 
