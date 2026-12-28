@@ -238,6 +238,7 @@ public static class SharedMapFactionArrival
             }
             EstablishColony(faction, founder, relations);
             draft.RegisterXenotypes();
+            ColonyAnimaTrees.Sprout(map);
             creation?.Finish(faction);
         }
         catch (Exception exception)

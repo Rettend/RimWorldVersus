@@ -156,6 +156,7 @@ namespace Multiplayer.Client
             {
                 Current.Game?.Dispose();
                 AreaOverlayMeshes.Destroy();
+                Factions.ColonyGravEngine.Clear();
                 foreach (var cache in modCaches)
                     (AccessTools.Field(cache)?.GetValue(null) as IDictionary)?.Clear();
             }
