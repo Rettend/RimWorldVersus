@@ -67,7 +67,7 @@ Mods outside the modpack haven't been tested and can cause desyncs.
 
 **Everyone else:** Open **Multiplayer > Direct**, check the address and click **Connect**. If the game asks to use the host's settings, accept and restart it. After joining, open the world map, select the host's settlement and click **Settle Faction** to create your colony on the same map.
 
-Keep the same player name every time, because your colony is saved under it. To continue later, the host opens **Multiplayer > Host** and picks the save.
+Your colony is saved under your player name. If you want a new name, change it in the chat window during a game and your colony moves with you. To continue later, the host opens **Multiplayer > Host** and picks the save.
 
 | Action | Default control |
 | --- | --- |

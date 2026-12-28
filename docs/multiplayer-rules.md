@@ -34,7 +34,7 @@ Some things stay the same in all three:
 
 ## Who owns an item
 
-- An item is yours if your colony made, mined, harvested, bought or received it. That includes quest rewards and drop pods sent to you.
+- An item is yours if your colony made, mined, harvested, hunted, bought or received it. That includes quest rewards and drop pods sent to you.
 - Things that nobody owns, such as loot from raiders or items lying around the map, belong to whoever hauls them first. Allowing them doesn't claim them.
 - Drawing a home area or stockpile over someone's items doesn't make them yours.
 - Select an item to see if it belongs to another colony. Unless you're allied or at war, you can't allow or use it.
@@ -98,6 +98,7 @@ Stored items go to whoever owns the storage. Other items stay with the colony th
   - **One per colony** (default): each colony gets its own quest for a grav engine. When someone joins, an extra anima tree and an ancient exostrider wreck appear on the map. They don't belong to anyone.
   - **One for everyone:** there's a single grav engine quest, and nothing extra appears when someone joins. The first colony to claim the engine owns it. If it's destroyed, a new quest can appear.
 - A gravship can't launch from a shared map unless there's a grav anchor, because launching would remove the map for everyone.
+- Each gravship uses only its own colony's fuel tanks, thrusters and other parts, even next to an ally's ship.
 - If there are several gravships, only one can travel at a time. The next one can launch after it has landed.
 
 ## Time and pausing
