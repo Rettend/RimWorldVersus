@@ -1,7 +1,10 @@
 using System;
 using System.Reflection;
 using System.Reflection.Emit;
-using System.Runtime.CompilerServices;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
 using HarmonyLib;
 using Multiplayer.Client.Persistent;
 using RimWorld;
@@ -15,14 +18,95 @@ internal static class DynamicTrade
 {
     private sealed class View(MpTradeSession session, Window window)
     {
+        internal Dialog_Trade Dialog;
+        internal bool Gift;
         internal readonly MpTradeSession Session = session;
         internal readonly Window Window = window;
         internal bool Dirty;
     }
 
-    private static readonly ConditionalWeakTable<Dialog_Trade, View> views = new();
-    private static ConstructorInfo constructor;
-    private static MethodInfo refresh;
+    private static View active;
+    private static ConstructorInfo constructor, caravanConstructor, notificationConstructor;
+    private static MethodInfo refresh, refreshUI, initialize;
+    private static FieldInfo caravan, rows, notifications, enabled, expression;
+    private static Game preferenceGame;
+    private static string preferencePath;
+
+    private static void LoadPreferences()
+    {
+        if (preferenceGame == Current.Game) return;
+        Disconnect();
+        preferenceGame = Current.Game;
+        var info = Find.World.info;
+        preferencePath = Path.Combine(GenFilePaths.ConfigFolderPath, $"VersusTrade-{info.Seed:X8}-{info.persistentRandomValue:X8}.txt");
+        var list = (IList)Activator.CreateInstance(notifications.FieldType);
+        notifications.SetValue(null, list);
+        try
+        {
+            if (!File.Exists(preferencePath)) return;
+            foreach (var line in File.ReadLines(preferencePath))
+            {
+                if (line.Length < 2) continue;
+                var entry = notificationConstructor.Invoke([Encoding.UTF8.GetString(Convert.FromBase64String(line.Substring(1)))]);
+                enabled.SetValue(entry, line[0] == '1');
+                list.Add(entry);
+            }
+        }
+        catch (Exception e) { Log.Warning($"Multiplayer: unable to read trade notifications: {e.Message}"); }
+    }
+
+    private static void SavePreferences()
+    {
+        if (preferenceGame == null) return;
+        try
+        {
+            var lines = new List<string>();
+            foreach (var item in (IList)notifications.GetValue(null))
+                if (expression.GetValue(item) is string text)
+                    lines.Add(((bool)enabled.GetValue(item) ? "1" : "0") + Convert.ToBase64String(Encoding.UTF8.GetBytes(text)));
+            File.WriteAllLines(preferencePath, lines);
+        }
+        catch (Exception e) { Log.Warning($"Multiplayer: unable to save trade notifications: {e.Message}"); }
+    }
+
+    private static void Closed(Window __instance)
+    {
+        if (__instance is TradingWindow) Release();
+    }
+
+    private static void Changed(Game __0)
+    {
+        if (preferenceGame != null && preferenceGame != __0) Disconnect();
+    }
+
+    private static void Disconnect()
+    {
+        if (preferenceGame == null) return;
+        Release();
+        SavePreferences();
+        preferenceGame = null;
+        notifications.SetValue(null, Activator.CreateInstance(notifications.FieldType));
+    }
+
+    private static void Release()
+    {
+        if (active == null) return;
+        var window = active.Window;
+        active = null;
+        SavePreferences();
+        try
+        {
+            DragSliderManager.ForceStop();
+            try { window.PreClose(); }
+            finally { window.PostClose(); }
+        }
+        catch (Exception e) { Log.Error($"Multiplayer: trade cleanup failed: {e.GetBaseException().Message}"); }
+    }
+
+    private static void Switch()
+    {
+        if (active != null && active.Session != MpTradeSession.current) Release();
+    }
 
     internal static ModPatches Resolve(Assembly assembly)
     {
@@ -30,6 +114,26 @@ internal static class DynamicTrade
         var plan = new ModPatches(assembly, typeof(DynamicTrade));
         constructor = assembly.GetType(type, true).GetConstructor([typeof(bool)]) ?? throw new MissingMethodException(type);
         refresh = plan.Method(type, "RefreshData", "Void()");
+        refreshUI = plan.Method(type, "RefreshUI", "Void()");
+        FieldInfo Field(Type owner, string name) => AccessTools.Field(owner, name) ?? throw new MissingFieldException(owner.FullName, name);
+        caravan = Field(constructor.DeclaringType, "_caravanWidget");
+        rows = Field(constructor.DeclaringType, "_tradeables");
+        caravanConstructor = caravan.FieldType.GetConstructor([typeof(List<Tradeable>), typeof(Tradeable)])
+            ?? throw new MissingMethodException("CaravanWidget");
+        initialize = plan.Method(caravan.FieldType.FullName, "Initialize", "Void()");
+        notifications = Field(assembly.GetType("DynamicTradeInterface.Patches.GameSettings", true), "Notifications");
+        var entry = notifications.FieldType.GetGenericArguments()[0];
+        notificationConstructor = entry.GetConstructor([typeof(string)]) ?? throw new MissingMethodException(entry.FullName);
+        enabled = Field(entry, "Active");
+        expression = Field(entry, "RegExText");
+        plan.Add(type, "SaveFilterAsPreset", "Void()", postfix: nameof(SavePreferences));
+        plan.Add("DynamicTradeInterface.UserInterface.Dialog_Notifications", "PreClose", "Void()", postfix: nameof(SavePreferences));
+        plan.Native(typeof(Current), "set_Game", nameof(Changed));
+        plan.Native(typeof(Multiplayer), nameof(Multiplayer.StopMultiplayer), nameof(Disconnect));
+        plan.Native(typeof(Window), nameof(Window.PostClose), nameof(Closed));
+        plan.Native(typeof(TradingWindow), nameof(TradingWindow.Notify_RemovedSession), nameof(Release));
+        plan.Method(type, "PreClose", "Void()");
+        plan.Method(type, "PostClose", "Void()");
         plan.Method(type, "PreOpen", "Void()");
         plan.Add("DynamicTradeInterface.Patches.Dialog_TradePatches", "Prefix", "static Void(Dialog_Trade,Boolean)", nameof(SinglePlayer));
         plan.Add("DynamicTradeInterface.Patches.GameSettings", "ExposeComponents", "static Void()", nameof(SinglePlayer));
@@ -62,20 +166,20 @@ internal static class DynamicTrade
 
     private static void Dirty(Dialog_Trade __instance)
     {
-        if (views.TryGetValue(__instance, out var view)) view.Dirty = true;
+        if (active?.Dialog == __instance) active.Dirty = true;
     }
 
     private static bool RefreshLater(Window __instance)
     {
         if (SinglePlayer()) return true;
-        foreach (var pair in views)
-            if (pair.Value.Window == __instance) pair.Value.Dirty = true;
+        if (active?.Window == __instance) active.Dirty = true;
         return false;
     }
 
     private static bool Draw(Dialog_Trade __instance, Rect __0)
     {
         var session = MpTradeSession.current;
+        Switch();
         if (SinglePlayer() || TradingWindow.drawingTrade == null || session == null ||
             session.NegotiatorFaction != Multiplayer.RealPlayerFaction || !Multiplayer.ShouldSync) return true;
 
@@ -90,16 +194,23 @@ internal static class DynamicTrade
                 if (row != currency || session.giftMode)
                     SyncFields.SyncTradeableCount.Watch(new MpTransferableReference(session, row));
             deal.UpdateCurrencyCount();
-            if (!views.TryGetValue(__instance, out var view))
+            LoadPreferences();
+            if (active?.Dialog != __instance)
             {
+                Release();
                 var window = (Window)constructor.Invoke([session.giftsOnly]);
                 window.PreOpen();
-                view = new View(session, window);
-                views.Add(__instance, view);
+                active = new View(session, window) { Dialog = __instance, Gift = session.giftMode };
             }
-            if (view.Dirty)
+            var view = active;
+            if (view.Dirty || view.Gift != session.giftMode)
             {
                 refresh.Invoke(view.Window, null);
+                var widget = caravanConstructor.Invoke([rows.GetValue(view.Window), currency]);
+                caravan.SetValue(view.Window, widget);
+                initialize.Invoke(widget, null);
+                refreshUI.Invoke(view.Window, null);
+                view.Gift = session.giftMode;
                 view.Dirty = false;
             }
             view.Window.windowRect = __0;
@@ -147,16 +258,8 @@ internal static class DynamicTrade
         if (SinglePlayer()) return true;
         // A confirmation can outlive the session and its selected tab.
         if (!Multiplayer.ShouldSync) return false;
-        foreach (var pair in views)
-        {
-            var session = pair.Value.Session;
-            if (pair.Value.Window == __instance && session.NegotiatorFaction == Multiplayer.RealPlayerFaction &&
-                Multiplayer.WorldComp.trading.Contains(session))
-            {
-                session.TryExecute();
-                break;
-            }
-        }
+        if (active?.Window == __instance && active.Session.NegotiatorFaction == Multiplayer.RealPlayerFaction &&
+            Multiplayer.WorldComp.trading.Contains(active.Session)) active.Session.TryExecute();
         return false;
     }
 }
