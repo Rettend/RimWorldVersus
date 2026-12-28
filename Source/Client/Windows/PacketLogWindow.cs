@@ -37,6 +37,7 @@ namespace Multiplayer.Client
             }
         }
 
+        private const int MaxNodes = 200;
         private List<UINode> nodes = new();
         private int logHeight;
         private Vector2 scrollPos;
@@ -99,6 +100,8 @@ namespace Multiplayer.Client
 
         public void AddCurrentNode(IHasLogger hasLogger)
         {
+            if (!Multiplayer.ShowDevInfo) return;
+            if (nodes.Count >= MaxNodes) nodes.RemoveAt(0);
             var node = UINode.FromLogNode(hasLogger.Log.current);
             if (storeStackTrace) node.AttachStackTrace();
             nodes.Add(node);

@@ -142,6 +142,10 @@ namespace Multiplayer.Client
         private static readonly string[] modCaches =
         [
             "VisibleRaidPoints.ThreatPointsBreakdown:letterAssociations",
+            "VisibleRaidPoints.ThreatPointsBreakdown:incidentAssociations",
+            "VisibleRaidPoints.ThreatPointsBreakdown:questAssociations",
+            "VisibleRaidPoints.ThreatPointsBreakdown:dialogAssociations",
+            "VisibleRaidPoints.ThreatsGeneratorUtility:questNames",
             "BetterInfoCard.Dialog_InfoCard_Patch:infoCardStatsDic"
         ];
 
@@ -151,6 +155,7 @@ namespace Multiplayer.Client
             try
             {
                 Current.Game?.Dispose();
+                AreaOverlayMeshes.Destroy();
                 foreach (var cache in modCaches)
                     (AccessTools.Field(cache)?.GetValue(null) as IDictionary)?.Clear();
             }
@@ -199,7 +204,7 @@ namespace Multiplayer.Client
 
                 // todo destroy other game objects?
                 Object.Destroy(pool.sourcePoolCamera.cameraSourcesContainer);
-                Object.Destroy(pool.sourcePoolWorld.sourcesWorld[0].gameObject);
+                Object.Destroy(pool.sourcePoolWorld.sourcesWorld[0].transform.parent.gameObject);
             }
         }
 
