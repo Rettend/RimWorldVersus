@@ -66,6 +66,7 @@
   <MpVersusAcceptPeace>Accept peace</MpVersusAcceptPeace>
   <MpVersusDecline>Decline</MpVersusDecline>
   <MpVersusWithdraw>Withdraw offer</MpVersusWithdraw>
+  <MpVersusStellarchBusy>The stellarch is unavailable. You can accept this quest when the stellarch is free to visit.</MpVersusStellarchBusy>
   <MpVersusSharedMapInUse>Another player still uses this map.</MpVersusSharedMapInUse>
   <MpCommsAllies>Allies</MpCommsAllies>
   <MpCommsEveryone>Everyone</MpCommsEveryone>
