@@ -26,6 +26,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static void Init()
     {
+        Install("sensiblebedownership.1trickpwnyta", "Sensible Bed Ownership", "SensibleBedOwnership", SensibleBeds.Resolve);
         Install("gondragon.defensivepositions", "Defensive Positions", "DefensivePositions", DefensivePositions.Resolve);
         Install("mlie.customprisonerinteractions", "Custom Prisoner Interactions", "CustomPrisonerInteractions", PrisonerInteractions.Resolve);
         Install("jdalt.gmmsn", "Growth Moments Make Sense Now", "GMMSN", GrowthInheritance.Resolve);
