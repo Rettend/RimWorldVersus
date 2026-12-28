@@ -65,7 +65,7 @@ namespace Multiplayer.Client.Persistent
 
             if (__result.AnyPressed())
             {
-                CaravanFormingProxy.drawing.Session?.Reset();
+                if (CaravanFormingProxy.drawing.Session is { } session) MpTransferableReference.Reset(session, session.Reset);
                 __result = DraggableResult.Idle;
             }
         }

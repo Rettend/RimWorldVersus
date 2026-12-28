@@ -1,4 +1,6 @@
 using HarmonyLib;
+using Multiplayer.API;
+using Multiplayer.Client.Persistent;
 using Multiplayer.Common;
 using System;
 using System.Collections.Generic;
@@ -66,18 +68,45 @@ namespace Multiplayer.Client
                     continue;
                 }
 
-                // For buffered fields, update the value to be sent.
-                if (cachedData != null)
+                BufferChange(handler, bufferTarget, data.oldValue, newValue, cachedData);
+            }
+        }
+
+        internal static void BufferChange(SyncField field, BufferTarget target, object original, object value, BufferData cached)
+        {
+            if (cached == null)
+                bufferedChanges[field][target] = new BufferData(field, original, SnapshotValueIfNeeded(field, value));
+            else
+            {
+                cached.sent = false;
+                cached.lastChangedAtMillis = Utils.MillisNow;
+                cached.toSend = SnapshotValueIfNeeded(field, value);
+            }
+        }
+
+        // Flush before sending a session command, or discard when replacing its selections.
+        public static bool FlushSession(ISessionWithTransferables session, bool discard = false)
+        {
+            if (session == null || !discard && (!Multiplayer.ShouldSync || Multiplayer.IsReplay || Multiplayer.GhostMode)) return false;
+            bool BelongsToSession(BufferTarget target) => ReferenceEquals(target.target, session) ||
+                target.target is MpTransferableReference reference && ReferenceEquals(reference.session, session);
+
+            foreach (var cache in bufferedChanges.Values)
+            {
+                if (discard)
                 {
-                    cachedData.sent = false;
-                    cachedData.lastChangedAtMillis = Utils.MillisNow;
-                    cachedData.toSend = SnapshotValueIfNeeded(handler, newValue);
+                    cache.RemoveAll((target, _) => BelongsToSession(target));
                     continue;
                 }
 
-                // The field is buffered but had no prior changes; initialize the cache entry now that a change has occurred.
-                cache[bufferTarget] = new BufferData(handler, data.oldValue, SnapshotValueIfNeeded(handler, newValue));
+                foreach (var (target, data) in cache)
+                {
+                    if (data.sent || !BelongsToSession(target)) continue;
+                    if (!data.field.DoSyncCatch(target.target, data.toSend, target.index)) return false;
+                    data.sent = true;
+                }
             }
+            return true;
         }
 
         public static void UpdateSync()

@@ -49,7 +49,7 @@ static class MapPortalHandleReset
 
         if (__result.AnyPressed())
         {
-            MapPortalProxy.drawing.Session?.Reset();
+            if (MapPortalProxy.drawing.Session is { } session) MpTransferableReference.Reset(session, session.Reset);
             __result = Widgets.DraggableResult.Idle;
         }
     }

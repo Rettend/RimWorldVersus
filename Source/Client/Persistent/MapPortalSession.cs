@@ -116,7 +116,11 @@ public class MapPortalSession : ExposableSession, ITickingSession, ISessionWithT
     public override void PostRemoveSession() => MpTransferableReference.Discard(this);
 
     [SyncMethod]
-    public void Reset() => transferables.ForEach(t => t.CountToTransfer = 0);
+    public void Reset()
+    {
+        MpTransferableReference.Discard(this);
+        transferables.ForEach(t => t.CountToTransfer = 0);
+    }
 
     [SyncMethod]
     public void Remove() => Map.MpComp().sessionManager.RemoveSession(this);

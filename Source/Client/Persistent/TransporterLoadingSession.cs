@@ -143,6 +143,7 @@ namespace Multiplayer.Client
         [SyncMethod]
         public void Reset()
         {
+            MpTransferableReference.Discard(this);
             transferables.ForEach(t => t.CountToTransfer = 0);
             uiDirty = true;
         }

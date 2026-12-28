@@ -24,18 +24,21 @@ internal static class LiveTransferables
         return false;
     }
 
-    internal static int[] Snapshot(List<TransferableOneWay> rows)
+    internal static int[] Snapshot(List<TransferableOneWay> rows, ISessionWithTransferables editing = null)
     {
         var selection = new List<int>();
         foreach (var row in rows)
-            if (!Append(selection, row.things, row.CountToTransfer)) return null;
+        {
+            int count = editing == null ? row.CountToTransfer : new MpTransferableReference(editing, row).EditedCount;
+            if (!Append(selection, row.things, count)) return null;
+        }
         return selection.ToArray();
     }
 
     internal static void Submit(this ISessionWithTransferables session, List<TransferableOneWay> rows, Action<int[]> confirm)
     {
-        if (!MpTransferableReference.Pending(session))
-            confirm(Snapshot(rows));
+        if (SyncFieldUtil.FlushSession(session))
+            confirm(Snapshot(rows, session));
     }
 
     private static IEnumerable<(int, int, int)> Stock(List<TransferableOneWay> rows)

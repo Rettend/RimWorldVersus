@@ -158,7 +158,7 @@ namespace Multiplayer.Client.Persistent
         private void ResetButtonClicked()
         {
             SoundDefOf.Tick_Low.PlayOneShotOnCamera();
-            session.ResetSplittingSession();
+            MpTransferableReference.Reset(session, session.ResetSplittingSession);
         }
     }
 }

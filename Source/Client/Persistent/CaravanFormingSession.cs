@@ -117,9 +117,16 @@ namespace Multiplayer.Client
 
         private CaravanFormingProxy CurrentDialog(int[] request)
         {
-            if (!IsSessionValid || !Find.Maps.Contains(map) || !LiveTransferables.Unchanged(request, transferables))
+            if (!IsSessionValid || !Find.Maps.Contains(map) || request == null)
             {
                 Remove();
+                return null;
+            }
+
+            // A just-flushed pawn edit can also change automatic supplies and escort mechs.
+            if (!LiveTransferables.Unchanged(request, transferables))
+            {
+                uiDirty = true;
                 return null;
             }
 
@@ -171,6 +178,7 @@ namespace Multiplayer.Client
         [SyncMethod]
         public void Reset()
         {
+            MpTransferableReference.Discard(this);
             transferables.ForEach(t => t.CountToTransfer = 0);
             Recalculate();
         }

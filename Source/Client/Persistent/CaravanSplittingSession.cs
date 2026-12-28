@@ -141,6 +141,7 @@ namespace Multiplayer.Client.Persistent
         [SyncMethod]
         public void ResetSplittingSession()
         {
+            MpTransferableReference.Discard(this);
             transferables.ForEach(t => t.CountToTransfer = 0);
             uiDirty = true;
         }

@@ -62,7 +62,7 @@ namespace Multiplayer.Client.Persistent
 
             if (__result.AnyPressed())
             {
-                TransporterLoadingProxy.drawing.Session?.Reset();
+                if (TransporterLoadingProxy.drawing.Session is { } session) MpTransferableReference.Reset(session, session.Reset);
                 __result = DraggableResult.Idle;
             }
         }
