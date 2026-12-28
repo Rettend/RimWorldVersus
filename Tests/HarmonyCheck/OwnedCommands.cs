@@ -260,6 +260,9 @@ internal static class OwnedCommands
             var add = AccessTools.Method(manager.GetType(), "AddDesignation");
             var designation = RuntimeHelpers.GetUninitializedObject(G("Verse.Designation"));
             var stove = RuntimeHelpers.GetUninitializedObject(G("Verse.Building"));
+            var stoveDef = RuntimeHelpers.GetUninitializedObject(G("Verse.ThingDef"));
+            Set(stoveDef, "category", Enum.Parse(G("Verse.ThingCategory"), "Building"));
+            Set(stove, "def", stoveDef);
             Set(designation, "target", Activator.CreateInstance(G("Verse.LocalTargetInfo"), [stove]));
             var flick = RuntimeHelpers.GetUninitializedObject(G("RimWorld.CompFlickable"));
             Set(flick, "parent", stove);

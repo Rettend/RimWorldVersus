@@ -32,14 +32,20 @@ namespace Multiplayer.Client
     internal sealed class GameState
     {
         internal GameComp gameComp = new();
+        internal WorldComp worldComp = new();
         internal List<MultiplayerMapComp> mapComps = new();
     }
+
+    internal sealed class WorldComp { internal List<int> eliminatedOwners = new(); }
+    internal static class DrawInspectPaneStringMarker { internal static ISelectable drawingFor => null; }
 
     internal sealed class GameComp { internal bool multifaction = true; }
 
     internal sealed class FactionMapData
     {
         internal int factionId;
+        internal Faction colony;
+        internal FactionMapData[] allies = [];
         internal AreaManager areaManager;
         internal ZoneManager zoneManager;
         internal HaulDestinationManager haulDestinationManager;
@@ -50,6 +56,9 @@ namespace Multiplayer.Client
         internal Map map = map;
         internal TerrainOwnership terrainOwnership;
         internal SortedDictionary<int, FactionMapData> factionData = new();
+        internal FactionMapData[] Residents => factionData.Values.ToArray();
+        internal Dictionary<int, MultiplayerMapComp> customFactionData = new();
+        internal bool SetAllowed(Thing item, bool allowed) => allowed ? unforbidden.Add(item) : unforbidden.Remove(item);
         internal int selectedFaction;
         internal HashSet<Thing> unforbidden = new();
         internal IEnumerable<MultiplayerMapComp> Permissions => [this];
@@ -111,7 +120,7 @@ namespace Multiplayer.Client.Factions
 
     internal static class PlayerRelations
     {
-        internal static bool Active => Multiplayer.game.gameComp.multifaction;
+        internal static bool Active => Multiplayer.Client != null && Multiplayer.game.gameComp.multifaction;
         internal static bool Player(Faction faction) => faction?.IsPlayer == true;
         internal static bool Participating(Faction faction) => Player(faction) && !faction.defeated;
         internal static bool Allied(Faction a, Faction b) =>
@@ -130,6 +139,9 @@ namespace Multiplayer.Client.Factions
 
     internal static class AlliedStorage
     {
+        internal static FactionMapData Current(Map map) =>
+            map?.MpComp()?.Residents.FirstOrDefault(data => data.zoneManager == map.zoneManager);
+
         internal static Faction Owner(object target) => target switch
         {
             Thing thing => thing.Faction,
@@ -141,16 +153,6 @@ namespace Multiplayer.Client.Factions
     internal static class AlliedBills
     {
         internal static bool Accessible(ISlotGroup slot, Faction actor) => throw new NotSupportedException();
-    }
-
-    internal static class ColonyStock
-    {
-        internal static bool Available(Thing thing) => throw new NotSupportedException();
-    }
-
-    internal static class AlliedLoading
-    {
-        internal static bool Committed(Thing thing, Faction actor) => throw new NotSupportedException();
     }
 
     internal static class SharedMapIncidentContext
