@@ -15,7 +15,9 @@ internal static class MintMenus
     internal static ModPatches Resolve(Assembly assembly)
     {
         // A new window or shortcut can add a writer without changing any existing signature.
-        if (assembly.ManifestModule.ModuleVersionId != new Guid("993a3457-9579-40f1-86e9-eb4ba8450f42"))
+        var id = assembly.ManifestModule.ModuleVersionId;
+        bool hasSelectHook = id == new Guid("f98d42ca-ae71-4586-b602-bf5df323a5ba");
+        if (!hasSelectHook && id != new Guid("993a3457-9579-40f1-86e9-eb4ba8450f42"))
             throw new InvalidOperationException("Unreviewed Mint Menus build; check its menu actions before enabling multiplayer.");
         mint = assembly;
         const string root = "DubsMintMenus.";
@@ -67,6 +69,8 @@ internal static class MintMenus
         Block(hooks + "Patch_MainTabsRoot", "Prefix", "static Void(MainButtonDef&)");
         Block(hooks + "Patch_MainButtonsOnGUI", "Prefix", "static Void()");
         Block(hooks + "H_GizmoGridDrawer", "Prefix", "static Void(Gizmo,GizmoResult&)");
+        if (hasSelectHook)
+            plan.Add(hooks + "H_DesignatorManager_Select", "Prefix", "static Boolean(Designator)", prefix: nameof(AllowOriginal));
         plan.Add(hooks + "Patch_InterfaceTryActivate", "Prefix", "static Boolean()", prefix: nameof(AllowOriginal));
         plan.Add(root + "Patch_CompAssignableToPawn", "Prefix", "static Boolean(CompAssignableToPawn&)", prefix: nameof(AllowOriginal));
         Block(root + "MintPawns_GearButton", "Activate", "Void()");

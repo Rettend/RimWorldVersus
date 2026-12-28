@@ -23,6 +23,8 @@ internal static class ModMetadata
         CheckMod("AlmostThere", "3515165298/1.6/Assemblies/AT1.6.dll");
         CheckMod("Hauling", "1279012058/1.6/Assemblies/PickUpAndHaul.dll");
         CheckMod("CommonSense", "1561769193/1.7/Assemblies/CommonSense.dll");
+        CheckMod("Keyz", "3524716849/1.7/Assemblies/KeyzAllowUtilities.dll");
+        CheckMod("BetterSliders", "3663410182/1.7/Assemblies/BetterSliders.dll");
 
         void CheckMod(string name, string file)
         {
@@ -32,8 +34,24 @@ internal static class ModMetadata
             var reader = pe.GetMetadataReader();
             const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
             var resolve = mp.GetType("Multiplayer.Client.ModCompat." + name, true).GetMethod("Resolve", flags);
+            if (name == "MintMenus")
+            {
+                try
+                {
+                    resolve.Invoke(null, [mp]);
+                    throw new Exception("Mint accepted an unreviewed module");
+                }
+                catch (TargetInvocationException e) when (e.InnerException is InvalidOperationException error &&
+                    error.Message.Contains("Unreviewed Mint Menus")) { }
+            }
             var plan = resolve.Invoke(null, [mod]);
             var targets = (IEnumerable)plan.GetType().GetField("targets", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(plan);
+            if (name == "Keyz")
+            {
+                var sync = (MethodInfo)plan.GetType().GetField("sync", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(plan);
+                var setter = mod.GetType("KeyzAllowUtilities.PartyHunt")?.GetMethod("SetEnabled");
+                if (sync != setter) throw new Exception("Party Hunt toggle isn't synchronized");
+            }
             var rewrite = plan.GetType().GetMethod("Rewrite", flags);
             foreach (var target in targets)
             {

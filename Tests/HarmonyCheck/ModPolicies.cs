@@ -36,12 +36,20 @@ internal static class ModPolicies
             Require((bool)Call("Hauling", "AllowUnload"), "single player keeps native reconstruction");
             Require(!(bool)Call("AlmostThere", "AtResume", 1f, 1f), "single player keeps strict comparison");
             Require((int)Call("MintMenus", "Recipes", 1) == 1, "single player keeps clone tab");
+            Require(!(bool)Call("BetterSliders", "Bounded", false), "single player keeps slider preference");
+            var message = (string)Call("ModPatches", "Refusal", (object)new[] { "Dubs Mint Menus", "Keyz' Allow Utilities" });
+            Require(message.Contains("Dubs Mint Menus") && message.Contains("Keyz' Allow Utilities") &&
+                message.Contains("Update Versus") && message.Contains("remove"), "named mod recovery instructions");
             var settings = mp.GetType("Multiplayer.Client.Util.MultiplayerModSettings", true);
             bool Locked(string id) => (bool)AccessTools.Method(settings, "Locked").Invoke(null, [id]);
             harmony.Patch(AccessTools.Method(game.GetType("Verse.GenFilePaths"), "FolderUnderSaveData"),
                 prefix: new HarmonyMethod(typeof(ModPolicies), nameof(SkipFolder)));
             Require(!Locked("avilmask.commonsense"), "single player settings");
             session.SetValue(null, state);
+            Require((bool)Call("BetterSliders", "Bounded", false), "multiplayer keeps slider bounds");
+            Require(Call("Keyz", "DesignationEvent") == null, "finish-off designation ignores local shift");
+            Require(Locked("duz.almosttherefork") && Locked("keyz182.keyzallowutilities") &&
+                Locked("linnun.bettersliders"), "simulation settings locked");
             Require(Locked("avilmask.commonsense") && Locked("brrainz.achtung") &&
                 !Locked("Jaxe.RimHUD") && !Locked("dubwise.dubsmintmenus"), "compared and ignored settings");
             Set(state, "replay", true);
@@ -128,6 +136,20 @@ internal static class ModPolicies
                 DialogSessions.Check(game, mp, caravan, own, rival, harmony);
                 controls.Clear();
                 Require(!(bool)Call("AlmostThere", "Owned", control), "component removed");
+
+                var hunter = Pawn(15, own);
+                var health = New("Verse.Pawn_HealthTracker");
+                Set(hunter, "health", health);
+                Set(hunter, "mapIndexOrState", (sbyte)0);
+                Require(!(bool)Call("Keyz", "Owned", hunter), "party hunt dead pawn");
+                var status = AccessTools.Field(health.GetType(), "healthState");
+                status.SetValue(health, Enum.Parse(status.FieldType, "Mobile"));
+                Require((bool)Call("Keyz", "Owned", hunter), "party hunt owner");
+                Set(hunter, "factionInt", rival);
+                Require(!(bool)Call("Keyz", "Owned", hunter), "party hunt changed owner");
+                Set(hunter, "factionInt", own);
+                Set(hunter, "mapIndexOrState", (sbyte)-1);
+                Require(!(bool)Call("Keyz", "Owned", hunter), "party hunt despawned");
 
                 var crop = New("Verse.ThingDef");
                 var plant = New("RimWorld.PlantProperties");

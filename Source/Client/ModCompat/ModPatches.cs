@@ -16,10 +16,13 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
     internal static bool Ready()
     {
         if (failed.Count == 0) return true;
-        Messages.Message($"Can't host or join. Multiplayer compatibility failed for: {string.Join(", ", failed)}.",
-            MessageTypeDefOf.RejectInput, false);
+        Messages.Message(Refusal(failed), MessageTypeDefOf.RejectInput, false);
         return false;
     }
+
+    private static string Refusal(IReadOnlyCollection<string> mods) =>
+        $"Can't host or join. Versus couldn't apply its multiplayer fixes for {string.Join(", ", mods)}. " +
+        $"Update Versus or remove {(mods.Count == 1 ? "that mod" : "those mods")}, then restart RimWorld.";
 
     internal static void Init()
     {
@@ -31,6 +34,8 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         Install("duz.almosttherefork", "Almost There!", "AT1.6", AlmostThere.Resolve);
         Install("mehni.pickupandhaul", "Pick Up And Haul", "PickUpAndHaul", Hauling.Resolve);
         Install("avilmask.commonsense", "Common Sense", "CommonSense", CommonSense.Resolve);
+        Install("keyz182.keyzallowutilities", "Keyz' Allow Utilities", "KeyzAllowUtilities", Keyz.Resolve);
+        Install("linnun.bettersliders", "BetterSliders Continued", "BetterSliders", BetterSliders.Resolve);
     }
 
     private static void Install(string package, string name, string dll, Func<Assembly, ModPatches> resolve)
