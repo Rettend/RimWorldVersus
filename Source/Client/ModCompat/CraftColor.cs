@@ -14,7 +14,7 @@ internal static class CraftColor
 {
     private static MethodInfo get, find, update, setStyle;
     private static ConstructorInfo constructor;
-    private static FieldInfo bill, colorActive, styleActive, color, random, styles;
+    private static FieldInfo bill, colorActive, styleActive, color, random, styles, currentStyle;
 
     internal static ModPatches Resolve(Assembly assembly)
     {
@@ -30,6 +30,8 @@ internal static class CraftColor
         color = Field("targetColor");
         random = Field("random");
         styles = Field("availableStyles");
+        currentStyle = AccessTools.Field(assembly.GetType(addition + "+RandomStyle", true), "current")
+            ?? throw new MissingFieldException("current");
         constructor = type.GetConstructor([typeof(Bill_Production)]) ?? throw new MissingMethodException(addition);
         find = plan.Method(state, "TryGetAddition", "static BillAddition(Bill)");
         plan.Add(state, "GetAddition", "static BillAddition(Bill_Production)", nameof(Preview));
@@ -44,6 +46,9 @@ internal static class CraftColor
         plan.Add(addition, "UpdateBill", "Void()", nameof(Simulation));
         update = plan.targets[^1].method;
         plan.Add(addition, "TriggerRandomColor", "Void()", nameof(Roll));
+        plan.Add(addition, "SetBillAfterLoad", "Void(Bill_Production)", postfix: nameof(RestoreStyle));
+        plan.Add(addition + "+RandomColorAccessor", "For", "Nullable`1(RandomType,BillAddition)",
+            nameof(BeginPreview), finalizer: nameof(EndPreview));
         plan.Add(addition, "get_Update", "Boolean()", nameof(SinglePlayer));
         plan.Add(state, "UpdateAll", "static Void()", nameof(Simulation));
         plan.Add(state, "TriggerRecolor", "static Void()", nameof(Simulation));
@@ -56,6 +61,19 @@ internal static class CraftColor
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
     private static bool Simulation() => SinglePlayer() || !Multiplayer.InInterface;
+
+    private static void BeginPreview(ref bool __state)
+    {
+        if (Multiplayer.InInterface) NiceBills.Begin(ref __state);
+    }
+
+    private static void EndPreview(bool __state) => NiceBills.End(__state);
+
+    private static void RestoreStyle(object ___targetStyle, ThingStyleDef ___saveStyleDef)
+    {
+        if (!SinglePlayer() && currentStyle.DeclaringType.IsInstanceOfType(___targetStyle))
+            currentStyle.SetValue(___targetStyle, ___saveStyleDef);
+    }
 
     private static bool Enabled(ref bool __result)
     {
