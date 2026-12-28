@@ -26,6 +26,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static void Init()
     {
+        Install("kopp.caravanformationimprovements", "Caravan Formation Improvements", "CaravanFormationImprovements", CaravanFormation.Resolve);
         Install("kopp.caravanitemselectionenhanced", "Caravan Item Selection Enhanced", "CaravanItemSelectionEnhanced", CaravanItems.Resolve);
         Install("zeracronius.dynamictradeinterface", "Dynamic Trade Interface", "DynamicTradeInterface", DynamicTrade.Resolve);
         Install("seekiworksmod.no18", "Forced Rearmament", "Forced Rearmament", ForcedRearmament.Resolve);
