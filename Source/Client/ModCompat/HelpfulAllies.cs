@@ -7,6 +7,7 @@ using HarmonyLib;
 using Multiplayer.Client.Factions;
 using RimWorld;
 using Verse;
+using Verse.AI;
 
 namespace Multiplayer.Client.ModCompat;
 
@@ -27,8 +28,19 @@ internal static class HelpfulAllies
         beds = Cache("_medicalBedsCache");
         plan.Add(patch, "UpdateCache", "static Void()", nameof(SinglePlayer));
         plan.Add(patch, "Postfix", "static Void(Pawn)", nameof(Prepare), finalizer: nameof(End),
-            change: il => FixedPawnSettings.Pin(il, settings));
+            change: il =>
+            {
+                FixedPawnSettings.Pin(il, settings);
+                ModPatches.Replace(il, OpCodes.Callvirt, "Verse.AI.JobQueue.EnqueueLast", 1,
+                    AccessTools.Method(typeof(HelpfulAllies), nameof(RepeatRescue)));
+            });
         return plan;
+    }
+
+    // The mod queues the same rescue twice, once through a null-conditional call and once directly.
+    private static void RepeatRescue(JobQueue queue, Job job, JobTag? tag)
+    {
+        if (SinglePlayer()) queue.EnqueueLast(job, tag);
     }
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
@@ -38,7 +50,7 @@ internal static class HelpfulAllies
         __state = null;
         if (SinglePlayer()) return true;
         if (__0 is not { Spawned: true, Dead: false, Downed: false, Faction.IsPlayer: false, CurJob: not null } ||
-            !__0.RaceProps.Humanlike || Multiplayer.InInterface) return false;
+            __0.IsPrisoner || !__0.RaceProps.Humanlike || Multiplayer.InInterface) return false;
         var map = __0.Map;
         var pawns = map.mapPawns.AllHumanlikeSpawned;
         var patients = pawns.Where(p => p.Downed && !p.Dead && p.CurrentBed() == null && p.ageTracker.AgeBiologicalYears > 2 &&
@@ -48,13 +60,14 @@ internal static class HelpfulAllies
         var owner = patients[0].HostFaction ?? patients[0].Faction;
         map.PushFaction(owner, force: true);
         __state = map;
-        patients.RemoveAll(p => (p.HostFaction ?? p.Faction) != owner);
+        var prisoners = patients[0].IsPrisoner;
+        patients.RemoveAll(p => (p.HostFaction ?? p.Faction) != owner || p.IsPrisoner != prisoners);
         tend.SetValue(null, patients.Where(p => p.health.HasHediffsNeedingTend()).ToList());
         rescue.SetValue(null, patients);
         enemies.SetValue(null, pawns.Where(p => !p.Downed && p.HostileTo(owner)).ToList());
         beds.SetValue(null, map.listerThings.ThingsInGroup(ThingRequestGroup.Bed).OfType<Building_Bed>()
             .Where(b => b.Faction == owner && b.Medical && b.def.building.bed_humanlike &&
-                b.ForPrisoners == patients[0].IsPrisoner && b.AnyUnoccupiedSleepingSlot)
+                b.ForPrisoners == prisoners && b.AnyUnoccupiedSleepingSlot)
             .OrderBy(b => b.thingIDNumber).ToList());
         return true;
     }
