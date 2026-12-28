@@ -19,7 +19,7 @@ namespace Multiplayer.Client
 
             foreach (var player in Multiplayer.session.players)
             {
-                if (player.username == Multiplayer.username) continue;
+                if (player.id == Multiplayer.session.playerId) continue;
                 if (player.map != curMap) continue;
                 if (player.factionId != Multiplayer.RealPlayerFaction.loadID) continue;
 

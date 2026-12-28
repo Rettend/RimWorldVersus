@@ -26,6 +26,21 @@ public class ColonyOwnership(World world) : WorldComponent(world)
         owners.Add(new SavedOwner { factionId = factionId, name = owner.Name, steamId = owner.SteamId, retired = owner.Retired });
     }
 
+    internal void Rename(int factionId, ColonyOwner owner, string previousName)
+    {
+        if (Multiplayer.GameComp.multifaction)
+        {
+            Set(factionId, owner);
+            foreach (var start in Find.World.GetComponent<SharedMapFactionStarts>().starts)
+                if (start.factionId == factionId && start.creatorName == previousName)
+                    start.creatorName = owner.Name;
+        }
+
+        var faction = Find.FactionManager.GetById(factionId);
+        if (faction?.Name == $"{previousName}'s faction")
+            faction.Name = $"{owner.Name}'s faction";
+    }
+
     internal bool Retired(int factionId) => owners.Any(entry => entry.factionId == factionId && entry.retired);
 
     internal System.Action Snapshot()

@@ -59,7 +59,16 @@ namespace Multiplayer.Client
                 {
                     ServerLog.Log($"PlayerList: Adding player from list {info.id}:{info.username}");
                     Multiplayer.session.players.Add(PlayerInfo.FromNet(info));
+                    if (info.id == Session.playerId && info.username != Multiplayer.username)
+                        ApplyOwnName(info.username);
                 }
+            }
+            else if (packet.action == PlayerListAction.Rename)
+            {
+                if (Session.GetPlayerInfo(packet.playerId) is { } player)
+                    player.username = packet.username;
+                if (packet.playerId == Session.playerId)
+                    ApplyOwnName(packet.username);
             }
             else if (packet.action == PlayerListAction.Latencies)
             {
@@ -89,6 +98,14 @@ namespace Multiplayer.Client
                     player.status = packet.status;
                 }
             }
+        }
+
+        private void ApplyOwnName(string name)
+        {
+            if (Multiplayer.IsReplay || Multiplayer.arbiterInstance || connection != Multiplayer.Client) return;
+            connection.username = name;
+            Multiplayer.username = Multiplayer.settings.username = name;
+            Multiplayer.settings.Write();
         }
 
         [TypedPacketHandler]
