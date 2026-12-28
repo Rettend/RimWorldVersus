@@ -19,6 +19,7 @@ Neutral is the default and works well for playing against the environment side b
 | **Colonists and turrets** | Don't attack each other on their own | Don't attack each other on their own | Attack each other |
 | **Trading with your stock** | Your own only | The whole alliance's | Your own only |
 | **Storage and item counts** | Separate | Shared | Separate |
+| **Taking their items** | Not from their storage or home area | Yes | Yes, you can steal them |
 | **Workbenches** | Your own only | Shared | Your own only |
 | **Research** | Separate | Work counts for everyone | Separate |
 | **Zones on the map** | You can see theirs | You can see and work theirs | Hidden |
@@ -29,7 +30,7 @@ Some things stay the same in all three:
 - Nobody can claim or deconstruct another colony's buildings, or remove its floors, while that colony is alive. At war you can still destroy them.
 - Power grids can connect, whoever owns them. If your conduits touch, you share power.
 - Home areas aren't protected land. Others can build, mine, cut and hunt there.
-- Items aren't locked to their owner. They start out forbidden to other colonies, but another player can allow them and take them.
+- Items outside everyone's storage and home areas are free to take. To give something to a neutral player, leave it there.
 - Attacking someone by hand doesn't start a war. You're only at war once someone declares it.
 
 ## Alliances
