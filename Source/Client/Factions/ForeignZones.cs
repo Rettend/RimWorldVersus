@@ -111,20 +111,44 @@ static class ReadOnlyZoneTabs
 
     static void Draw(InspectTabBase tab)
     {
-        var zone = Find.Selector.SelectedZone;
-        if (tab is not ITab || !ForeignZones.Foreign(zone) || ForeignZones.CanEdit(zone))
+        if (tab is not ITab || Find.Selector?.SelectedZone is not { } zone ||
+            !ForeignZones.Foreign(zone) || ForeignZones.CanEdit(zone))
         {
             tab.FillTab();
             return;
         }
         bool enabled = GUI.enabled;
+        // RimWorld's draggable controls also check Mouse.IsOver independently of GUI.enabled.
+        Widgets.mouseOverScrollViewStack.Push(false);
         try
         {
-            GUI.enabled = false;
+            GUI.enabled = enabled && Event.current.type == EventType.ScrollWheel;
             tab.FillTab();
         }
-        finally { GUI.enabled = enabled; }
+        finally
+        {
+            Widgets.mouseOverScrollViewStack.Pop();
+            GUI.enabled = enabled;
+        }
     }
+}
+
+// FillTab normalizes numeric fields even without input.
+[HarmonyPatch(typeof(ITab_Fishing), nameof(ITab_Fishing.FillTab))]
+static class ReadOnlyFishingSettings
+{
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    {
+        var zone = AccessTools.PropertyGetter(typeof(ITab_Fishing), nameof(ITab_Fishing.SelZone));
+        foreach (var code in instructions)
+        {
+            yield return code;
+            if (code.Calls(zone)) yield return CodeInstruction.Call(typeof(ReadOnlyFishingSettings), nameof(Preview));
+        }
+    }
+
+    static Zone_Fishing Preview(Zone_Fishing zone) =>
+        ForeignZones.Foreign(zone) && !ForeignZones.CanEdit(zone) ? Gen.MemberwiseClone(zone) : zone;
 }
 
 // Vanilla's inspection getters memoize decisions used by fishing jobs.
