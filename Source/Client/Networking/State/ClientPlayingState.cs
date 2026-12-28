@@ -92,9 +92,6 @@ namespace Multiplayer.Client
         }
 
         [TypedPacketHandler]
-        public void HandleChat(ServerChatPacket packet) => Comms.Receive(packet);
-
-        [TypedPacketHandler]
         public void HandleCursor(ServerCursorPacket packet)
         {
             var player = Multiplayer.session.GetPlayerInfo(packet.playerId);

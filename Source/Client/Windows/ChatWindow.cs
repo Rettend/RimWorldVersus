@@ -11,6 +11,7 @@ using RimWorld;
 using Steamworks;
 using UnityEngine;
 using Verse;
+using Verse.Sound;
 
 namespace Multiplayer.Client
 {
@@ -324,8 +325,11 @@ namespace Multiplayer.Client
                 {
                     GUI.color = Color.white;
 
-                    if (Event.current.type == EventType.MouseUp)
+                    if (Event.current.type == EventType.MouseUp && Event.current.button == 0)
+                    {
+                        Event.current.Use();
                         msg.Click();
+                    }
                 }
 
                 GUI.skin.settings.cursorColor = cursorColor;
@@ -370,7 +374,10 @@ namespace Multiplayer.Client
             if (Multiplayer.Client == null)
                 Multiplayer.session.AddMsg(Multiplayer.username + ": " + currentMsg);
             else if (Comms.SendChat(currentMsg, allies) != null)
+            {
+                SoundDefOf.ClickReject.PlayOneShotOnCamera();
                 return;
+            }
 
             currentMsg = "";
         }

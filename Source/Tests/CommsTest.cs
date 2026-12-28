@@ -16,6 +16,9 @@ public class CommsTest
         Assert.That(feed.After(0)[0].sequence, Is.EqualTo(2));
         Assert.That(feed.After(200).Single().sequence, Is.EqualTo(201));
         Assert.That(feed.After(201), Is.Empty);
+        Assert.That(feed.Latest, Is.EqualTo(201));
+        Assert.That(feed.After(202), Is.EqualTo(feed.After(0)));
+        Assert.That(new CommsFeed().After(202), Is.Empty);
         Assert.That(CommsFeed.TargetLabel("", 3, 5), Is.EqualTo("(3, 5)"));
         Assert.That(CommsFeed.TargetLabel("steel wall", 3, 5), Is.EqualTo("steel wall"));
     }
@@ -38,6 +41,7 @@ public class CommsTest
         Assert.That(cell.Valid, Is.True);
         Assert.That((cell with { type = (PingType)6 }).Valid, Is.False);
         Assert.That((cell with { planetTileId = 8 }).Valid, Is.False);
+        Assert.That((cell with { factions = [0] }).Valid, Is.True);
         Assert.That((cell with { factions = [-1] }).Valid, Is.False);
         Assert.That((cell with { factions = [12, 12] }).Valid, Is.False);
         Assert.That((cell with { x = -1 }).Valid, Is.False);
@@ -48,6 +52,9 @@ public class CommsTest
     [Test]
     public void RejectedAttemptsDoNotExtendCooldown()
     {
+        var server = new CommsLimit(6);
+        for (int i = 0; i < 6; i++) Assert.That(server.Admit(0), Is.True);
+        Assert.That(server.Admit(1), Is.False);
         var limit = new CommsLimit();
         for (int i = 0; i < 5; i++) Assert.That(limit.Admit(i * 500), Is.True);
         Assert.That(limit.Admit(4999), Is.False);

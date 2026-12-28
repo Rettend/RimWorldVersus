@@ -54,7 +54,7 @@ public class PingInfo
     public bool Update()
     {
         if (pawnId >= 0 && Multiplayer.ThingsById.TryGetValue(pawnId, out var t) &&
-            t is Pawn { Spawned: true } && t.Map.uniqueID == mapId && !t.Fogged())
+            t is Pawn && t.Map?.uniqueID == mapId && Comms.Visible(t))
             mapLoc = t.Position.ToVector3Shifted();
 
         float delta = Mathf.Min(Time.time - lastTime, 0.05f);

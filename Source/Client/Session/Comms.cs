@@ -13,11 +13,14 @@ namespace Multiplayer.Client;
 
 public static class Comms
 {
-    internal static bool Live => Multiplayer.Client?.State == ConnectionStateEnum.ClientPlaying &&
-        !Multiplayer.arbiterInstance && !Multiplayer.IsReplay && !Multiplayer.session.desynced &&
+    private static bool Connected => Multiplayer.Client?.State == ConnectionStateEnum.ClientPlaying &&
+        !Multiplayer.arbiterInstance && !Multiplayer.IsReplay;
+
+    internal static bool Live => Connected && !Multiplayer.session.desynced &&
         Current.ProgramState == ProgramState.Playing && Multiplayer.game?.gameComp != null &&
         !LongEventHandler.ShouldWaitForEvent && !TickPatch.Simulating && Find.World != null;
 
+    public static long LatestSequence => Multiplayer.session?.feed.Latest ?? 0;
     public static CommsEntry[] ReadAfter(long sequence) => Multiplayer.session?.feed.After(sequence) ?? [];
 
     private static int[] Allies()
@@ -36,7 +39,7 @@ public static class Comms
 
     public static string SendChat(string text, bool allies = false)
     {
-        if (!Live) return "No live game.";
+        if (!Connected) return "Not connected.";
         if (!CommsPolicy.ValidText(text)) return "Use 1 to 128 characters on one line.";
         var packet = ClientChatPacket.Create(text, Multiplayer.settings.helpOnlyUsableCommands);
         if (!packet.msg.StartsWith("/", StringComparison.Ordinal))
@@ -73,7 +76,7 @@ public static class Comms
                 thing = Find.Maps.Where(m => mapId == -1 || m.uniqueID == mapId)
                     .SelectMany(m => m.listerThings.AllThings)
                     .FirstOrDefault(t => t.GetUniqueLoadID() == thingId);
-                if (thing == null || !thing.Spawned || Rank(thing) == 0 || thing.Fogged()) return "Thing unavailable.";
+                if (!Visible(thing) || Rank(thing) == 0) return "Thing unavailable.";
                 mapId = thing.Map.uniqueID;
                 x = thing.Position.x;
                 z = thing.Position.z;
@@ -83,7 +86,8 @@ public static class Comms
             var cell = new IntVec3(x, 0, z);
             if (map == null || !cell.InBounds(map)) return "Invalid map cell.";
             if (thing == null && !cell.Fogged(map))
-                thing = cell.GetThingList(map).Where(t => Rank(t) > 0 && !t.Fogged()).OrderByDescending(Rank).FirstOrDefault();
+                thing = cell.GetThingList(map).Where(t => Rank(t) > 0 && Visible(t))
+                    .OrderByDescending(Rank).ThenByDescending(t => t.def.altitudeLayer).FirstOrDefault();
             packet = new(map.uniqueID, -1, -1, x, z) { thingId = thing?.thingIDNumber ?? -1 };
         }
 
@@ -94,6 +98,9 @@ public static class Comms
         Multiplayer.Client.Send(packet);
         return null;
     }
+
+    internal static bool Visible(Thing thing) => thing is { Spawned: true } && !thing.Fogged() &&
+        (thing is not Pawn pawn || !pawn.IsHiddenFromPlayer());
 
     private static int Rank(Thing thing) => thing switch
     {
@@ -111,7 +118,7 @@ public static class Comms
             Multiplayer.session.AddMsg(packet.msg, rawMessage: packet.rawMessage);
             return;
         }
-        if (!Live || packet.playerId < 0 || packet.rawMessage || !CommsPolicy.ValidText(packet.msg)) return;
+        if (packet.playerId < 0 || packet.rawMessage || !CommsPolicy.ValidText(packet.msg)) return;
         if (Multiplayer.session.GetPlayerInfo(packet.playerId) is { IsArbiter: false } sender)
             Record(sender, packet.allies, packet.msg);
     }
@@ -136,13 +143,19 @@ public static class Comms
             if (map == null || !cell.InBounds(map)) return;
             ping.mapLoc = cell.ToVector3Shifted();
             if (data.thingId >= 0 && !cell.Fogged(map) &&
-                Multiplayer.ThingsById.TryGetValue(data.thingId, out var t) && t.Spawned && t.Map == map &&
-                Rank(t) > 0 && !t.Fogged() && (t is Pawn || t.OccupiedRect().Contains(cell)))
+                Multiplayer.ThingsById.TryGetValue(data.thingId, out var t) && t.Map == map &&
+                Rank(t) > 0 && Visible(t) && (t is Pawn || t.OccupiedRect().Contains(cell)))
             {
                 thing = t;
                 if (t is Pawn) ping.pawnId = t.thingIDNumber;
             }
-            ping.label = CommsFeed.TargetLabel(thing is Pawn ? thing.LabelShort : thing?.Label, cell.x, cell.z);
+            var label = thing switch
+            {
+                Pawn => thing.LabelShort,
+                Genepack => thing.def.label,
+                _ => thing?.Label
+            };
+            ping.label = CommsFeed.TargetLabel(label, cell.x, cell.z);
         }
 
         var locations = Multiplayer.session.locationPings;

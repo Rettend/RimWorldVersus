@@ -63,7 +63,7 @@ namespace Multiplayer.Common
                 Server.SendMapResponse(Player, currentMapId);
         }
 
-        private readonly CommsLimit chat = new(), pings = new();
+        private readonly CommsLimit chat = new(6), pings = new(6);
 
         private void Relay<T>(T packet, int[] factions) where T : struct, IPacket
         {
@@ -89,6 +89,7 @@ namespace Multiplayer.Common
             }
             else if (chat.Admit(Environment.TickCount64))
             {
+                if (packet.factions.Length == 0) ServerLog.Detail($"[Chat] {connection.username}: {msg}");
                 Relay(new ServerChatPacket { playerId = Player.id, msg = msg, allies = packet.factions.Length > 0 }, packet.factions);
             }
         }

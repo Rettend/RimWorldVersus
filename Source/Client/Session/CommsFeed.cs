@@ -20,7 +20,8 @@ internal sealed class CommsFeed
         if (entries.Count > 200) entries.Dequeue();
     }
 
-    internal CommsEntry[] After(long after) => entries.Where(e => e.sequence > after).ToArray();
+    internal long Latest => sequence;
+    internal CommsEntry[] After(long after) => after > sequence ? entries.ToArray() : entries.Where(e => e.sequence > after).ToArray();
 
     internal static string TargetLabel(string label, int x, int z) =>
         string.IsNullOrWhiteSpace(label) ? $"({x}, {z})" : label;

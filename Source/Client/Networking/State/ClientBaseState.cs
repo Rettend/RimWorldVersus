@@ -9,6 +9,9 @@ public abstract class ClientBaseState(ConnectionBase connection) : MpConnectionS
     protected MultiplayerSession Session => Multiplayer.session;
 
     [TypedPacketHandler]
+    public void HandleChat(ServerChatPacket packet) => Comms.Receive(packet);
+
+    [TypedPacketHandler]
     public void HandleKeepAlive(ServerKeepAlivePacket packet)
     {
         int ticksBehind = TickPatch.tickUntil - TickPatch.Timer;
