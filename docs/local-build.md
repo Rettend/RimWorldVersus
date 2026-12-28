@@ -28,11 +28,24 @@ Disable any other copy of Multiplayer.
 
 ```powershell
 dotnet test Source/Tests -c Release -p:UseLocalGameReferences=true
-foreach ($project in Get-ChildItem Tests/*/*.csproj) {
+foreach ($project in Get-ChildItem Tests/*/*.Tests.csproj) {
     dotnet run --project $project.FullName -c Release
     if ($LASTEXITCODE) { throw "$project failed" }
 }
 ```
+
+Run HarmonyCheck separately after building the mod. Use the original game DLLs.
+HarmonyCheck grants the mod access to private game members in memory, as RimWorld
+does with `WaylithClr.SkipAccessChecks`.
+
+```powershell
+$game = 'C:\GOG Games\RimWorld'
+$mods = "$env:LOCALAPPDATA\RimWorldVersus\PackageTest\Game\Mods"
+dotnet run --project Tests/HarmonyCheck -c Release -- artifacts/local-mod/Multiplayer/1.7 $game $mods
+```
+
+The third argument points to the staged mods for compatibility checks.
+Omit it to run without those checks.
 
 The tests cover networking, managed fixtures and selected native method bodies.
 Joining, saving, reloading and simulation across two game clients still need a live check.

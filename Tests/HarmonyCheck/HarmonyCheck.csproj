@@ -5,6 +5,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
     <Reference Include="0Harmony" HintPath="$(HarmonyAssemblyPath)" />
     <Reference Include="System.Reflection.MetadataLoadContext" HintPath="$(MSBuildBinPath)/System.Reflection.MetadataLoadContext.dll" />
   </ItemGroup>

@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.Loader;
 using HarmonyLib;
+using Mono.Cecil;
 
 if (args.Length is < 2 or > 3)
     throw new ArgumentException("Expected: <mod output/1.7> <game references> [staged Mods directory | --alliances]");
@@ -10,7 +11,7 @@ var dirs = new[] { args[0] + "/AssembliesCustom", args[0] + "/Assemblies", args[
 AssemblyLoadContext.Default.Resolving += (_, name) => dirs.Select(d => Path.Combine(d, name.Name + ".dll"))
     .Where(File.Exists).Select(Assembly.LoadFrom).FirstOrDefault();
 var game = Assembly.LoadFrom(dirs[2] + "/Assembly-CSharp.dll");
-var mp = Assembly.LoadFrom(dirs[0] + "/Multiplayer.dll");
+var mp = LoadMultiplayer();
 var flags = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly;
 var get = typeof(Harmony).Assembly.GetTypes().SelectMany(t => t.GetMethods(flags))
     .Single(m => m.Name == "GetOriginalMethod" && m.GetParameters().FirstOrDefault()?.ParameterType == typeof(HarmonyMethod));
@@ -76,6 +77,27 @@ LongMethods.Check(mp);
 var caravan = GrowthSessions.Check(game, mp);
 ModPolicies.Check(game, mp, caravan);
 CleaningLists.Check(game, mp);
+
+Assembly LoadMultiplayer()
+{
+    using var resolver = new DefaultAssemblyResolver();
+    foreach (var dir in dirs.Append(AppContext.BaseDirectory)) resolver.AddSearchDirectory(dir);
+    using var mod = AssemblyDefinition.ReadAssembly(dirs[0] + "/Multiplayer.dll",
+        new ReaderParameters { AssemblyResolver = resolver });
+
+    // RimWorld enables WaylithClr.SkipAccessChecks. Grant game access only to the in-memory test copy.
+    var module = mod.MainModule;
+    var attribute = module.GetType("System.Runtime.CompilerServices.IgnoresAccessChecksToAttribute");
+    var ctor = attribute.Methods.Single(m => m.IsConstructor);
+    var access = new CustomAttribute(ctor);
+    access.ConstructorArguments.Add(new(module.TypeSystem.String, game.GetName().Name));
+    mod.CustomAttributes.Add(access);
+
+    using var stream = new MemoryStream();
+    mod.Write(stream);
+    stream.Position = 0;
+    return AssemblyLoadContext.Default.LoadFromStream(stream);
+}
 
 void CheckArguments(Type type, MethodBase target, MethodInfo patch)
 {
