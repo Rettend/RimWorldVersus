@@ -33,16 +33,15 @@ public class GrowthMomentSession(Map location) : ExposableSession(location), ITi
     public Pawn Pawn => letter?.pawn;
     internal static Faction Recipient(ChoiceLetter_GrowthMoment choice) =>
         FactionLetterStack.Recipient(choice) ?? choice.pawn?.Faction;
-    internal Faction Owner => Recipient(letter);
+    internal Faction Owner => letter == null ? null : Recipient(letter);
     bool Visible => !PlayerRelations.Active || Owner == Multiplayer.RealPlayerFaction;
     public int traitIdx = NullTraitIdx;
     public List<int> passionIndexes = [];
     public bool uiDirty; // if true, received or sent an update
 
-    public override bool IsCurrentlyPausing(Map map) => Map == map && IsSessionValid && letter.TimeoutActive &&
-        letter.disappearAtTick <= LetterClock.Now(Map) + 1;
+    public override bool IsCurrentlyPausing(Map map) => false;
 
-    public override bool IsSessionValid => letter != null && !letter.ArchiveView;
+    public override bool IsSessionValid => letter != null && !letter.ArchiveView && !Pawn.Dead;
 
     public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
     {
@@ -84,12 +83,15 @@ public class GrowthMomentSession(Map location) : ExposableSession(location), ITi
 
     public void Tick()
     {
-        if (!IsSessionValid) Manager(Map).RemoveSession(this);
-        else
+        if (!IsSessionValid)
         {
-            if (!Multiplayer.InInterface && !GrowthChoices.Ready(letter)) letter.TrySetChoices();
-            if (IsCurrentlyPausing(Map)) OpenWindow();
+            Manager(Map).RemoveSession(this);
+            return;
         }
+
+        if (!GrowthChoices.Ready(letter)) letter.TrySetChoices();
+        if (!FactionLetterStack.Active && letter.TimeoutActive && letter.disappearAtTick <= LetterClock.Now(Map) + 1)
+            CloseDialogsForExpiredLetters.ApplyDefault(letter);
     }
 
     public override void ExposeData()
@@ -104,7 +106,7 @@ public class GrowthMomentSession(Map location) : ExposableSession(location), ITi
     [SyncMethod]
     public static GrowthMomentSession TryAddSession(ChoiceLetter_GrowthMoment letter)
     {
-        if (letter == null || letter.ArchiveView) return null;
+        if (letter == null || letter.ArchiveView || letter.pawn.Dead) return null;
         letter.TrySetChoices();
         var pawn = letter.pawn;
         var sess = GetSessionFor(pawn);
@@ -141,7 +143,7 @@ public class GrowthMomentWindow : Dialog_GrowthMomentChoices
     public override void DoWindowContents(Rect inRect)
     {
         var session = Session;
-        if (session == null || letter.pawn.DestroyedOrNull() ||
+        if (session == null || !session.IsSessionValid || session.Pawn != letter.pawn ||
             PlayerRelations.Active && session.Owner != Multiplayer.RealPlayerFaction)
         {
             Close();
@@ -183,8 +185,6 @@ public class GrowthMomentWindow : Dialog_GrowthMomentChoices
         session.uiDirty = false;
     }
 
-    public override void PostClose() => Session?.Tick();
-
     [MpPostfix(typeof(LetterStack), nameof(LetterStack.ReceiveLetter),
         [typeof(Letter), typeof(string), typeof(int), typeof(bool)])]
     static void ReceiveLetterPatch(LetterStack __instance, Letter let, int delayTicks)
@@ -207,6 +207,22 @@ public class GrowthMomentWindow : Dialog_GrowthMomentChoices
             OpenSessionWindow(dialog.letter);
 
         return false;
+    }
+
+    [MpPrefix(typeof(ChoiceLetter_GrowthMoment), nameof(ChoiceLetter_GrowthMoment.MakeChoices))]
+    static bool ValidateChoices(ChoiceLetter_GrowthMoment __instance, List<SkillDef>? skills, Trait? trait)
+    {
+        if (Multiplayer.Client == null || Multiplayer.InInterface) return true;
+        if (__instance.ArchiveView || __instance.pawn.Dead) return false;
+        if (!Multiplayer.ExecutingCmds) return true;
+        if ((skills?.Count ?? 0) != System.Math.Min(__instance.passionGainsCount, __instance.passionChoices?.Count ?? 0) ||
+            skills != null && (skills.Distinct().Count() != skills.Count || skills.Any(s =>
+                s == null || __instance.passionChoices?.Contains(s) != true ||
+                !ChoiceLetter_GrowthMoment.IsValidGrowthPassionOption(__instance.pawn, s, checkGenes: false)))) return false;
+        if (trait == ChoiceLetter_GrowthMoment.NoTrait) return __instance.noTraitOptionShown;
+        if (trait == null) return __instance.traitChoices.NullOrEmpty();
+        return __instance.traitChoices?.Any(t => t.def == trait.def && t.Degree == trait.Degree) == true &&
+            !__instance.pawn.story.traits.HasTrait(trait.def);
     }
 
     [MpPostfix(typeof(ChoiceLetter_GrowthMoment), nameof(ChoiceLetter_GrowthMoment.MakeChoices))]
