@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using Multiplayer.API;
+using Multiplayer.Client.Persistent;
+using RimWorld;
+using RimWorld.Planet;
+using Verse;
+
+namespace Multiplayer.Client.ModCompat;
+
+internal static class CaravanItems
+{
+    private static MethodInfo widgets, addSelection;
+    private static bool selectionEnabled;
+    private static readonly ConditionalWeakTable<List<TransferableOneWay>, object> opened = new();
+    private static List<TransferableOneWay> displayed;
+    private static bool building, selecting;
+
+    internal static ModPatches Resolve(Assembly assembly)
+    {
+        const string root = "CaravanItemSelectionEnhanced.";
+        const string buttons = root + "DoBottomButtons";
+        var plan = new ModPatches(assembly, typeof(CaravanItems));
+        plan.Add(root + "Dialog_FormCaravan_ItemPreselection", "Prefix", "static Void(Boolean&)", nameof(SinglePlayer));
+        plan.Add(root + "CaravanUIUtility_Prefix", "CreateCaravanTransferableWidgetsPrefix",
+            "static Boolean(List`1,String,IgnorePawnsInventoryMode,Func`1,Boolean,PlanetTile,Boolean)", nameof(VanillaWidgets));
+        widgets = plan.targets[^1].method;
+        plan.Add(root + "Dialog_LoadTransporters_Patches", "Prefix",
+            "static Boolean(List`1&,TransferableOneWayWidget&,TransferableOneWayWidget&,Dialog_LoadTransporters,Map,List`1,Boolean,Single)",
+            nameof(VanillaPods));
+        plan.Add(root + "Dialog_FormCaravan_Patches", "Postfix", "static Void(Rect,Dialog_FormCaravan)", nameof(Form));
+        plan.Add(root + "Dialog_LoadTransporters_Patches", "Postfix", "static Void(Rect,Dialog_LoadTransporters,List`1)", nameof(Load));
+        plan.Add(root + "AddSelectedMapItemsAndPawns", "AddSelectedItemsAndPawnsToTransferables", "static Void(List`1)", nameof(Selection));
+        addSelection = plan.targets[^1].method;
+        var mod = LoadedModManager.GetMod(assembly.GetType(root + "Settings_CISE", true));
+        var settings = mod.GetType().GetField("settings")?.GetValue(mod) ?? throw new MissingFieldException("settings");
+        selectionEnabled = (bool)(settings.GetType().GetField("addSelectedItems")?.GetValue(settings)
+            ?? throw new MissingFieldException("addSelectedItems"));
+        plan.Add(buttons, "ResetSelectedStuff", "static Void(List`1)", nameof(Reset), finalizer: nameof(End));
+        plan.Add(buttons, "SelectAvailableStuffFromPreset", "static Void(PresetEntry,List`1,Boolean)", nameof(Preset), finalizer: nameof(End));
+        plan.Native(typeof(Dialog_FormCaravan), nameof(Dialog_FormCaravan.CalculateAndRecacheTransferables), nameof(KeepForm));
+        plan.Native(typeof(Dialog_LoadTransporters), nameof(Dialog_LoadTransporters.CalculateAndRecacheTransferables), nameof(KeepPods));
+        plan.Native(typeof(Dialog_SplitCaravan), nameof(Dialog_SplitCaravan.CalculateAndRecacheTransferables), nameof(KeepSplit));
+        return plan;
+    }
+
+    private static bool SinglePlayer() => Multiplayer.Client == null;
+    private static bool Selection() => SinglePlayer() || selecting;
+
+    private static bool VanillaWidgets(ref bool __result)
+    {
+        if (SinglePlayer() || building) return true;
+        __result = true;
+        return false;
+    }
+
+    private static bool VanillaPods(ref bool __result)
+    {
+        if (SinglePlayer()) return true;
+        __result = true;
+        return false;
+    }
+
+    private static bool KeepForm(Dialog_FormCaravan __instance) =>
+        __instance is not CaravanFormingProxy proxy || proxy.transferables == null || proxy.transferables != proxy.Session?.transferables;
+
+    private static bool KeepPods(Dialog_LoadTransporters __instance) =>
+        __instance is not TransporterLoadingProxy { itemsReady: true, pawnsTransfer: not null } || !Multiplayer.InInterface;
+
+    private static bool KeepSplit(Dialog_SplitCaravan __instance) =>
+        __instance is not CaravanSplittingProxy || !Multiplayer.InInterface;
+
+    private static bool Form(Dialog_FormCaravan __1)
+    {
+        if (SinglePlayer()) return true;
+        if (__1 is not CaravanFormingProxy proxy || proxy.Session is not { } session) return false;
+        return Display(session, session.transferables, proxy.IgnoreInventoryMode, () => proxy.MassCapacity - proxy.MassUsage,
+            proxy.AutoStripSpawnedCorpses, proxy.CurrentTile, session.mapAboutToBeRemoved);
+    }
+
+    private static bool Load(Dialog_LoadTransporters __1)
+    {
+        if (SinglePlayer()) return true;
+        if (__1 is not TransporterLoadingProxy proxy || proxy.Session is not { } session) return false;
+        return Display(session, session.transferables, IgnorePawnsInventoryMode.IgnoreIfAssignedToUnload,
+            () => proxy.MassCapacity - proxy.MassUsage, true, session.map.Tile, false);
+    }
+
+    private static bool Display(ISessionWithTransferables session, List<TransferableOneWay> rows, IgnorePawnsInventoryMode mode,
+        Func<float> mass, bool strip, PlanetTile tile, bool readOnly)
+    {
+        if (displayed == rows) return true;
+        if (!Multiplayer.ShouldSync || SyncSessionWithTransferablesMarker.DrawnSessionWithTransferables != session) return false;
+        Rand.PushState();
+        try
+        {
+            building = true;
+            widgets.Invoke(null, [rows, "FormCaravanColonyThingCountTip".Translate().ToString(), mode, mass, strip, tile, readOnly]);
+            displayed = rows;
+            if (!opened.TryGetValue(rows, out _))
+            {
+                opened.Add(rows, new object());
+                if (selectionEnabled && !readOnly)
+                {
+                    selecting = true;
+                    bool watch = false;
+                    try
+                    {
+                        if (Watch(rows, ref watch)) addSelection.Invoke(null, [rows]);
+                    }
+                    finally { End(watch); }
+                }
+            }
+        }
+        finally
+        {
+            selecting = building = false;
+            Rand.PopState();
+        }
+        return true;
+    }
+
+    private static bool Reset(List<TransferableOneWay> __0, ref bool __state) => Watch(__0, ref __state);
+    private static bool Preset(List<TransferableOneWay> __1, ref bool __state) => Watch(__1, ref __state);
+
+    private static bool Watch(List<TransferableOneWay> rows, ref bool state)
+    {
+        if (SinglePlayer()) return true;
+        if (!Multiplayer.ShouldSync) return false;
+        var form = Find.WindowStack.WindowOfType<CaravanFormingProxy>()?.Session;
+        var pods = Find.WindowStack.WindowOfType<TransporterLoadingProxy>()?.Session;
+        ISessionWithTransferables session = form?.transferables == rows ? form : pods?.transferables == rows ? pods : null;
+        if (session == null) return false;
+        SyncFieldUtil.FieldWatchPrefix();
+        state = true;
+        foreach (var row in rows)
+            if (row.HasAnyThing) SyncFields.SyncTradeableCount.Watch(new MpTransferableReference(session, row));
+        return true;
+    }
+
+    private static void End(bool __state)
+    {
+        if (__state) SyncFieldUtil.FieldWatchPostfix();
+    }
+}
