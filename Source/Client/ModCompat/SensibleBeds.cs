@@ -27,11 +27,25 @@ internal static class SensibleBeds
             "FloatMenuOption(Thing,FloatMenuContext)", nameof(Owned), nameof(Multiple));
         plan.Add(root + "PatchUtility_JobGiver_GetRest", "TryFindComfortableGroundSleepSpotFor",
             "static Void(Pawn,IntVec3&)", nameof(SinglePlayer));
+        foreach (var claim in new[] { nameof(Pawn_Ownership.ClaimBedIfNonMedical), nameof(Pawn_Ownership.ClaimDeathrestCasket) })
+        {
+            plan.Native(typeof(Pawn_Ownership), claim, nameof(AllowClaim));
+            plan.Add(root + "Patch_Pawn_Ownership_" + claim, "Prefix", "static Void(Building_Bed,Pawn)", nameof(AllowEviction));
+        }
         plan.sync = AccessTools.Method(typeof(SensibleBeds), nameof(Choose));
         return plan;
     }
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
+
+    private static bool AllowClaim(Pawn_Ownership __instance, Building_Bed __0) => AllowEviction(__0, __instance.pawn);
+
+    private static bool AllowEviction(Building_Bed __0, Pawn __1)
+    {
+        if (SinglePlayer() || !PlayerRelations.Player(__0.Faction)) return true;
+        return (__1.HostFaction ?? __1.Faction) == __0.Faction &&
+            __0.OwnersForReading.All(p => (p.HostFaction ?? p.Faction) == __0.Faction);
+    }
 
     private static bool Owned(Thing __0) => SinglePlayer() || __0.Faction == Multiplayer.RealPlayerFaction &&
         (__0 is Building_Bed || Find.Selector.SelectedPawns.Count == 1) &&
