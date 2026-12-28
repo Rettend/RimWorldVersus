@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <!-- Z opens the game's own map search. -->
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/MainButtonDef[defName="kNumbersOverviewTab"]/defaultHotKey</xpath>
+    <match Class="PatchOperationRemove">
+      <xpath>Defs/MainButtonDef[defName="kNumbersOverviewTab"]/defaultHotKey</xpath>
+    </match>
+  </Operation>
+</Patch>
