@@ -41,7 +41,7 @@ internal static class SearchAndDestroy
         plan.sync = AccessTools.Method(typeof(SearchAndDestroy), nameof(SetEnabled));
 
         plan.Add(hooks + "Pawn_DraftController_set_Drafted", "Postfix", "static Void(Pawn_DraftController)", prefix: nameof(Undraft));
-        plan.Add(hooks + "Pawn_JobTracker_DetermineNextJob", "Postfix", "static Void(Pawn_JobTracker,ThinkResult&)", prefix: nameof(Simulation));
+        plan.Add(hooks + "Pawn_JobTracker_DetermineNextJob", "Postfix", "static Void(Pawn_JobTracker,ThinkResult&)", prefix: nameof(KeepOrders));
         plan.Add(hooks + "JobGiver_Orders_TryGiveJob", "Postfix", "static Void(Pawn,Job)", prefix: nameof(Simulation));
         plan.Add(fight, "TryGiveJob", "Job(Pawn)", prefix: nameof(BeginSearch), finalizer: nameof(EndSearch));
         plan.Add(root + "JobGiver_GoWithinRangeOfHostile", "TryGiveJob", "Job(Pawn)", prefix: nameof(BeginSearch), finalizer: nameof(EndSearch));
@@ -51,6 +51,9 @@ internal static class SearchAndDestroy
     }
 
     private static bool Simulation() => !Multiplayer.InInterface;
+
+    // The mod clears queued orders before reading the one it wants, which loses all of them.
+    private static bool KeepOrders() => Multiplayer.Client == null;
 
     // Only the synchronized setter inserts records. Think nodes and gizmos can both query missing pawns.
     private static bool Read(object ____store, Pawn __0, ref object __result)
@@ -109,12 +112,12 @@ internal static class SearchAndDestroy
     private static void SetEnabled(Pawn pawn, bool desired, bool ranged)
     {
         if (!Controlled(pawn, TickPatch.currentExecutingCmdFaction) || pawn.Downed || ranged != Ranged(pawn)) return;
-        if (ranged)
+        if (desired && ranged)
         {
             var verb = pawn.equipment.PrimaryEq?.PrimaryVerb;
             if (verb == null || verb.verbProps.IsMeleeAttack || verb.verbProps.onlyManualCast || !verb.Available()) return;
         }
-        else if (!pawn.kindDef.canMeleeAttack || pawn.meleeVerbs.GetUpdatedAvailableVerbsList(false).Count == 0) return;
+        else if (desired && (!pawn.kindDef.canMeleeAttack || pawn.meleeVerbs.GetUpdatedAvailableVerbsList(false).Count == 0)) return;
 
         if (Records() is { } records && Change(records, pawn.thingIDNumber, desired))
             pawn.jobs.EndCurrentJob(JobCondition.InterruptForced, true);
