@@ -58,15 +58,6 @@ public class CommsTest
     }
 
     [Test]
-    public void OnlyFillAnUnusedSecondKeyOnce()
-    {
-        Assert.That(PingInput.FillBackslash(false, true, false), Is.True);
-        Assert.That(PingInput.FillBackslash(true, true, false), Is.False);
-        Assert.That(PingInput.FillBackslash(false, false, false), Is.False);
-        Assert.That(PingInput.FillBackslash(false, true, true), Is.False);
-    }
-
-    [Test]
     public void InvalidInput()
     {
         var cell = new ClientPingLocPacket(1, -1, -1, 5, 6);

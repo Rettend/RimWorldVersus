@@ -53,7 +53,7 @@ namespace Multiplayer.Client
             LiteNetLogger.Install();
 
             SetUsername();
-            MigratePingKey();
+            FreeSharedPingKey();
 
             if (SteamManager.Initialized)
             {
@@ -114,20 +114,20 @@ namespace Multiplayer.Client
             MultiplayerData.staticCtorRoundMode = RoundMode.GetCurrentRoundMode();
         }
 
-        private static void MigratePingKey()
+        private static void FreeSharedPingKey()
         {
             var settings = Multiplayer.settings;
-            if (Multiplayer.arbiterInstance || settings.pingKeyMigrated || KeyPrefs.KeyPrefsData?.keyPrefs is not { } keys ||
+            if (Multiplayer.arbiterInstance || settings.pingKeyChecked || KeyPrefs.KeyPrefsData?.keyPrefs is not { } keys ||
                 !keys.TryGetValue(PingKeyDef, out var binding)) return;
 
             var taken = keys.Values.Concat(KeyPrefs.unresolvedBindings?.Values.AsEnumerable() ?? Enumerable.Empty<KeyBindingData>())
-                .Any(b => b.keyBindingA == KeyCode.Backslash || b.keyBindingB == KeyCode.Backslash);
-            if (PingInput.FillBackslash(settings.pingKeyMigrated, binding.keyBindingB == KeyCode.None, taken))
+                .Any(b => b != binding && (b.keyBindingA == KeyCode.Backslash || b.keyBindingB == KeyCode.Backslash));
+            if (taken && binding.keyBindingB == KeyCode.Backslash)
             {
-                binding.keyBindingB = KeyCode.Backslash;
+                binding.keyBindingB = KeyCode.None;
                 KeyPrefs.Save();
             }
-            settings.pingKeyMigrated = true;
+            settings.pingKeyChecked = true;
             settings.Write();
         }
 

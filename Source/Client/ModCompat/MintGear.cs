@@ -19,7 +19,7 @@ internal static partial class MintMenus
     private static System.Type gearButton;
     private static MethodInfo equip, drop, isGearJob;
     private static FieldInfo dragged;
-    [System.ThreadStatic] private static int drawingGear;
+    private static int drawingGear;
 
     private static void Gear(ModPatches plan)
     {

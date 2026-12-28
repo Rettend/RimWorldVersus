@@ -29,7 +29,6 @@
     <defName>MpPingKey</defName>
     <label>ping location</label>
     <defaultKeyCodeA>Keypad0</defaultKeyCodeA>
-    <defaultKeyCodeB>Backslash</defaultKeyCodeB>
   </KeyBindingDef>
 
 </Defs>

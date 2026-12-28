@@ -69,7 +69,7 @@ Keep the same player name every time, because your colony is saved under it. To 
 
 | Action | Default control |
 | --- | --- |
-| Ping | Tap Numpad 0, `\` or the forward mouse button |
+| Ping | Tap Numpad 0 or the forward mouse button |
 | Choose a ping | Hold the ping key, move the mouse and let go |
 | Ping only your allies | Hold Shift while pinging |
 | Jump to a ping | Back mouse button |

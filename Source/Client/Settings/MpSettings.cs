@@ -24,7 +24,7 @@ namespace Multiplayer.Client
         public bool showModCompatibility = true;
         public bool hideTranslationMods = true;
         public bool enablePings = true;
-        internal bool pingKeyMigrated;
+        internal bool pingKeyChecked;
         public bool enableCrossPlanetLayerPings = true;
         public KeyCode? sendPingButton = KeyCode.Mouse4;
         public KeyCode? jumpToPingButton = KeyCode.Mouse3;
@@ -71,7 +71,7 @@ namespace Multiplayer.Client
             Scribe_Values.Look(ref showModCompatibility, "showModCompatibility", true);
             Scribe_Values.Look(ref hideTranslationMods, "hideTranslationMods", true);
             Scribe_Values.Look(ref enablePings, "enablePings", true);
-            Scribe_Values.Look(ref pingKeyMigrated, "pingKeyMigrated");
+            Scribe_Values.Look(ref pingKeyChecked, "pingKeyChecked");
             Scribe_Values.Look(ref enableCrossPlanetLayerPings, "enableCrossPlanetLayerPings", true);
             Scribe_Values.Look(ref sendPingButton, "sendPingButton", KeyCode.Mouse4);
             Scribe_Values.Look(ref jumpToPingButton, "jumpToPingButton", KeyCode.Mouse3);

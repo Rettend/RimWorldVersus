@@ -19,6 +19,4 @@ internal static class PingInput
     internal static bool RecentShift(float now, float lastShift) => now - lastShift <= .25f;
 
     internal static bool AllowStart(bool mouse, bool editing, bool overWindow) => !overWindow && (mouse || !editing);
-
-    internal static bool FillBackslash(bool migrated, bool empty, bool taken) => !migrated && empty && !taken;
 }
