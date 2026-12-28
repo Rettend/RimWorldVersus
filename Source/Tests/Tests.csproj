@@ -23,6 +23,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <Compile Include="..\Client\Persistent\TransferPlan.cs" Link="Client\TransferPlan.cs" />
       <Compile Include="..\Client\UI\PingInput.cs" Link="Client\PingInput.cs" />
       <Compile Include="..\Client\Session\CommsFeed.cs" Link="Client\CommsFeed.cs" />
       <Compile Include="..\Client\Factions\PawnDraftXml.cs" Link="Client\PawnDraftXml.cs" />
