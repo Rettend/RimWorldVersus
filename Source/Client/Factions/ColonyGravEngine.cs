@@ -34,7 +34,8 @@ internal static class ColonyGravEngine
 
     internal static Faction Owner(Building_GravEngine engine)
     {
-        if (engine.Faction != null || engine.questTags == null) return engine.Faction;
+        // A shared engine belongs to whoever claims it first, not to the colony that got the quest.
+        if (engine.Faction != null || engine.questTags == null || SharedFinds.Active) return engine.Faction;
         var quests = Find.QuestManager.QuestsListForReading;
         foreach (var tag in engine.questTags)
             if (FactionQuestSignals.Owner(tag, quests) is { } owner) return owner;

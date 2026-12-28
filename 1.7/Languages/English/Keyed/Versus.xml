@@ -6,6 +6,10 @@
   <MpVersusPortalBusy>Another colony is loading this portal.</MpVersusPortalBusy>
   <MpVersusFactionSettled>{0} has settled on this map.</MpVersusFactionSettled>
   <MpVersusMapSize>{0} x {0} ({1} players)</MpVersusMapSize>
+  <MpVersusFinds>Special finds</MpVersusFinds>
+  <MpVersusFindsPerColony>One per colony</MpVersusFindsPerColony>
+  <MpVersusFindsShared>One for everyone</MpVersusFindsShared>
+  <MpVersusFindsDesc>How many grav engines, anima trees and ancient exostrider wrecks the game gives out. With one for everyone, the grav engine belongs to the first colony that claims it.</MpVersusFindsDesc>
 
   <MpVersusJoinGameBeforeFactionSetup>Join a multiplayer game first. If you’re out of sync, rejoin.</MpVersusJoinGameBeforeFactionSetup>
   <MpVersusFactionNameRequirement>Choose an available faction name (1–40 characters).</MpVersusFactionNameRequirement>

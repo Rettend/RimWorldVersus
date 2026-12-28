@@ -12,7 +12,7 @@ internal static class ColonyAnimaTrees
 
     static void Postfix(Map map, ref int __result)
     {
-        if (!PlayerRelations.Active) return;
+        if (!PlayerRelations.Active || SharedFinds.Active) return;
         int colonies = 0;
         foreach (var id in Multiplayer.WorldComp.factionData.Keys)
             if (Find.FactionManager.GetById(id) is { } faction && PlayerRelations.Participating(faction) &&
@@ -23,7 +23,7 @@ internal static class ColonyAnimaTrees
 
     internal static void Sprout(Map map)
     {
-        if (!ModsConfig.RoyaltyActive || map.Biome.isExtremeBiome) return;
+        if (!ModsConfig.RoyaltyActive || SharedFinds.Active || map.Biome.isExtremeBiome) return;
         var incident = DefDatabase<IncidentDef>.GetNamedSilentFail("AnimaTreeSpawn");
         if (incident?.treeGenStepDef?.genStep is not GenStep_AnimaTrees trees ||
             map.listerThings.ThingsOfDef(incident.treeDef).Count >= trees.DesiredTreeCountForMap(map)) return;

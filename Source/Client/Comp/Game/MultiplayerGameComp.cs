@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using Multiplayer.API;
@@ -12,6 +12,7 @@ namespace Multiplayer.Client.Comp
     {
         public bool asyncTime;
         public bool multifaction;
+        public bool sharedFinds;
         public bool debugMode;
         public bool logDesyncTraces;
         public PauseOnLetter pauseOnLetter;
@@ -30,6 +31,7 @@ namespace Multiplayer.Client.Comp
         {
             Scribe_Values.Look(ref asyncTime, "asyncTime", true, true);
             Scribe_Values.Look(ref multifaction, "multifaction", false, true);
+            Scribe_Values.Look(ref sharedFinds, "sharedFinds");
             Scribe_Values.Look(ref debugMode, "debugMode");
             Scribe_Values.Look(ref logDesyncTraces, "logDesyncTraces");
             Scribe_Values.Look(ref pauseOnLetter, "pauseOnLetter");

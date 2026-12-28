@@ -267,6 +267,7 @@ public partial class BootstrapConfiguratorWindow
                 arbiter = false,
                 asyncTime = settings.asyncTime,
                 multifaction = settings.multifaction,
+                sharedFinds = settings.sharedFinds,
                 debugMode = settings.debugMode,
                 desyncTraces = settings.desyncTraces,
                 syncConfigs = settings.syncConfigs,

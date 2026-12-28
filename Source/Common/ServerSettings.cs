@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Net;
 using Multiplayer.Common.Networking.Packet;
 using Multiplayer.Common.Util;
@@ -20,6 +20,7 @@ namespace Multiplayer.Common
         public bool arbiter;
         public bool asyncTime;
         public bool multifaction;
+        public bool sharedFinds;
         public bool debugMode;
         public bool desyncTraces = true;
         public bool syncConfigs = true;
@@ -62,6 +63,7 @@ namespace Multiplayer.Common
             ScribeLike.Look(ref lan, "lan", true);
             ScribeLike.Look(ref asyncTime, "asyncTime");
             ScribeLike.Look(ref multifaction, "multifaction");
+            ScribeLike.Look(ref sharedFinds, "sharedFinds");
             ScribeLike.Look(ref debugMode, "debugMode");
             ScribeLike.Look(ref desyncTraces, "desyncTraces", true);
             ScribeLike.Look(ref syncConfigs, "syncConfigs", true);
@@ -90,6 +92,7 @@ namespace Multiplayer.Common
             buf.Bind(ref settings.arbiter);
             buf.Bind(ref settings.asyncTime);
             buf.Bind(ref settings.multifaction);
+            buf.Bind(ref settings.sharedFinds);
             buf.Bind(ref settings.debugMode);
             buf.Bind(ref settings.desyncTraces);
             buf.Bind(ref settings.syncConfigs);

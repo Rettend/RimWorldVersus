@@ -128,7 +128,8 @@ namespace Multiplayer.Client
                     modIds = LoadedModManager.RunningModsListForReading.Select(m => m.PackageId).ToList(),
                     modNames = LoadedModManager.RunningModsListForReading.Select(m => m.Name).ToList(),
                     asyncTime = Multiplayer.GameComp.asyncTime,
-                    multifaction = Multiplayer.GameComp.multifaction
+                    multifaction = Multiplayer.GameComp.multifaction,
+                    sharedFinds = Multiplayer.GameComp.sharedFinds
                 }
             };
 

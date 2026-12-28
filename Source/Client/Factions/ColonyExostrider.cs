@@ -15,7 +15,7 @@ internal static class ColonyExostrider
     // The wreck leads to a colony's first mechlink, and the map is only generated with one.
     internal static void Place(Map map)
     {
-        if (!ModsConfig.BiotechActive) return;
+        if (!ModsConfig.BiotechActive || SharedFinds.Active) return;
         var def = DefDatabase<GenStepDef>.GetNamedSilentFail("AncientExostriderRemains");
         if (def?.genStep is not GenStep_ScatterLayout step ||
             Find.Scenario.AllParts.Any(p => p is ScenPart_DisableMapGen && p.def.genStep == def)) return;

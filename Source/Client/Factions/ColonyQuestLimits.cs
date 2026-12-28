@@ -72,7 +72,8 @@ internal static class ColonyQuestLimits
             if (!Scoped || props.questDef != QuestScriptDefOf.MechanoidSignal) return true;
             var incident = props.questIncident;
             __result = Age(Multiplayer.AsyncWorldTime.worldTicks) / 1000 > props.fireAfterDaysPassed * 60 &&
-                !__instance.BeenGivenQuest && incident.TargetAllowed(target)
+                !__instance.BeenGivenQuest && incident.TargetAllowed(target) &&
+                !(SharedFinds.Active && (Find.QuestManager.QuestsListForReading.Exists(q => q.root == props.questDef) || SharedFinds.EngineTaken()))
                 ? [new FiringIncident(incident, __instance, __instance.GenerateParms(incident.category, target))]
                 : [];
             return false;

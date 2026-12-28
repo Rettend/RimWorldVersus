@@ -122,6 +122,7 @@ namespace Multiplayer.Client
 
             Multiplayer.GameComp.asyncTime = settings.asyncTime;
             Multiplayer.GameComp.multifaction = settings.multifaction;
+            Multiplayer.GameComp.sharedFinds = settings.sharedFinds;
             Multiplayer.GameComp.debugMode = settings.debugMode;
             Multiplayer.GameComp.logDesyncTraces = settings.desyncTraces;
             Multiplayer.GameComp.pauseOnLetter = settings.pauseOnLetter;

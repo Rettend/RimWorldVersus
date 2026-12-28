@@ -161,6 +161,15 @@ internal static class ColonyChecks
                 !(bool)Call("ProtectBuildings", "Prefix", engine, b, null))
                 throw new Exception("Wrong quest engine owner");
 
+            var gameComp = AccessTools.Field(state.GetType(), "gameComp").GetValue(state);
+            Set(gameComp, "sharedFinds", true);
+            if ((bool)Call("ColonyGravEngine", "Foreign", engine) || !(bool)Call("ProtectBuildings", "Prefix", engine, a, null))
+                throw new Exception("Shared quest engine cannot be claimed by every colony");
+            Set(engine, "factionInt", b);
+            if (!(bool)Call("ColonyGravEngine", "Foreign", engine)) throw new Exception("Claimed shared engine has no owner");
+            Set(engine, "factionInt", null);
+            Set(gameComp, "sharedFinds", false);
+
             var engines = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(things));
             engines.Add(engine);
             if ((bool)Call("GravshipWarning", "HasEngine", engines)) throw new Exception("Foreign gravship warning");

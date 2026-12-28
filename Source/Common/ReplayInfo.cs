@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using Multiplayer.Common.Util;
@@ -24,6 +24,7 @@ public class ReplayInfo
 
     public XmlBool asyncTime;
     public bool multifaction;
+    public bool sharedFinds;
 
     public static byte[] Write(ReplayInfo info)
     {

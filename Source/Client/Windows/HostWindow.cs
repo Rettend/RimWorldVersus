@@ -68,6 +68,8 @@ namespace Multiplayer.Client
             serverSettings.asyncTime = file?.asyncTime ?? Multiplayer.game?.gameComp.asyncTime ?? false;
             serverSettings.multifaction = file?.multifaction ?? Multiplayer.game?.gameComp.multifaction ?? false;
 
+            serverSettings.sharedFinds = file?.sharedFinds ?? Multiplayer.game?.gameComp.sharedFinds ?? false;
+
             if (serverSettings.asyncTime)
                 asyncTimeLocked = true; // Once enabled in a save, cannot be disabled
 
@@ -249,6 +251,19 @@ namespace Multiplayer.Client
             MpUI.CheckboxLabeled(entry.Width(CheckboxWidth), $"Multifaction:  ", ref serverSettings.multifaction, order: ElementOrder.Right, disabled: multifactionLocked);
             entry = entry.Down(30);
 
+            // Grav engine, anima tree and exostrider wreck
+            if (serverSettings.multifaction)
+            {
+                LeftLabel(entry, $"{"MpVersusFinds".Translate()}:  ", "MpVersusFindsDesc".Translate());
+                if (CustomButton(entry.Right(LabelWidth + 10), FindsLabel(serverSettings.sharedFinds)))
+                    Find.WindowStack.Add(new FloatMenu(
+                    [
+                        new FloatMenuOption(FindsLabel(false), () => serverSettings.sharedFinds = false),
+                        new FloatMenuOption(FindsLabel(true), () => serverSettings.sharedFinds = true)
+                    ]));
+                entry = entry.Down(30);
+            }
+
             // Async time
             TooltipHandler.TipRegion(entry.Width(CheckboxWidth), $"{"MpAsyncTimeDesc".Translate()}\n\n{"MpExperimentalFeature".Translate()}");
             MpUI.CheckboxLabeled(entry.Width(CheckboxWidth), $"{"MpAsyncTime".Translate()}:  ", ref serverSettings.asyncTime, order: ElementOrder.Right, disabled: asyncTimeLocked);
@@ -325,6 +340,9 @@ namespace Multiplayer.Client
 
             entry = entry.Down(30);
         }
+
+        private static string FindsLabel(bool shared) =>
+            (shared ? "MpVersusFindsShared" : "MpVersusFindsPerColony").Translate();
 
         private void DoTimeControl(Rect entry)
         {
