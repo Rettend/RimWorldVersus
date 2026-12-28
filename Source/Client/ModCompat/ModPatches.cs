@@ -26,6 +26,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static void Init()
     {
+        Install("davai.sortedcategories", "Davai's Sorted Categories", "DavaiSortedCategories", SortedCategories.Resolve);
         Install("kathanon.craftwithcolor", "Craft With Color", "CraftWithColor", CraftColor.Resolve);
         Install("kopp.caravanformationimprovements", "Caravan Formation Improvements", "CaravanFormationImprovements", CaravanFormation.Resolve);
         Install("kopp.caravanitemselectionenhanced", "Caravan Item Selection Enhanced", "CaravanItemSelectionEnhanced", CaravanItems.Resolve);
