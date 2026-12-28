@@ -27,6 +27,24 @@ static class AlliedStock
 
     internal static bool Protected(Pawn pawn, Thing item) => OwnerAlly(pawn.Faction, item) != null;
 
+    [HarmonyPatch(typeof(BookUtility), nameof(BookUtility.IsValidBook))]
+    static class AutomaticReading
+    {
+        static bool Prefix(Pawn pawn, Thing thing) => !Protected(pawn, thing);
+    }
+
+    [HarmonyPatch]
+    static class GenePacks
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(WorkGiver_HaulToGeneBank), nameof(WorkGiver_HaulToGeneBank.HasJobOnThing));
+            yield return AccessTools.Method(typeof(WorkGiver_HaulToGeneBank), nameof(WorkGiver_HaulToGeneBank.JobOnThing));
+        }
+
+        static bool Prefix(Pawn pawn, Thing t, bool forced) => forced || !Protected(pawn, t);
+    }
+
     // Construction also uses this method, with checkReachability disabled.
     [HarmonyPatch(typeof(HaulAIUtility), nameof(HaulAIUtility.PawnCanAutomaticallyHaulFast_NewTemp))]
     static class AutomaticHaul
