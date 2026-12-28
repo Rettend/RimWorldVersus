@@ -128,6 +128,7 @@ namespace Multiplayer.Client
             DeepProfiler.Start("Multiplayer LoadInMainThread");
 
             ClearState();
+            DisposeGame();
             MemoryUtility.ClearAllMapsAndWorld();
 
             LoadPatch.gameToLoad = gameData;
@@ -143,6 +144,25 @@ namespace Multiplayer.Client
                 SavedGameLoaderNow.LoadGameFromSaveFileNow(null);
 
             DeepProfiler.End();
+        }
+
+        // Map and world meshes are only freed by Dispose, never by the garbage collector.
+        private static void DisposeGame()
+        {
+            try
+            {
+                Current.Game?.Dispose();
+            }
+            catch (System.Exception e)
+            {
+                Log.Error($"Couldn't free the previous game: {e}");
+            }
+        }
+
+        public static void QueueDisposeGame()
+        {
+            if (Current.Game != null)
+                LongEventHandler.QueueLongEvent(DisposeGame, "MpLoading", false, null);
         }
 
         private static void LoadWithDeferredCallbacks()
