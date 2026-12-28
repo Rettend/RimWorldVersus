@@ -225,8 +225,12 @@ namespace Multiplayer.Client
         }
 
         // forbiddenInt holds whichever colony changed it last, so it can't be carried along as is.
-        internal static bool ForbiddenForEveryone(Thing thing) =>
-            !thing.Map.MpComp().customFactionData.Values.Any(data => data.unforbidden.Contains(thing));
+        internal static bool ForbiddenForEveryone(Thing thing)
+        {
+            foreach (var data in thing.Map.MpComp().Permissions)
+                if (data.unforbidden.Contains(thing)) return false;
+            return true;
+        }
     }
 
     [HarmonyPatch(typeof(CompForbiddable), nameof(CompForbiddable.PostSplitOff))]

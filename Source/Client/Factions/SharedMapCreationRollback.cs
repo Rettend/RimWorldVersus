@@ -145,6 +145,7 @@ sealed class SharedMapCreationRollback
                 existingMap.MpComp().factionData.Remove(id);
             foreach (int id in existingMap.MpComp().customFactionData.Keys.Where(id => !customData[existingMap].Contains(id)).ToList())
                 existingMap.MpComp().customFactionData.Remove(id);
+            existingMap.MpComp().InvalidateResidents();
         }
         foreach (var ideo in Find.IdeoManager.IdeosListForReading.Where(i => !ideos.Contains(i)).ToList())
         {

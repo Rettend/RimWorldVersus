@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using RimWorld;
@@ -12,10 +13,6 @@ static class AlliedItems
     {
         if (!PlayerRelations.Active || map.MpComp() is not { } comp) return;
         AlliedStorage.Initialize(comp);
-        if (comp.sharedItemsInitialized) return;
-        foreach (var (a, b) in PlayerRelations.Pairs())
-            if (PlayerRelations.Allied(a, b)) Change(map, a, b, true);
-        comp.sharedItemsInitialized = true;
     }
 
     internal static bool Set(Map map, Thing thing, bool allowed)
@@ -40,51 +37,63 @@ static class AlliedItems
         return changed;
     }
 
-    internal static void Change(Faction a, Faction b, bool allied)
+    internal static void Arrived(List<AllianceGroups.Change> changes)
     {
+        if (changes == null) return;
+        Apply(changes);
+        foreach (var change in changes)
+            if (change.Before == FactionRelationKind.Ally)
+                foreach (var map in Find.Maps)
+                    AlliedJobs.Stop(map, Find.FactionManager.GetById(change.A), Find.FactionManager.GetById(change.B));
+    }
+
+    internal static void Apply(List<AllianceGroups.Change> changes)
+    {
+        if (changes == null || !changes.Exists(c => c.Before == FactionRelationKind.Ally || c.After == FactionRelationKind.Ally))
+            return;
         foreach (var map in Find.Maps)
         {
-            AlliedStorage.Initialize(map.MpComp());
-            Change(map, a, b, allied);
-            if (!allied) AlliedJobs.Stop(map, a, b);
+            var comp = map.MpComp();
+            AlliedStorage.Initialize(comp);
+            var items = map.listerThings.AllThings.Where(t => t.def.category == ThingCategory.Item)
+                .OrderBy(t => t.thingIDNumber).ToList();
+            foreach (var data in comp.Residents)
+            {
+                if (data.permissions == null || !changes.Exists(c => (c.A == data.factionId || c.B == data.factionId) &&
+                    (c.Before == FactionRelationKind.Ally || c.After == FactionRelationKind.Ally))) continue;
+                using var scope = new FactionMapScope(map, data.colony);
+                foreach (var assembler in map.listerBuildings.allBuildingsColonist)
+                    if (assembler is Building_GeneAssembler && assembler.Faction == data.colony)
+                        assembler.TryGetComp<CompAffectedByFacilities>()?.Notify_ThingChanged();
+                var former = new HashSet<int>();
+                foreach (var change in changes)
+                    if (change.Before == FactionRelationKind.Ally)
+                    {
+                        if (change.A == data.factionId) former.Add(change.B);
+                        if (change.B == data.factionId) former.Add(change.A);
+                    }
+                foreach (var item in items)
+                {
+                    bool changed = Reconcile(data, item, former, comp.Residents);
+                    map.listerHaulables.Check(item);
+                    map.listerMergeables.Check(item);
+                    if (changed) (item as ThingWithComps)?.compForbiddable?.UpdateOverlayHandle();
+                }
+            }
         }
     }
 
-    static void Change(Map map, Faction a, Faction b, bool allied)
+    static bool Reconcile(FactionMapData data, Thing item, HashSet<int> former, FactionMapData[] residents)
     {
-        var comp = map.MpComp();
-        if (!comp.customFactionData.TryGetValue(a.loadID, out var first) ||
-            !comp.customFactionData.TryGetValue(b.loadID, out var second)) return;
-
-        var items = map.listerThings.AllThings.Where(t => t.def.category == ThingCategory.Item)
-            .OrderBy(t => t.thingIDNumber).ToList();
-        Update(first, second, b);
-        Update(second, first, a);
-
-        bool StillShared(Thing item, Faction faction)
+        var access = data.permissions;
+        int owner = former.Count == 0 ? -1 : LooseItemWealth.Owner(item.Position, residents);
+        bool shared = false;
+        foreach (var ally in data.allies)
         {
-            foreach (var relation in faction.relations)
-                if (relation.kind == FactionRelationKind.Ally && PlayerRelations.Pair(faction, relation.other) &&
-                    comp.customFactionData.TryGetValue(relation.other.loadID, out var other) && other.CanShare(item))
-                    return true;
-            return false;
+            if (owner == ally.factionId) return access.Toggle(item, true, true);
+            shared |= ally.permissions.CanShare(item);
         }
-
-        void Update(CustomFactionMapData source, CustomFactionMapData data, Faction faction)
-        {
-            using var scope = new FactionMapScope(map, faction);
-            foreach (var item in items)
-            {
-                bool changed = allied
-                    ? source.unforbidden.Contains(item) && data.SetAllowed(item, true, true)
-                    : data.Separate(item, LooseItemWealth.Owner(item.Position, comp.Residents),
-                        source.factionId, StillShared(item, faction));
-                map.listerHaulables.Check(item);
-                map.listerMergeables.Check(item);
-                if (!changed) continue;
-                (item as ThingWithComps)?.compForbiddable?.UpdateOverlayHandle();
-            }
-        }
+        return access.Separate(item, owner, former.Contains(owner), shared);
     }
 
     static void Notify(Thing item, bool allowed)

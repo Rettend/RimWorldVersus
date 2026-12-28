@@ -123,6 +123,7 @@ public static class SharedMapFactionArrival
         var previousScenario = Current.Game.Scenario;
         var placeholder = Find.FactionManager.AllFactions.First(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction);
         var rollback = new SharedMapCreationRollback(map);
+        List<AllianceGroups.Change> changes;
         int contextDepth = FactionContext.stack.Count;
         var commandFaction = Faction.OfPlayer;
         void RestoreCommandFaction()
@@ -236,7 +237,7 @@ public static class SharedMapFactionArrival
                 Current.Game.Scenario = previousScenario;
                 map.PopFaction();
             }
-            EstablishColony(faction, founder, relations);
+            changes = EstablishColony(faction, founder, relations);
             draft.RegisterXenotypes();
             creation?.Finish(faction);
         }
@@ -262,6 +263,7 @@ public static class SharedMapFactionArrival
             return;
         }
 
+        AlliedItems.Arrived(changes);
         if (TickPatch.currentExecutingCmdIssuedBySelf)
         {
             var session = Multiplayer.session;
@@ -286,7 +288,7 @@ public static class SharedMapFactionArrival
         }
     }
 
-    internal static void EstablishColony(Faction faction, ColonyOwner owner, int[] relations)
+    internal static List<AllianceGroups.Change> EstablishColony(Faction faction, ColonyOwner owner, int[] relations)
     {
         foreach (var loaded in Find.Maps)
         {
@@ -300,7 +302,7 @@ public static class SharedMapFactionArrival
         }
 
         var retired = ColonyOwnership.Instance.SetFounder(faction, owner);
-        PlayerRelations.Current.Establish(faction, retired, relations);
+        return PlayerRelations.Current.Establish(faction, retired, relations);
     }
 
     static System.Xml.XmlDocument ValidatePawns(byte[] draft, Scenario scenario)

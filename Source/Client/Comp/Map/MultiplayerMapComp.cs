@@ -19,7 +19,29 @@ namespace Multiplayer.Client
         public Map map;
 
         // SortedDictionary to ensure determinism
-        internal FactionMapData[] residents = [];
+        CustomFactionMapData[] permissions = [];
+        internal CustomFactionMapData[] Permissions
+        {
+            get
+            {
+                if (permissions.Length != customFactionData.Count)
+                {
+                    permissions = new CustomFactionMapData[customFactionData.Count];
+                    customFactionData.Values.CopyTo(permissions, 0);
+                }
+                return permissions;
+            }
+        }
+
+        internal void InvalidateResidents()
+        {
+            permissions = [];
+            residents = [];
+            selected = null;
+        }
+
+        internal FactionMapData selected;
+        FactionMapData[] residents = [];
         internal FactionMapData[] Residents
         {
             get
@@ -35,7 +57,6 @@ namespace Multiplayer.Client
 
         public SortedDictionary<int, FactionMapData> factionData = new();
         public SortedDictionary<int, CustomFactionMapData> customFactionData = new();
-        internal bool sharedItemsInitialized = true;
 
         public SessionManager sessionManager;
         public List<PersistentDialog> mapDialogs = new();
@@ -160,6 +181,7 @@ namespace Multiplayer.Client
 
         internal void SetFactionData(FactionMapData data)
         {
+            selected = data;
             map.designationManager = data.designationManager;
             map.areaManager = data.areaManager;
             map.zoneManager = data.zoneManager;
@@ -188,7 +210,7 @@ namespace Multiplayer.Client
 
         public void Notify_ThingDespawned(Thing t)
         {
-            foreach (var data in customFactionData.Values)
+            foreach (var data in Permissions)
                 data.SetAllowed(t, false);
         }
 
@@ -209,7 +231,6 @@ namespace Multiplayer.Client
 
             ExposeFactionData();
             ExposeCustomFactionData();
-            Scribe_Values.Look(ref sharedItemsInitialized, "sharedItemsInitialized");
 
             // Do not create empty ledgers (including with zero-value floor mods),
             // but retain saved attribution when such a mod is temporarily enabled.
@@ -244,7 +265,7 @@ namespace Multiplayer.Client
 
             if (Scribe.mode == LoadSaveMode.LoadingVars)
             {
-                factionData[currentFactionId] = FactionMapData.NewFromMap(map, currentFactionId);
+                selected = factionData[currentFactionId] = FactionMapData.NewFromMap(map, currentFactionId);
                 factionData[currentFactionId].ExposeModData();
                 // During deep load this comp is not in game.mapComps yet, so
                 // faction nodes cannot resolve it through map.MpComp().
@@ -265,6 +286,7 @@ namespace Multiplayer.Client
         {
             Scribe_Custom.LookValueDeep(ref customFactionData, "customFactionMapData", map);
             customFactionData ??= new SortedDictionary<int, CustomFactionMapData>();
+            permissions = [];
         }
 
         public void WriteSessionData(ByteWriter writer)

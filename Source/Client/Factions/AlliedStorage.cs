@@ -13,8 +13,9 @@ static class AlliedStorage
     internal static FactionMapData Current(Map map)
     {
         if (!PlayerRelations.Active || map?.MpComp() is not { } comp) return null;
+        if (comp.selected?.zoneManager == map.zoneManager) return comp.selected;
         foreach (var data in comp.Residents)
-            if (data.zoneManager == map.zoneManager) return data;
+            if (data.zoneManager == map.zoneManager) return comp.selected = data;
         return null;
     }
 
@@ -29,6 +30,7 @@ static class AlliedStorage
     internal static Faction Owner(object obj) => obj switch
     {
         Thing thing => thing.Faction,
+        ThingComp component => component.parent?.Faction,
         Zone zone => Owner(zone),
         _ => null
     };
@@ -41,21 +43,29 @@ static class AlliedStorage
         return null;
     }
 
-    static int Id(object obj) => obj is Zone z ? z.ID : ((Thing)obj).thingIDNumber;
+    static int Id(object obj) => obj switch
+    {
+        Zone zone => zone.ID,
+        Thing thing => thing.thingIDNumber,
+        ThingComp component => component.parent.thingIDNumber,
+        _ => 0
+    };
 
     internal static void Initialize(MultiplayerMapComp comp)
     {
-        comp.residents = [];
+        comp.InvalidateResidents();
         var residents = comp.Residents;
         foreach (var data in residents)
         {
             data.colony = Find.FactionManager.GetById(data.factionId);
             comp.customFactionData.TryGetValue(data.factionId, out data.permissions);
         }
+        if (!residents.Any(d => d.allies.Length > 0 || residents.Any(o => PlayerRelations.Allied(d.colony, o.colony))))
+            return;
         var destinations = residents.SelectMany(d => d.haulDestinationManager.allHaulDestinationsInOrder)
-            .Distinct().OrderBy(d => Owner(d)?.loadID).ThenBy(d => d is Zone).ThenBy(d => Id(d)).ToList();
+            .Distinct().ToList();
         var sources = residents.SelectMany(d => d.haulDestinationManager.allHaulSourcesInOrder)
-            .Distinct().OrderBy(d => Id(d)).ToList();
+            .Distinct().ToList();
         foreach (var data in residents)
         {
             if (!PlayerRelations.Player(data.colony)) continue;
@@ -84,16 +94,29 @@ static class AlliedStorage
                 foreach (var cell in group.parent.AllSlotCellsList())
                     Place(data, group, cell);
             using var scope = new FactionMapScope(comp.map, data.colony);
+            foreach (var group in manager.allGroupsInOrder)
+            {
+                manager.map.listerHaulables.RecalcAllInCells(group.CellsList);
+                manager.map.listerMergeables.Notify_SlotGroupChanged(group);
+            }
             manager.map.resourceCounter.UpdateResourceCounts();
             manager.map.listerHaulables.RecalculateAllInHaulSources(containers);
         }
     }
 
+    static int Compare(IStoreSettingsParent a, IStoreSettingsParent b)
+    {
+        int result = b.GetStoreSettings().Priority.CompareTo(a.GetStoreSettings().Priority);
+        if (result != 0) return result;
+        if ((a is Zone) != (b is Zone)) return a is Zone ? 1 : -1;
+        return Id(a).CompareTo(Id(b));
+    }
+
     static void Sort(HaulDestinationManager m)
     {
-        m.allHaulDestinationsInOrder.InsertionSort(HaulDestinationManager.CompareHaulDestinationPrioritiesDescending);
-        m.allHaulSourcesInOrder.InsertionSort(HaulDestinationManager.CompareHaulSourcePrioritiesDescending);
-        m.allGroupsInOrder.InsertionSort(HaulDestinationManager.CompareSlotGroupPrioritiesDescending);
+        m.allHaulDestinationsInOrder.InsertionSort(Compare);
+        m.allHaulSourcesInOrder.InsertionSort(Compare);
+        m.allGroupsInOrder.InsertionSort((a, b) => Compare(a.parent, b.parent));
     }
 
     internal static bool Prefer(int actor, int candidate, int current) =>
@@ -197,7 +220,9 @@ static class AlliedStorage
                 if (other != group && data.clipped.TryGetValue(other, out var list) &&
                     other.parent.AllSlotCellsList().Contains(c))
                 {
-                    if (!list.Contains(c)) list.Add(c);
+                    list.Clear();
+                    foreach (var cell in other.parent.AllSlotCellsList())
+                        if (cell == c || m.SlotGroupAt(cell) == other) list.Add(cell);
                     Place(data, other, c);
                 }
         }
@@ -233,7 +258,8 @@ static class AlliedStorage
     {
         static void Postfix(Map ___map)
         {
-            if (Current(___map) is not { } data) return;
+            if (Current(___map) is not { allies.Length: > 0 } data) return;
+            Sort(data.haulDestinationManager);
             foreach (var ally in data.allies) Sort(ally.haulDestinationManager);
         }
     }
@@ -257,6 +283,7 @@ static class AlliedStorage
     {
         static IEnumerable<MethodBase> TargetMethods()
         {
+            yield return AccessTools.PropertyGetter(typeof(ITab_Storage), nameof(ITab_Storage.IsVisible));
             yield return AccessTools.Method(typeof(StoreUtility), nameof(StoreUtility.StoragePriorityAtFor),
                 [typeof(IHaulDestination), typeof(Thing), typeof(bool)]);
             yield return AccessTools.Method(typeof(StoreUtility), nameof(StoreUtility.IsInValidBestStorage));
@@ -265,7 +292,8 @@ static class AlliedStorage
         }
 
         static Faction StorageFaction(Thing thing) =>
-            PlayerRelations.Allied(thing.Faction, Faction.OfPlayer) ? Faction.OfPlayer : thing.Faction;
+            thing is not Blueprint && PlayerRelations.Allied(thing.Faction, Faction.OfPlayer)
+                ? Faction.OfPlayer : thing.Faction;
 
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {

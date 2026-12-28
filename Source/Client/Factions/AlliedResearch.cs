@@ -42,13 +42,7 @@ internal static class AlliedResearch
 
     internal static List<Faction> Connected(Faction actor, List<Faction> players)
     {
-        var group = new List<Faction> { actor };
-        for (int i = 0; i < group.Count; i++)
-            foreach (var other in players)
-                if (!group.Contains(other) && PlayerRelations.Allied(group[i], other))
-                    group.Add(other);
-        group.Sort((a, b) => a.loadID.CompareTo(b.loadID));
-        return group;
+        return players.FindAll(other => actor == other || PlayerRelations.Allied(actor, other));
     }
 
     static List<Faction> Players() => Multiplayer.WorldComp.factionData.Keys
@@ -101,15 +95,16 @@ internal static class AlliedResearch
             project.prerequisites?.Exists(Missing) != true && project.hiddenPrerequisites?.Exists(Missing) != true;
     }
 
-    internal static void Merge(Faction start = null)
+    internal static void Merge(List<AllianceGroups.Change> changes)
     {
         var remaining = Players();
         var data = Multiplayer.WorldComp.factionData;
         while (remaining.Count > 0)
         {
-            var group = Connected(start ?? remaining[0], remaining);
+            var group = Connected(remaining[0], remaining);
             foreach (var member in group) remaining.Remove(member);
-            if (group.Count > 1)
+            if (group.Count > 1 && changes.Exists(change => change.After == FactionRelationKind.Ally &&
+                group.Exists(f => f.loadID == change.A)))
                 foreach (var project in DefDatabase<ResearchProjectDef>.AllDefsListForReading)
                 {
                     Amount best = default;
@@ -126,7 +121,6 @@ internal static class AlliedResearch
                     foreach (var member in group)
                         Apply(member, data[member.loadID].researchManager, project, best, false, completed);
                 }
-            if (start != null) return;
         }
     }
 

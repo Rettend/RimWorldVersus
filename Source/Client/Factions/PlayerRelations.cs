@@ -84,7 +84,7 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
         return true;
     }
 
-    internal void Establish(Faction actor, List<int> retired, int[] choices)
+    internal List<AllianceGroups.Change> Establish(Faction actor, List<int> retired, int[] choices)
     {
         var groups = Groups();
         foreach (var id in retired)
@@ -100,12 +100,14 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
                 selected.Add((choices[i], (FactionRelationKind)choices[i + 1]));
 
         var targets = groups.Arrive(actor.loadID, selected);
+        var changes = groups.Changes();
         Apply(groups, arrival: true);
         foreach (var id in targets)
         {
             offers.Propose(actor.loadID, id, FactionRelationKind.Ally);
             Propose(actor, Get(id), FactionRelationKind.Ally, groups);
         }
+        return changes;
     }
 
     void Update(Faction actor, Faction other, FactionRelationKind kind, Action action)
@@ -130,13 +132,14 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
             RelationOffers.Set(Get(change.A), Get(change.B), change.After);
         offers.Prune(groups, changes);
         if (loading || changes.Count == 0) return;
+        if (!arrival) AlliedItems.Apply(changes);
 
         foreach (var change in changes)
         {
             var a = Get(change.A);
             var b = Get(change.B);
-            if ((change.Before == FactionRelationKind.Ally) != (change.After == FactionRelationKind.Ally))
-                AlliedItems.Change(a, b, change.After == FactionRelationKind.Ally);
+            if (!arrival && change.Before == FactionRelationKind.Ally)
+                foreach (var map in Find.Maps) AlliedJobs.Stop(map, a, b);
             Refresh(a, b);
             // Colony creation can roll back, but lord transitions cannot.
             if (arrival) continue;
@@ -146,7 +149,7 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
                 React(map, b, a, change.Before);
             }
         }
-        if (changes.Exists(change => change.After == FactionRelationKind.Ally)) AlliedResearch.Merge();
+        if (changes.Exists(change => change.After == FactionRelationKind.Ally)) AlliedResearch.Merge(changes);
         Notify(changes, leaver);
     }
 

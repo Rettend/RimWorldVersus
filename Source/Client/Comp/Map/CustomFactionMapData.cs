@@ -30,12 +30,12 @@ public class CustomFactionMapData : IExposable
         return changed;
     }
 
-    internal bool Separate(Thing item, int owner, int formerAlly, bool stillShared)
+    internal bool Separate(Thing item, int owner, bool lostOwner, bool stillShared)
     {
         if (owner == factionId) return SetAllowed(item, true);
-        if (owner == formerAlly || !stillShared && borrowed.Contains(item))
-            return SetAllowed(item, false);
-        return false;
+        if (lostOwner) return SetAllowed(item, false);
+        if (stillShared) return SetAllowed(item, true, true);
+        return borrowed.Contains(item) && SetAllowed(item, false);
     }
 
     // Loading ctor
