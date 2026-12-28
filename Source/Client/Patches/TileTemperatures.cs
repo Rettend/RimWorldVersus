@@ -33,20 +33,11 @@ namespace Multiplayer.Client
             if (Multiplayer.InInterface && __instance != Multiplayer.WorldComp.uiTemperatures)
             {
                 __result = Multiplayer.WorldComp.uiTemperatures.RetrieveCachedData(tile);
+                __result.CheckCache();
                 return false;
             }
 
             return true;
-        }
-    }
-
-    [HarmonyPatch(typeof(TileTemperaturesComp), nameof(TileTemperaturesComp.WorldComponentTick))]
-    static class TileTemperaturesTick_Patch
-    {
-        static void Prefix(TileTemperaturesComp __instance)
-        {
-            if (Multiplayer.InInterface && __instance != Multiplayer.WorldComp.uiTemperatures)
-                Multiplayer.WorldComp.uiTemperatures.WorldComponentTick();
         }
     }
 
