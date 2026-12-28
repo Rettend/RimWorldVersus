@@ -33,7 +33,8 @@ internal static class ForcedRearmament
     }
 
     private static bool Available(Pawn pawn, Thing weapon) => pawn.Faction == RimWorld.Faction.OfPlayer &&
-        weapon is { Spawned: true } && weapon.Map == pawn.Map && ColonyStock.Available(weapon);
+        weapon is { Spawned: true } && weapon.Map == pawn.Map && ColonyStock.Available(weapon) &&
+        !AlliedStock.Protected(pawn, weapon);
 
     private static bool Equip(JobDriver __instance)
     {
