@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Reflection.Emit;
+using System.Linq;
 using HarmonyLib;
 using Multiplayer.API;
 using Multiplayer.Client.Factions;
@@ -14,7 +16,8 @@ internal static class NiceBills
 {
     private static FieldInfo table, recipe, material, style, refresh;
     private static MethodInfo dropIndex;
-    private static Type mechStats;
+    private static FieldInfo lastTable, naming;
+    private static MethodInfo selectBill, rename, isMech;
 
     internal static ModPatches Resolve(Assembly assembly)
     {
@@ -39,16 +42,43 @@ internal static class NiceBills
         dropIndex = plan.Method(drawer, "GetDropIndex", "static Int32(List`1,Vector2,Single)");
         plan.Add("NiceBillTab.ITab_Bills_FillTab_Patch", "Prefix", "static Boolean(ITab_Bills)", nameof(Begin), finalizer: nameof(End));
         plan.Add("NiceBillTab.StatMechanoidWorker", "GetMechStats", "static MechStats(ThingDef,ThingDef)", nameof(Preview));
-        mechStats = plan.targets[^1].method.ReturnType;
+        lastTable = assembly.GetType(drawer, true).GetField("LastSelTable") ?? throw new MissingFieldException("LastSelTable");
+        naming = assembly.GetType("NiceBillTab.Settings", true).GetField("EnableAutoNaming") ?? throw new MissingFieldException("EnableAutoNaming");
+        selectBill = plan.Method(drawer, "SelectBill", "static Void(Bill,Boolean)");
+        rename = plan.Method(drawer, "AutoRenameBill", "static Void(Bill)");
+        isMech = plan.Method("NiceBillTab.StatRequestWorker", "IsCraftableMechanoid", "static Boolean(ThingDef)");
+        plan.Add("NiceBillTab.RecipeSelection", "RefreshStatCache", "Void(ThingDef)", change: il =>
+            ModPatches.Replace(il, OpCodes.Call, "NiceBillTab.StatRequestWorker.IsCraftableMechanoid", 1,
+                HarmonyLib.AccessTools.Method(typeof(NiceBills), nameof(PreviewAmmo))));
+        plan.Add(utils, "FindClosestOnMap", "static Thing(ThingDef)", nameof(Closest));
+        plan.Add(utils, "FindClosestOnMap", "static Thing(ThingDef,IntVec3)", nameof(ClosestAt));
         return plan;
     }
 
-    private static bool Preview(ref object __result)
+    private static bool Preview() => Multiplayer.Client == null;
+
+    private static bool PreviewAmmo(ThingDef def) => Multiplayer.Client == null && (bool)isMech.Invoke(null, [def]);
+
+    private static bool Closest(ThingDef __0, ref Thing __result) =>
+        ClosestAt(__0, (lastTable.GetValue(null) as Building_WorkTable)?.Position ?? IntVec3.Invalid, ref __result);
+
+    private static bool ClosestAt(ThingDef __0, IntVec3 __1, ref Thing __result)
     {
-        if (Multiplayer.Client == null) return true;
-        // The original generates a real pawn to estimate DPS.
-        __result = Activator.CreateInstance(mechStats);
+        if (Multiplayer.Client == null || __0.thingClass == null || !typeof(Building_WorkTable).IsAssignableFrom(__0.thingClass)) return true;
+        if (lastTable.GetValue(null) is Building_WorkTable { Spawned: true } table)
+            __result = GenClosest.ClosestThing_Global(__1, table.Map.listerThings.ThingsOfDef(__0), 9999f,
+                t => Own(t as Building_WorkTable, Multiplayer.RealPlayerFaction));
         return false;
+    }
+
+    private static bool Warn(Building_WorkTable bench, RecipeDef def)
+    {
+        var pawns = bench.Map.mapPawns.FreeColonists.Where(p => p.Faction == bench.Faction);
+        if (ModsConfig.BiotechActive && def.mechanitorOnlyRecipe && !pawns.Any(MechanitorUtility.IsMechanitor))
+            Find.WindowStack.Add(new Dialog_MessageBox("RecipeRequiresMechanitor".Translate(def.LabelCap)));
+        else if (!pawns.Any(p => def.PawnSatisfiesSkillRequirements(p))) Bill.CreateNoPawnsWithSkillDialog(def);
+        else return false;
+        return true;
     }
 
     internal static void Begin(ref bool __state)
@@ -77,8 +107,10 @@ internal static class NiceBills
         var bench = (Building_WorkTable)table.GetValue(__0);
         var def = (RecipeDef)recipe.GetValue(__0);
         if (!CanAdd(bench, def, Multiplayer.RealPlayerFaction)) return false;
+        Warn(bench, def);
         var bill = def.MakeNewBill((Precept_ThingStyle)style.GetValue(__0));
         SetMaterial(bill, (ThingDef)material.GetValue(__0));
+        if ((bool)naming.GetValue(null)) rename.Invoke(null, [bill]);
         Add(bench, bill, -1);
         __result = true;
         return false;
@@ -89,6 +121,7 @@ internal static class NiceBills
         if (Multiplayer.Client == null) return true;
         if (Multiplayer.ShouldSync && __0 is Building_WorkTable bench && CanAdd(bench, __1, Multiplayer.RealPlayerFaction))
         {
+            if (Warn(bench, __1)) return false;
             var bill = __1.MakeNewBill();
             if (bill is Bill_Production prod && __1.products.Count > 0)
             {
@@ -114,7 +147,16 @@ internal static class NiceBills
         var stack = bench.BillStack;
         stack.AddBill(bill);
         if (index >= 0 && index < stack.Count) stack.Reorder(bill, index - stack.Count + 1);
+        if (!TickPatch.currentExecutingCmdIssuedBySelf) return;
         refresh.SetValue(null, true);
+        if (index >= 0) return;
+        Rand.PushState();
+        try
+        {
+            if (Find.Selector.SingleSelectedThing != bench) CameraJumper.TryJumpAndSelect(bench);
+            selectBill.Invoke(null, [bill, false]);
+        }
+        finally { Rand.PopState(); }
     }
 
     private static bool Drop(List<Bill> __0, Vector2 __1, float __2, int ___draggedBillIndex)
