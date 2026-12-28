@@ -27,6 +27,22 @@ internal static class ModMetadata
         CheckMod("BetterSliders", "3663410182/1.7/Assemblies/BetterSliders.dll");
         CheckMod("Yart", "3745434121/1.7/Assemblies/YART.dll");
         CheckMod("SearchAndDestroy", "3232242247/1.7/Assemblies/SearchAndDestroy.dll");
+        CheckMod("Numbers", "1414302321/1.6/Assemblies/Numbers.dll");
+        CheckMod("PartyCauses", "3504909699/1.7/Assemblies/MeaningfulParties.dll");
+        CheckMod("DiseaseHistory", "3659005144/Assemblies/DiseaseImmunityProgressTracker.dll");
+        CheckMod("SensibleBeds", "3328702448/1.6/Assemblies/SensibleBedOwnership.dll");
+        CheckMod("DefensivePositions", "3550360467/1.6/Assemblies/DefensivePositions.dll");
+        CheckMod("Pharmacist", "3527418098/1.7/Assemblies/PharmacistReprescribed.dll");
+        CheckMod("ForcedRearmament", "3232549170/1.7/Assemblies/Forced Rearmament.dll");
+        CheckMod("MealsOnWheels", "3538082807/1.7/Assemblies/Meals_On_Wheels.dll");
+        CheckMod("SettlementInventory", "2083067219/1.7/Assemblies/SettlementInventory.dll");
+        CheckMod("NiceInventory", "3609897594/1.7/Assemblies/NiceInventoryTab.dll");
+        CheckMod("NiceBillExpansion", "3721023311/1.7/Assemblies/NiceBillTabExpansion.dll");
+        CheckMod("NiceBills", "3520130671/1.7/Assemblies/NiceBillTab.dll");
+        CheckMod("OverWall", "3764198254/Assemblies/OverWallCoolerVent.dll");
+        CheckMod("InsideZone", "3721183728/Assemblies/InsideZone.dll");
+        CheckMod("GraphicChairs", "2982680251/1.6/Assemblies/DoubleGraphicLayer.dll");
+        CheckMod("ArchitectOptimizer", "3697920753/1.7/Assemblies/ArchitectMenuOptimizer.dll");
 
         void CheckMod(string name, string file)
         {
@@ -46,6 +62,14 @@ internal static class ModMetadata
                 }
                 catch (TargetInvocationException e) when (e.InnerException is InvalidOperationException error &&
                     error.Message.Contains("Unreviewed " + title)) { }
+            }
+            if (name == "Numbers")
+            {
+                var helper = mod.GetType("Numbers.Numbers", true).GetMethod("SodThisImOut", flags | BindingFlags.Public);
+                var call = new CodeInstruction(OpCodes.Callvirt, helper);
+                var fix = resolve.DeclaringType.GetMethod("FixCall", flags);
+                var patched = (IEnumerable<CodeInstruction>)fix.Invoke(null, [new[] { call }]);
+                if (patched.Single().opcode != OpCodes.Call) throw new Exception("Numbers pawn label call wasn't corrected");
             }
             var plan = resolve.Invoke(null, [mod]);
             if (name == "SearchAndDestroy") CheckSearchOrders(plan, resolve.DeclaringType);
