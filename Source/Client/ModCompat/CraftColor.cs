@@ -12,7 +12,7 @@ namespace Multiplayer.Client.ModCompat;
 
 internal static class CraftColor
 {
-    private static MethodInfo get, find, update, setStyle;
+    private static MethodInfo get, find, update, setStyle, afterLoad;
     private static ConstructorInfo constructor;
     private static FieldInfo bill, colorActive, styleActive, color, random, styles, currentStyle;
 
@@ -47,6 +47,9 @@ internal static class CraftColor
         update = plan.targets[^1].method;
         plan.Add(addition, "TriggerRandomColor", "Void()", nameof(Roll));
         plan.Add(addition, "SetBillAfterLoad", "Void(Bill_Production)", postfix: nameof(RestoreStyle));
+        afterLoad = plan.targets[^1].method;
+        plan.Add(addition, "CopyFrom", "Void(BillAddition)", postfix: nameof(CopyStyle));
+        plan.Native(typeof(BillStack), nameof(BillStack.AddBill), nameof(FinalizePaste));
         plan.Add(addition + "+RandomColorAccessor", "For", "Nullable`1(RandomType,BillAddition)",
             nameof(BeginPreview), finalizer: nameof(EndPreview));
         plan.Add(addition, "get_Update", "Boolean()", nameof(SinglePlayer));
@@ -60,6 +63,22 @@ internal static class CraftColor
     }
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
+
+    private static void CopyStyle(object __instance, object __0)
+    {
+        if (!SinglePlayer()) styleActive.SetValue(__instance, styleActive.GetValue(__0));
+    }
+
+    private static void FinalizePaste(BillStack __instance, Bill __0)
+    {
+        if (SinglePlayer() || !Multiplayer.ExecutingCmds || __0 is not Bill_Production production ||
+            __instance.billGiver is not Building_WorkTable bench ||
+            !NiceBills.Own(bench, TickPatch.currentExecutingCmdFaction)) return;
+        var addition = find.Invoke(null, [production]);
+        if (addition == null) return;
+        afterLoad.Invoke(addition, [production]);
+        update.Invoke(addition, null);
+    }
     private static bool Simulation() => SinglePlayer() || !Multiplayer.InInterface;
 
     private static void BeginPreview(ref bool __state)
