@@ -108,6 +108,28 @@ namespace Multiplayer.Client.Persistent
         }
     }
 
+    [HarmonyPatch(typeof(Dialog_FormCaravan), nameof(Dialog_FormCaravan.TrySend))]
+    static class CaptureCaravanOrder
+    {
+        static bool Prefix(Dialog_FormCaravan __instance)
+        {
+            if (!Multiplayer.InInterface || __instance is not CaravanFormingProxy dialog || dialog.request != null) return true;
+            if (dialog.Session is not { } session || LiveTransferables.Preview(session, dialog.transferables) is not { } rows)
+                return false;
+
+            // Vanilla's confirmation callback closes over this separate dialog, even if the draft changes.
+            var order = session.PrepareDummyDialog();
+            order.transferables = rows;
+            order.startingTile = dialog.startingTile;
+            order.destinationTile = dialog.destinationTile;
+            order.request = LiveTransferables.Snapshot(rows);
+            if (order.request == null) return false;
+            order.warnings = order.Warnings();
+            order.TrySend();
+            return false;
+        }
+    }
+
     [HarmonyPatch(typeof(Dialog_FormCaravan), nameof(Dialog_FormCaravan.TryFormAndSendCaravan))]
     static class TryFormAndSendCaravanPatch
     {
@@ -115,7 +137,8 @@ namespace Multiplayer.Client.Persistent
         {
             if (Multiplayer.InInterface && __instance is CaravanFormingProxy dialog)
             {
-                if (dialog.Session is { } session) session.Submit(session.transferables, session.TryFormAndSendCaravan);
+                if (dialog.Session is { } session && dialog.request != null && SyncFieldUtil.FlushSession(session))
+                    session.TryFormAndSendCaravan(dialog.request, dialog.warnings);
                 return false;
             }
 
@@ -145,7 +168,8 @@ namespace Multiplayer.Client.Persistent
         {
             if (Multiplayer.InInterface && __instance is CaravanFormingProxy dialog)
             {
-                if (dialog.Session is { } session) session.Submit(session.transferables, session.TryReformCaravan);
+                if (dialog.Session is { } session && dialog.request != null && SyncFieldUtil.FlushSession(session))
+                    session.TryReformCaravan(dialog.request, dialog.warnings);
                 return false;
             }
 

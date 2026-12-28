@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Multiplayer.API;
 using Multiplayer.Client.Persistent;
 using Multiplayer.Client.Factions;
@@ -90,7 +91,7 @@ namespace Multiplayer.Client
             return dialog;
         }
 
-        private CaravanFormingProxy PrepareDummyDialog()
+        internal CaravanFormingProxy PrepareDummyDialog()
         {
             var dialog = new CaravanFormingProxy(sessionId, map, reform, null, mapAboutToBeRemoved, meetingSpot)
             {
@@ -157,15 +158,17 @@ namespace Multiplayer.Client
         }
 
         [SyncMethod]
-        public void TryReformCaravan(int[] request)
+        public void TryReformCaravan(int[] request, int[] warnings)
         {
-            if (reform && CurrentDialog(request)?.TryReformCaravan() == true) Remove();
+            if (reform && CurrentDialog(request) is { } dialog && warnings != null &&
+                warnings.SequenceEqual(dialog.Warnings()) && dialog.TryReformCaravan()) Remove();
         }
 
         [SyncMethod]
-        public void TryFormAndSendCaravan(int[] request)
+        public void TryFormAndSendCaravan(int[] request, int[] warnings)
         {
-            if (!reform && CurrentDialog(request)?.TryFormAndSendCaravan() == true) Remove();
+            if (!reform && CurrentDialog(request) is { } dialog && warnings != null &&
+                warnings.SequenceEqual(dialog.Warnings()) && dialog.TryFormAndSendCaravan()) Remove();
         }
 
         [SyncMethod(debugOnly = true)]

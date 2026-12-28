@@ -107,7 +107,8 @@ namespace Multiplayer.Client
 
         private TransporterLoadingProxy CurrentDialog(int[] request)
         {
-            if (Available && LiveTransferables.Unchanged(request, transferables) && CanLoadGroup())
+            if (!LiveTransferables.Unchanged(request, transferables)) return null;
+            if (Available && CanLoadGroup())
             {
                 var dialog = new TransporterLoadingProxy(map, transporters);
                 dialog.CalculateAndRecacheTransferables();
@@ -125,15 +126,20 @@ namespace Multiplayer.Client
                     dialog.CountToTransferChanged();
                     return dialog;
                 }
+                LiveTransferables.Refresh(this, ref transferables, dialog.transferables);
+                uiDirty = true;
+                return null;
             }
             Remove();
             return null;
         }
 
         [SyncMethod]
-        public void TryAccept(int[] request)
+        public void TryAccept(int[] request, bool immobile)
         {
-            if (CurrentDialog(request)?.TryAccept() == true) Remove();
+            if (CurrentDialog(request) is { } dialog &&
+                dialog.ErrorsRequireConfirmation(TransferableUtility.GetPawnsFromTransferables(dialog.transferables)) == immobile &&
+                dialog.TryAccept()) Remove();
         }
 
         [SyncMethod(debugOnly = true)]

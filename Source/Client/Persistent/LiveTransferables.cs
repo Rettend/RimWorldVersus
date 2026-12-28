@@ -36,6 +36,21 @@ internal static class LiveTransferables
         return selection.ToArray();
     }
 
+    internal static List<TransferableOneWay> Preview(ISessionWithTransferables session, List<TransferableOneWay> rows)
+    {
+        if (!SyncFieldUtil.FlushSession(session)) return null;
+        var preview = new List<TransferableOneWay>(rows.Count);
+        foreach (var row in rows)
+        {
+            int count = new MpTransferableReference(session, row).EditedCount;
+            if (!row.HasAnyThing || count != row.ClampAmount(count)) return null;
+            var copy = new TransferableOneWay { things = row.things, interactive = row.interactive };
+            copy.ForceTo(count);
+            preview.Add(copy);
+        }
+        return preview;
+    }
+
     internal static void Submit(this ISessionWithTransferables session, List<TransferableOneWay> rows, Action<int[]> confirm)
     {
         if (SyncFieldUtil.FlushSession(session))

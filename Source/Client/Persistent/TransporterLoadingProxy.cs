@@ -8,6 +8,8 @@ namespace Multiplayer.Client
     public class TransporterLoadingProxy : Dialog_LoadTransporters, ISwitchToMap
     {
         public bool itemsReady;
+        internal int[] request;
+        internal bool immobile;
 
         public static TransporterLoadingProxy drawing;
 
