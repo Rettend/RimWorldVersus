@@ -19,6 +19,9 @@ internal static class PersonalDoors
         return plan;
     }
 
+    internal static bool IsDoorList(CompAssignableToPawn comp) =>
+        comp.GetType() == assignment && comp.parent is Building_Door { Spawned: true };
+
     private static bool Check(Building_Door __0, Pawn __1, ref bool __result)
     {
         if (Multiplayer.Client == null) return true;
