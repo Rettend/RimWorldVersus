@@ -7,12 +7,32 @@ using System.Reflection;
 using HarmonyLib;
 using Multiplayer.Client.Factions;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 
 namespace Multiplayer.Client.ModCompat;
 
 internal static class DefensivePositions
 {
+    private static bool advanced;
+    private static readonly ConditionalWeakTable<Gravship, Flight> flights = new();
+    private sealed class Flight { internal List<Entry> entries = new(); }
+
+    private sealed class Entry : IExposable
+    {
+        internal int id, owner;
+        internal List<IntVec3> slots = new();
+        internal List<int> keys = new();
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref id, "thing");
+            Scribe_Values.Look(ref owner, "owner");
+            Scribe_Collections.Look(ref slots, "slots", LookMode.Value);
+            Scribe_Collections.Look(ref keys, "keys", LookMode.Value);
+        }
+    }
+
     private static MethodInfo handler, setPosition, attach;
     private static FieldInfo positions, handlers, squads, members, number;
 
@@ -39,9 +59,12 @@ internal static class DefensivePositions
         plan.Add(squad, "ReassignSquadMembers", "Void(Int32,List`1)", nameof(Assign));
         plan.Add(squad, "ClearSquad", "Void(Int32)", nameof(Clear));
         plan.Add(squad, "TryFindSquad", "PawnSquad(Int32)", nameof(Lookup));
-        // The global transfer buffer assumes only one ship and one owner on the departing map.
-        plan.Add(root + "Gravship_Patch", "Insert_BeforeFlightPositionSave", "static Void(Gravship,Building_GravEngine)", nameof(SinglePlayer));
-        plan.Add(root + "GravshipPlacementUtility_Patch", "Insert_AfterFlightPositionRestore", "static Void(Gravship,IntVec3,Map)", nameof(SinglePlayer));
+        plan.Native(typeof(Gravship), nameof(Gravship.ExposeData), postfix: nameof(Expose));
+        plan.Add(map, "ScheduleAdvancedModeToggle", "Void()", nameof(Toggle));
+        plan.Add(root + "DefensivePositionsWorldComponent", "get_AdvancedModeEnabled", "Boolean()", nameof(Advanced));
+        plan.Add(root + "DefensivePositionsWorldComponent", "set_AdvancedModeEnabled", "Void(Boolean)", nameof(Preference));
+        plan.Add(root + "Gravship_Patch", "Insert_BeforeFlightPositionSave", "static Void(Gravship,Building_GravEngine)", nameof(Launch));
+        plan.Add(root + "GravshipPlacementUtility_Patch", "Insert_AfterFlightPositionRestore", "static Void(Gravship,IntVec3,Map)", nameof(Land));
         plan.Add(root + "DefensivePositionsWorldComponent", "ExposeData", "Void()", nameof(SinglePlayer));
         plan.sync = AccessTools.Method(typeof(DefensivePositions), nameof(Change));
         plan.Add(root + "JobDriver_DraftToPosition", "TryFindMannableGunAtPosition",
@@ -53,6 +76,97 @@ internal static class DefensivePositions
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
     private static bool Owned(Pawn_DraftController __0) => SinglePlayer() || __0.pawn.Faction == Multiplayer.RealPlayerFaction;
+
+    private static bool Toggle() => Preference(!advanced);
+
+    private static bool Preference(bool __0)
+    {
+        if (SinglePlayer()) return true;
+        advanced = __0;
+        return false;
+    }
+
+    private static bool Advanced(ref bool __result)
+    {
+        if (SinglePlayer()) return true;
+        __result = advanced;
+        return false;
+    }
+
+    private static void Expose(Gravship __instance)
+    {
+        if (SinglePlayer()) return;
+        var flight = flights.GetOrCreateValue(__instance);
+        Scribe_Collections.Look(ref flight.entries, "mpDefensivePositions", LookMode.Deep);
+        flight.entries ??= new();
+    }
+
+    private static bool Launch(Gravship __0, Building_GravEngine __1)
+    {
+        if (SinglePlayer()) return true;
+        var component = __1.Map.GetComponent(handler.DeclaringType);
+        var saved = (IDictionary)handlers.GetValue(component);
+        var groups = (IList)squads.GetValue(component);
+        var flight = flights.GetOrCreateValue(__0);
+        var floor = __1.ValidSubstructure;
+        foreach (var thing in __0.Things.Concat(__0.Pawns).Where(t => PlayerRelations.Player(t.Faction))
+                     .OrderBy(t => t.thingIDNumber))
+        {
+            var entry = new Entry { id = thing.thingIDNumber, owner = thing.Faction.loadID };
+            if (thing is Pawn pawn && saved[pawn] is { } data)
+            {
+                entry.slots = ((List<IntVec3>)positions.GetValue(data))
+                    .Select(c => floor.Contains(c) ? c - __0.originalPosition : IntVec3.Invalid).ToList();
+                saved.Remove(pawn);
+            }
+            foreach (var group in groups)
+            {
+                int key = (int)number.GetValue(group);
+                if (key / 10 == entry.owner && ((List<Thing>)members.GetValue(group)).Remove(thing))
+                    entry.keys.Add(key);
+            }
+            if (entry.keys.Count > 0 || entry.slots.Any(c => c.IsValid)) flight.entries.Add(entry);
+        }
+        return false;
+    }
+
+    private static bool Land(Gravship __0, IntVec3 __1, Map __2)
+    {
+        if (SinglePlayer()) return true;
+        if (!flights.TryGetValue(__0, out var flight)) return false;
+        var component = __2.GetComponent(handler.DeclaringType);
+        var groups = (IList)squads.GetValue(component);
+        var aboard = __0.Things.Concat(__0.Pawns).ToDictionary(t => t.thingIDNumber);
+        foreach (var entry in flight.entries)
+        {
+            if (!aboard.TryGetValue(entry.id, out var thing) || thing.Map != __2 ||
+                thing.Faction?.loadID != entry.owner || thing is Pawn { IsPrisoner: true }) continue;
+            if (thing is Pawn pawn && entry.slots.Count > 0)
+            {
+                var data = handler.Invoke(component, [pawn]);
+                foreach (var (cell, slot) in entry.slots.Select((c, i) => (c, i)))
+                {
+                    if (!cell.IsValid) continue;
+                    var dest = __1 + PrefabUtility.GetAdjustedLocalPosition(cell, __0.Rotation);
+                    if (dest.InBounds(__2)) setPosition.Invoke(data, [slot, dest]);
+                }
+            }
+            foreach (int key in entry.keys)
+            {
+                var squad = groups.Cast<object>().FirstOrDefault(s => (int)number.GetValue(s) == key);
+                if (squad == null)
+                {
+                    squad = Activator.CreateInstance(number.DeclaringType);
+                    number.SetValue(squad, key);
+                    groups.Add(squad);
+                }
+                var list = (List<Thing>)members.GetValue(squad);
+                if (!list.Contains(thing)) list.Add(thing);
+            }
+        }
+        flights.Remove(__0);
+        return false;
+    }
 
     private static bool Keep(Pawn ___owner, object __instance, ref bool __result)
     {
