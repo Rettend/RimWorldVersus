@@ -76,6 +76,7 @@ internal static class AllianceChecks
             if ((bool)useLetter.Invoke(null, [true]) || (bool)useLetter.Invoke(null, [false]))
                 throw new Exception("YART replaced the researcher's dialog");
             Console.WriteLine("ALLIES two- and three-member research groups, YART setting filter");
+            ColonyChecks.Orders(game, mp, world, a, b);
         }
         finally
         {

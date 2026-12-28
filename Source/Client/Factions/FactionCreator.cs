@@ -204,7 +204,7 @@ public static class FactionCreator
                 Current.Game.InitData = previousInit;
                 time.PostContext();
             }
-            AlliedItems.Arrived(changes);
+            PlayerRelations.Arrived(changes);
         }, "GeneratingMap", doAsynchronously: false, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
         creation.deferred = true;
     }

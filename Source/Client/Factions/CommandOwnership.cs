@@ -67,7 +67,7 @@ static class CommandOwnership
             if (path.Contains("/guest/")) return OwnsCaptive(pawn, actor);
             if (path.EndsWith("/playerSettings/medCare")) return Captivity.CanTreat(pawn, actor);
         }
-        if (target is Zone_Fishing && path is "targetCount" or "repeatCount" or "unpauseAtCount" or
+        if (target is Zone_Fishing && path[(path.LastIndexOf('/') + 1)..] is "targetCount" or "repeatCount" or "unpauseAtCount" or
             "pauseWhenSatisfied" or "repeatMode" or "targetPopulationPct") return CommandTarget.Shared(target, actor);
         return Allowed(target, actor) && CommandTarget.Allowed(target, actor);
     }

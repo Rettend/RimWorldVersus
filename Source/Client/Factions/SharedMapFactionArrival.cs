@@ -267,7 +267,7 @@ public static class SharedMapFactionArrival
             return;
         }
 
-        AlliedItems.Arrived(changes);
+        PlayerRelations.Arrived(changes);
         if (TickPatch.currentExecutingCmdIssuedBySelf)
         {
             var session = Multiplayer.session;

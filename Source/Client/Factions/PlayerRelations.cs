@@ -149,8 +149,20 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
                 React(map, b, a, change.Before);
             }
         }
-        if (changes.Exists(change => change.After == FactionRelationKind.Ally)) AlliedResearch.Merge(changes);
+        if (!arrival) MergeResearch(changes);
         Notify(changes, leaver);
+    }
+
+    internal static void Arrived(List<AllianceGroups.Change> changes)
+    {
+        if (changes == null) return;
+        MergeResearch(changes);
+        AlliedItems.Arrived(changes);
+    }
+
+    static void MergeResearch(List<AllianceGroups.Change> changes)
+    {
+        if (changes.Exists(change => change.After == FactionRelationKind.Ally)) AlliedResearch.Merge(changes);
     }
 
     internal static void Refresh(Faction actor, Faction other)
