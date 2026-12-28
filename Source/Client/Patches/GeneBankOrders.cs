@@ -23,8 +23,11 @@ static class GeneBankOrders
 
         curY += 28f;
         __instance.ListContainedGenepacks(inRect, bank, ref curY);
-        if (!bank.autoLoad) __instance.ListGenepacksToLoad(inRect, bank, ref curY);
-        __instance.ListGenepacksOnMap(inRect, bank, ref curY);
+        if (!bank.autoLoad)
+        {
+            __instance.ListGenepacksToLoad(inRect, bank, ref curY);
+            __instance.ListGenepacksOnMap(inRect, bank, ref curY);
+        }
         return false;
     }
 
