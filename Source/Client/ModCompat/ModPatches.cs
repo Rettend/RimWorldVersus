@@ -26,7 +26,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static void Init()
     {
-        Install("m00nl1ght.MapPreview", "Map Preview", "LunarLoader", MapPreview.Resolve);
+        Install("m00nl1ght.MapPreview", "Map Preview", "MapPreviewMod", MapPreview.Resolve);
         Install("TheLordDrake.RoomFood", "Room Food", "Room_Food", RoomFood.Resolve);
         Install("sarg.smartspeed", "Smart Speed", "SmartSpeed", SmartSpeed.Resolve);
         Install("mehni.numbers", "Numbers", "Numbers", Numbers.Resolve);

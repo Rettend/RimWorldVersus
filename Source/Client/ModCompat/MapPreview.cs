@@ -14,12 +14,9 @@ internal static class MapPreview
     private static FieldInfo worker;
     private static Thread stopping;
 
-    internal static ModPatches Resolve(Assembly loader)
+    internal static ModPatches Resolve(Assembly ui)
     {
-        // Lunar loads its components separately from RimWorld's mod assemblies.
-        var assemblies = AppDomain.CurrentDomain.GetAssemblies();
-        var ui = assemblies.Single(a => a.GetName().Name == "MapPreviewMod");
-        var generator = assemblies.Single(a => a.GetName().Name == "MapPreview")
+        var generator = AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "MapPreview")
             .GetType("MapPreview.MapPreviewGenerator", true);
         var plan = new ModPatches(ui, typeof(MapPreview));
         const string manager = "MapPreview.WorldInterfaceManager";
@@ -35,7 +32,8 @@ internal static class MapPreview
         return plan;
     }
 
-    private static bool Allowed() => Multiplayer.session == null && Multiplayer.LocalServer == null && Multiplayer.game == null;
+    private static bool Allowed() => Multiplayer.session == null && Multiplayer.LocalServer == null &&
+        Multiplayer.game == null && stopping?.IsAlive != true;
 
     internal static bool StopWorker()
     {
