@@ -55,7 +55,7 @@ public class MapPortalSession : ExposableSession, ITickingSession, ISessionWithT
             Remove();
     }
 
-    public override bool IsCurrentlyPausing(Map map) => false;
+    public override bool IsCurrentlyPausing(Map map) => map == Map;
 
     public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
     {

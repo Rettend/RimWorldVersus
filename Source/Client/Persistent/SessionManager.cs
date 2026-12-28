@@ -136,7 +136,6 @@ public class SessionManager : IHasSessionData, ISessionManager
                 CaravanSplittingSession split => split.Caravan?.Faction,
                 GrowthMomentSession growth => growth.Owner,
                 RitualSession ritual => ritual.owner,
-                PsychicRitualSession psychic => psychic.owner,
                 _ => null
             };
             if (owner == null)

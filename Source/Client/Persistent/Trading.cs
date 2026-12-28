@@ -341,7 +341,7 @@ namespace Multiplayer.Client
             finally { SetTradeSession(null); }
         }
 
-        public override bool IsCurrentlyPausing(Map map) => false;
+        public override bool IsCurrentlyPausing(Map map) => trader is Caravan && map == Map;
 
         public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
         {

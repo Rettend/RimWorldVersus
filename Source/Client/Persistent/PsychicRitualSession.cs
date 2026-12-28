@@ -1,4 +1,3 @@
-using System.Linq;
 using Multiplayer.API;
 using RimWorld;
 using Verse;
@@ -6,7 +5,7 @@ using Verse.AI.Group;
 
 namespace Multiplayer.Client.Persistent;
 
-public class PsychicRitualSession : SemiPersistentSession, ISessionWithCreationRestrictions, ITickingSession
+public class PsychicRitualSession : SemiPersistentSession, ISessionWithCreationRestrictions
 {
     public Map map;
     public Faction owner;
@@ -74,47 +73,11 @@ public class PsychicRitualSession : SemiPersistentSession, ISessionWithCreationR
         map.MpComp().sessionManager.RemoveSession(this);
     }
 
-    private bool Available()
-    {
-        var target = assignments?.Target.Thing;
-        return target is { Spawned: true } && target.Map == map &&
-            (!Factions.PlayerRelations.Active || Factions.CommandTarget.Allowed(target, owner)) &&
-            target.TryGetComp<CompPsychicRitualSpot>()?.GetLord() == null &&
-            candidatePool?.AllCandidatePawns.All(p => p is { Spawned: true, Dead: false } && p.Map == map) == true;
-    }
-
-    public void Tick()
-    {
-        if (!Available()) Remove();
-    }
-
-    private PsychicRitualRoleAssignments Revalidate()
-    {
-        if (!Available() || !Find.PsychicRitualManager.CanInvoke(ritual, map) ||
-            !ritual.IsValidTarget(assignments.Target, out _) ||
-            assignments.Target.Thing.TryGetComp<CompPsychicRitualSpot>()?.Obstructed == true) return null;
-
-        var pool = ritual.FindCandidatePool();
-        var current = ritual.BuildRoleAssignments(assignments.Target);
-        foreach (var pair in assignments.RoleAssignments)
-            foreach (var pawn in pair.Value)
-                if (pawn?.Spawned != true || pawn.Map != map || pawn.Dead ||
-                    !pool.AllCandidatePawns.Contains(pawn) || pool.NonAssignablePawns.Contains(pawn) ||
-                    Factions.PlayerRelations.Active && !Factions.SendablePawns.Allowed(pawn, owner) ||
-                    !current.TryAssign(pawn, pair.Key, out _)) return null;
-
-        using (Rand.Block(Gen.HashCombineInt(SessionId, map.uniqueID)))
-            ritual.InitializeCast(map);
-        return current.BlockingIssues().Any() || ritual.BlockingIssues(current, map).Any() ? null : current;
-    }
-
     [SyncMethod]
     public void Start()
     {
-        var current = Revalidate();
         Remove();
-        if (current == null) return;
-        ritual.MakeNewLord(current);
+        ritual.MakeNewLord(assignments);
         Find.PsychicRitualManager.RegisterCooldown(ritual);
     }
 
@@ -145,7 +108,7 @@ public class PsychicRitualSession : SemiPersistentSession, ISessionWithCreationR
         assignments.session = this;
     }
 
-    public override bool IsCurrentlyPausing(Map map) => false;
+    public override bool IsCurrentlyPausing(Map map) => map == this.map;
 
     public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
     {
