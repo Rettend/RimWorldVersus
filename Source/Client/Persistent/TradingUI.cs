@@ -47,7 +47,7 @@ namespace Multiplayer.Client
                 tabs.Add(new TabRecord(trading[i].Label, () => selectedTab = j, () => selectedTab == j));
             }
 
-            if (selectedTab == -1 && trading.Count > 0)
+            if ((selectedTab < 0 || selectedTab >= trading.Count) && trading.Count > 0)
                 selectedTab = 0;
 
             if (selectedTab == -1 || tabs.Count == 0)
@@ -439,9 +439,9 @@ namespace Multiplayer.Client
         static void Prefix(ref bool __state)
         {
             TradingWindow trading = Find.WindowStack.WindowOfType<TradingWindow>();
-            if (trading != null)
+            if (trading != null && Multiplayer.WorldComp.trading.ElementAtOrDefault(trading.selectedTab) is { } session)
             {
-                MpTradeSession.SetTradeSession(Multiplayer.WorldComp.trading[trading.selectedTab]);
+                MpTradeSession.SetTradeSession(session);
                 __state = true;
             }
         }
@@ -458,14 +458,17 @@ namespace Multiplayer.Client
     [HarmonyPatch(typeof(Tradeable), nameof(Tradeable.GetPriceTooltip))]
     static class GetPriceTooltipPatch
     {
-        static bool Prefix(ref bool __state, ref string __result)
+        static bool Prefix(Tradeable __instance, ref bool __state, ref string __result)
         {
+            if (Multiplayer.Client == null) return true;
             TradingWindow trading = Find.WindowStack.WindowOfType<TradingWindow>();
-            if (trading == null || Multiplayer.WorldComp.trading[trading.selectedTab] == null) {
+            if (trading == null || Multiplayer.WorldComp.trading.ElementAtOrDefault(trading.selectedTab) is not { } session ||
+                !session.deal.tradeables.Contains(__instance))
+            {
                 __result = "";
                 return false;
             }
-            MpTradeSession.SetTradeSession(Multiplayer.WorldComp.trading[trading.selectedTab]);
+            MpTradeSession.SetTradeSession(session);
             __state = true;
             return true;
         }

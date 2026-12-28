@@ -9,24 +9,26 @@ namespace Multiplayer.Client.Persistent;
 
 internal static class LiveTransferables
 {
+    internal static bool Append(List<int> selection, List<Thing> things, int left)
+    {
+        if (left <= 0) return left == 0;
+        foreach (var thing in things)
+        {
+            if (thing.DestroyedOrNull() || thing.stackCount <= 0) return false;
+            int take = Math.Min(thing.stackCount, left);
+            selection.Add(thing.thingIDNumber);
+            selection.Add(take);
+            left -= take;
+            if (left == 0) return true;
+        }
+        return false;
+    }
+
     internal static int[] Snapshot(List<TransferableOneWay> rows)
     {
         var selection = new List<int>();
         foreach (var row in rows)
-        {
-            int left = row.CountToTransfer;
-            if (left == 0) continue;
-            foreach (var thing in row.things)
-            {
-                if (thing.DestroyedOrNull() || thing.stackCount <= 0) return null;
-                int take = Math.Min(thing.stackCount, left);
-                selection.Add(thing.thingIDNumber);
-                selection.Add(take);
-                left -= take;
-                if (left == 0) break;
-            }
-            if (left != 0) return null;
-        }
+            if (!Append(selection, row.things, row.CountToTransfer)) return null;
         return selection.ToArray();
     }
 

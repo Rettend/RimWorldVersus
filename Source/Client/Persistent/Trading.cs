@@ -138,6 +138,13 @@ namespace Multiplayer.Client
             pawn.Spawned && (pawn.needs?.food?.Starving == true || pawn.needs?.rest?.CurCategory == RestCategory.Exhausted ||
                              pawn.Position.GetDangerFor(pawn, pawn.Map) == Danger.Deadly);
 
+        private static bool Leaving(Pawn pawn)
+        {
+            var lord = pawn.GetLord();
+            return lord?.CurLordToil is LordToil_ExitMap or LordToil_ExitMapAndEscortCarriers or LordToil_ExitMapTraderFighting ||
+                lord?.LordJob is LordJob_VisitColony visit && visit.exitSubgraph?.lordToils.Contains(lord.CurLordToil) == true;
+        }
+
         public bool ShouldCancel()
         {
             if (!IsSessionValid || Interrupted(playerNegotiator) || playerNegotiator.Faction != owner ||
@@ -155,7 +162,7 @@ namespace Multiplayer.Client
                 return true;
 
             if (trader is Pawn pawn)
-                return Interrupted(pawn) || !Waiting(pawn, traderWait) || pawn.Map != Map ||
+                return Interrupted(pawn) || Leaving(pawn) || !Waiting(pawn, traderWait) || pawn.Map != Map ||
                     pawn.Position.DistanceToSquared(playerNegotiator.Position) > 4;
 
             if (trader is TradeShip ship && (ship.Map != Map || !Map.passingShipManager.passingShips.Contains(ship) || console == null))
@@ -179,7 +186,7 @@ namespace Multiplayer.Client
             {
                 SetTradeSession(this);
                 deal.Recache();
-                if (quote == null || !quote.SequenceEqual(deal.Quote())) return;
+                if (quote == null || deal.Quote() is not { } current || !quote.SequenceEqual(current)) return;
                 if (deal.TryExecute(out bool traded))
                 {
                     if (traded) playerNegotiator.GetCaravan()?.RecacheInventory();
@@ -402,9 +409,15 @@ namespace Multiplayer.Client
                 foreach (var thing in source)
                 {
                     if (thing == null || !rows.TryGetValue(thing, out var row)) continue;
-                    if (!(old.CountToTransferToSource > 0 ? row.thingsTrader : row.thingsColony).Contains(thing)) continue;
+                    var current = old.CountToTransferToSource > 0 ? row.thingsTrader : row.thingsColony;
+                    if (!current.Contains(thing)) continue;
                     if (row.Interactive && row.TraderWillTrade && row.CountToTransfer == 0)
-                        row.ForceTo(row.ClampAmount(old.CountToTransfer));
+                    {
+                        int count = row.ClampAmount(old.CountToTransfer);
+                        if (row is Tradeable_Pawn && !source.Take(System.Math.Abs(count)).SequenceEqual(current.Take(System.Math.Abs(count))))
+                            break;
+                        row.ForceTo(count);
+                    }
                     break;
                 }
             }
@@ -447,9 +460,11 @@ namespace Multiplayer.Client
             foreach (var row in tradeables)
             {
                 if (row.CountToTransfer == 0 || !row.Interactive) continue;
-                var thing = row.CountToTransferToSource > 0 ? row.FirstThingTrader : row.FirstThingColony;
-                quote.Add(thing?.thingIDNumber ?? -1);
+                var buying = row.CountToTransferToSource > 0;
+                var source = buying ? row.thingsTrader : row.thingsColony;
                 quote.Add(row.CountToTransfer);
+                if (!Persistent.LiveTransferables.Append(quote, source,
+                        buying ? row.CountToTransferToSource : row.CountToTransferToDestination)) return null;
             }
             return quote.ToArray();
         }
@@ -462,7 +477,8 @@ namespace Multiplayer.Client
             Scribe_Deep.Look(ref permanentSilver, "permanentSilver");
             if (Scribe.mode == LoadSaveMode.Saving)
             {
-                tradeables.RemoveAll(t => t.IsThing && t.thingsColony.All(x => x.Destroyed) && t.thingsTrader.All(x => x.Destroyed));
+                if (tradeables.RemoveAll(t => t.IsThing && t.thingsColony.All(x => x.Destroyed) && t.thingsTrader.All(x => x.Destroyed)) > 0)
+                    Persistent.MpTransferableReference.Discard(session, t => !tradeables.Contains(t));
                 uiShouldReset = UIShouldReset.Full;
             }
             Scribe_Collections.Look(ref tradeables, "tradeables", LookMode.Deep);
