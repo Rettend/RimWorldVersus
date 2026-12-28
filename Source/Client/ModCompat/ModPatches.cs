@@ -38,6 +38,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         Install("linnun.bettersliders", "BetterSliders Continued", "BetterSliders", BetterSliders.Resolve);
         Install("seohyeon.yart", "Yet Another Research Tree", "YART", Yart.Prepare);
         Install("memegoddess.searchanddestroy", "Search and Destroy (Continued)", "SearchAndDestroy", SearchAndDestroy.Resolve);
+        Install("rabiosus.minesight", "Mine Sight", "MineSight", MineSight.Resolve);
         Install("AndrewRaphaelLukasik.AllowDeadAnimals", "Allow Dead Animals", "AllowDeadAnimals", DeadAnimals.Resolve);
         Install("lebek.insidezone", "Inside Zone", "InsideZone", InsideZone.Resolve);
         Install("sicafe.chair.overhaul", "Graphic Chair Overhaul 2", "DoubleGraphicLayer", GraphicChairs.Resolve);
