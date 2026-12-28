@@ -570,12 +570,12 @@ namespace Multiplayer.Client
             if (Multiplayer.ExecutingCmds || Multiplayer.Ticking)
             {
                 bool requested = playerNegotiator.CurJob?.loadID == SyncMethods.tradeJobStartedByMe ||
-                    trader is Settlement && TickPatch.currentExecutingCmdIssuedBySelf;
+                    (trader is Settlement or Caravan) && TickPatch.currentExecutingCmdIssuedBySelf;
                 if (requested) SyncMethods.tradeJobStartedByMe = -1;
                 var trade = MpTradeSession.TryCreate(trader, playerNegotiator, giftsOnly);
                 if (requested && trade == null)
                     MpTradeSession.ShowBusy();
-                else if (trade != null && (requested && playerNegotiator.Map == Find.CurrentMap ||
+                else if (trade != null && (requested && (trader is Caravan || playerNegotiator.Map == Find.CurrentMap) ||
                     trader is Settlement && Find.World.renderer.wantedMode == WorldRenderMode.Planet &&
                     playerNegotiator.Faction == Multiplayer.RealPlayerFaction))
                     trade.OpenWindow();

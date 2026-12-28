@@ -37,6 +37,26 @@ namespace Multiplayer.Client.Patches
         }
     }
 
+    [HarmonyPatch(typeof(WorldComponent_LocationGenerator), nameof(WorldComponent_LocationGenerator.WorldComponentTick))]
+    static class LocationGenerationInterval
+    {
+        static int LayerHash(PlanetLayer layer) => Multiplayer.Client == null ? layer.GetHashCode() : layer.LayerID;
+
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) =>
+            instructions.MethodReplacer(AccessTools.Method(typeof(object), nameof(GetHashCode)),
+                AccessTools.Method(typeof(LocationGenerationInterval), nameof(LayerHash)));
+    }
+
+    [HarmonyPatch(typeof(RoomContents_NarrowHalls), "GetPathwayList")]
+    static class NarrowHallsPathways
+    {
+        static int RoomKey(LayoutRoom room) => Multiplayer.Client == null ? room.GetHashCode() : room.loadId;
+
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) =>
+            instructions.MethodReplacer(AccessTools.Method(typeof(object), nameof(GetHashCode)),
+                AccessTools.Method(typeof(NarrowHallsPathways), nameof(RoomKey)));
+    }
+
     [HarmonyPatch(typeof(GlowGrid), MethodType.Constructor, typeof(Map))]
     static class GlowGridCtorPatch
     {

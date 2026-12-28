@@ -428,60 +428,6 @@ namespace Multiplayer.Client
         }
     }
 
-    [HarmonyPatch(typeof(DiaOption), nameof(DiaOption.Activate))]
-    static class NodeTreeDialogSync
-    {
-        static bool Prefix(DiaOption __instance)
-        {
-            if (Multiplayer.session == null || !SyncUtil.isDialogNodeTreeOpen || !(__instance.dialog is Dialog_NodeTree dialog))
-            {
-                SyncUtil.isDialogNodeTreeOpen = false;
-                return true;
-            }
-
-            // Get the current node, find the index of the option on it, and call a (synced) method
-            var currentNode = dialog.curNode;
-            int index = currentNode.options.FindIndex(x => x == __instance);
-            if (index >= 0)
-                SyncDialogOptionByIndex(index);
-
-            return false;
-        }
-
-        [SyncMethod]
-        internal static void SyncDialogOptionByIndex(int position)
-        {
-
-            // Make sure we have the correct dialog and data
-            if (position >= 0)
-            {
-                var dialog = Find.WindowStack.WindowOfType<Dialog_NodeTree>();
-
-                if (dialog != null && position < dialog.curNode.options.Count)
-                {
-                    SyncUtil.isDialogNodeTreeOpen = false; // Prevents infinite loop, otherwise PreSyncDialog would call this method over and over again
-                    var option = dialog.curNode.options[position]; // Get the correct DiaOption
-                    option.Activate(); // Call the Activate method to actually "press" the button
-
-                    if (!option.resolveTree) SyncUtil.isDialogNodeTreeOpen = true; // In case dialog is still open, we mark it as such
-
-                    // Try opening the trading menu if the picked option was supposed to do so (caravan meeting, trading option)
-                    if (Multiplayer.Client != null)
-                        Multiplayer.WorldComp.trading.FirstOrDefault(t => t.Visible && t.trader is Caravan)?.OpenWindow();
-                }
-                else SyncUtil.isDialogNodeTreeOpen = false;
-            }
-            else SyncUtil.isDialogNodeTreeOpen = false;
-        }
-    }
-
-    [HarmonyPatch(typeof(Dialog_NodeTree), nameof(Dialog_NodeTree.PostClose))]
-    static class NodeTreeDialogMarkClosed
-    {
-        // Set the dialog as closed in here as well just in case
-        static void Prefix() => SyncUtil.isDialogNodeTreeOpen = false;
-    }
-
     [HarmonyPatch]
     static class SetGodModePatch
     {

@@ -98,6 +98,30 @@ internal static partial class DialogSessions
 
     static bool SkipPatch() => false;
 
+    static bool ShowEncounter(object __instance, object __0)
+    {
+        ((IList)Get(__instance, "windows")).Add(__0);
+        return false;
+    }
+
+    // Only the pawn's load ID and ownership are needed for the real ThingOwner cross-references.
+    static object encounterPawnDef;
+    static bool ExposeEncounterPawn(object __instance)
+    {
+        Set(__instance, "def", encounterPawnDef);
+        Set(__instance, "thingIDNumber", 113);
+        Set(__instance, "mapIndexOrState", (sbyte)-1);
+        return false;
+    }
+
+    static IEnumerable<CodeInstruction> NoBiotech(IEnumerable<CodeInstruction> instructions)
+    {
+        foreach (var instruction in instructions)
+            if (instruction.operand is MethodInfo { Name: "get_BiotechActive" })
+                yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Ldc_I4_0);
+            else yield return instruction;
+    }
+
     internal static void Check(Assembly game, Assembly mp, object caravan, object own, object rival, Harmony harmony)
     {
         Type G(string name) => game.GetType(name, true);
@@ -257,8 +281,204 @@ internal static partial class DialogSessions
         Require(sessions.Count == existing.Length && existing.All(sessions.Contains), "host cancels one split");
         Console.WriteLine("DIALOG parallel splits, vacancy and host cancellation");
 
+        CheckWorldObjects(game, mp, current);
         CheckSavedSessions(game, mp, map, caravan, own, rival, harmony);
         var handlers = RegisterCommands(mp, harmony);
+        var negotiator = New("Verse.Pawn");
+        Set(negotiator, "def", stackDef);
+        Set(negotiator, "thingIDNumber", 112);
+        Set(negotiator, "mapIndexOrState", (sbyte)-1);
+        var pawns = Activator.CreateInstance(G("Verse.ThingOwner`1").MakeGenericType(negotiator.GetType()), [caravan]);
+        Set(caravan, "pawns", pawns);
+        Set(negotiator, "holdingOwner", pawns);
+        Set(stack, "holdingOwner", Get(caravan, "pawns"));
+        encounterPawnDef = stackDef;
+        var generated = New("Verse.Pawn");
+        ExposeEncounterPawn(generated);
+        Set(Get(current, "worldInt"), "worldPawns", Activator.CreateInstance(G("RimWorld.Planet.WorldPawns")));
+        void CheckEncounter(bool meeting)
+        {
+            var def = New("RimWorld.IncidentDef");
+            var workerType = G("RimWorld.IncidentWorker_Caravan" + (meeting ? "Meeting" : "Demand"));
+            Set(def, "workerClass", workerType);
+            Set(def, "defName", workerType.Name);
+            var database = G("Verse.DefDatabase`1").MakeGenericType(def.GetType());
+            ((IDictionary)Static(database, "defsByName")).Add(workerType.Name, def);
+            var worker = Invoke(def, "get_Worker");
+            var closureType = workerType.GetNestedTypes(AccessTools.all).Single(t => t.GetField(meeting ? "metCaravan" : "demands") != null);
+            var closure = Activator.CreateInstance(closureType);
+            Set(closure, "<>4__this", worker);
+            Set(closure, "caravan", caravan);
+            if (meeting)
+            {
+                Set(closure, "bestPlayerNegotiator", negotiator);
+                Set(closure, "faction", rival);
+                var other = Activator.CreateInstance(G("RimWorld.Planet.Caravan"));
+                Set(other, "ID", 901);
+                Set(other, "storyState", null);
+                var caravanDef = Activator.CreateInstance(G("RimWorld.WorldObjectDef"));
+                Set(caravanDef, "defName", "FixtureCaravan");
+                ((IDictionary)Static(G("Verse.DefDatabase`1").MakeGenericType(caravanDef.GetType()), "defsByName"))
+                    .Add("FixtureCaravan", caravanDef);
+                Set(other, "def", caravanDef);
+                ((IList)Get(Get(other, "pawns"), "innerList")).Add(generated);
+                Set(closure, "metCaravan", other);
+            }
+            else
+            {
+                var demands = ListOf("Verse.ThingCount");
+                demands.Add(Activator.CreateInstance(G("Verse.ThingCount"), [stack, 2, true]));
+                Set(closure, "demands", demands);
+                var attackers = ListOf("Verse.Pawn");
+                attackers.Add(generated);
+                Set(closure, "attackers", attackers);
+            }
+
+            var node = Activator.CreateInstance(G("Verse.DiaNode"), [Activator.CreateInstance(G("Verse.TaggedString"), ["Encounter"])]);
+            var option = Activator.CreateInstance(G("Verse.DiaOption"), ["Choose"]);
+            var action = AccessTools.GetDeclaredMethods(closureType).First(m => m.Name.StartsWith("<TryExecuteWorker>") &&
+                m.ReturnType == typeof(void) && m.GetParameters().Length == 0);
+            Set(option, "action", action.CreateDelegate<Action>(closure));
+            Set(option, "resolveTree", !meeting);
+            ((IList)Get(node, "options")).Add(option);
+            var dialog = Activator.CreateInstance(G("RimWorld.Dialog_NodeTreeWithFactionInfo"), [node, rival, false, false, "Trade"]);
+            var parms = New("RimWorld.IncidentParms");
+            Set(parms, "target", caravan);
+            var ticking = AccessTools.Field(M("AsyncTime.AsyncWorldTimeComp"), "tickingWorld");
+            var dialogs = (IList)Get(world, "worldDialogs");
+            object[] source = [new[] { parms }, null];
+            ticking.SetValue(null, true);
+            Call("SyncUtil", "BeginDialog", source);
+            try { Require(!(bool)Call("CancelDialogNodeTree", "Prefix", dialog), "capture encounter before showing a window"); }
+            finally
+            {
+                Call("SyncUtil", "EndDialog", source[1]);
+                ticking.SetValue(null, false);
+            }
+            var saved = dialogs[0];
+            dialogs.Clear();
+            Set(saved, "ver", 3);
+            var restored = Reload(saved, [null], [own, rival, caravan, stack, negotiator]);
+            var window = Get(restored, "dialog");
+            var choice = ((IList)Get(Get(window, "curNode"), "options"))[0];
+            var bind = ((Action)Get(choice, "action")).Target;
+            Require(Get(restored, "owner") == own && Get(restored, "caravan") == caravan &&
+                (int)Get(restored, "id") == (int)Get(saved, "id") && (int)Get(restored, "ver") == 3 &&
+                Get(bind, "<>4__this") == worker && Get(bind, "caravan") == caravan && Get(choice, "dialog") == window,
+                "restored incident action and dialog identity");
+            if (meeting)
+                Require((int)Get(Get(bind, "metCaravan"), "ID") == 901 && Get(bind, "bestPlayerNegotiator") == negotiator,
+                    "unspawned meeting caravan and existing negotiator");
+            else
+            {
+                var demand = ((IList)Get(bind, "demands"))[0];
+                Require(Get(demand, "thing") == stack && (int)Get(demand, "count") == 2, "demand item and amount");
+            }
+
+            var participants = (IList)(meeting ? Get(Get(Get(bind, "metCaravan"), "pawns"), "innerList") : Get(bind, "attackers"));
+            Require(participants.Count == 1 && participants[0] != generated && (int)Get(participants[0], "thingIDNumber") == 113,
+                "generated pawns survive as part of the encounter");
+            var unrelated = Activator.CreateInstance(M("PersistentDialog_NodeTreeWithFactionInfo"), [null, dialog]);
+            dialogs.Add(unrelated);
+            dialogs.Add(restored);
+            var bytes = Static(M("Multiplayer"), "serialization").GetType().Assembly;
+            var writer = Activator.CreateInstance(bytes.GetType("Multiplayer.Common.ByteWriter"), [0]);
+            var sync = M("SyncSerialization");
+            AccessTools.Method(sync, "WriteSync", generics: [M("PersistentDialog")]).Invoke(null, [writer, saved]);
+            var data = Invoke(writer, "ToArray");
+            object Read() => AccessTools.Method(sync, "ReadSync", generics: [M("PersistentDialog")]).Invoke(null,
+                [Activator.CreateInstance(bytes.GetType("Multiplayer.Common.ByteReader"), [data])]);
+            Require(Read() == restored, "queued click resolves its own dialog after loading");
+            var windows = Activator.CreateInstance(G("Verse.WindowStack"));
+            var program = AccessTools.Field(G("Verse.Current"), "programStateInt");
+            var previous = program.GetValue(null);
+            var faction = Get(state, "myFaction");
+            var add = AccessTools.Method(windows.GetType(), "Add");
+            harmony.Patch(add, prefix: Stub(nameof(ShowEncounter)));
+            try
+            {
+                program.SetValue(null, Enum.Parse(program.FieldType, "Playing"));
+                Set(state, "myFaction", rival);
+                Call("ShowWorldDialog", "Postfix", windows);
+                var open = (IList)Get(windows, "windows");
+                Require(open.Count == 0, "foreign colony cannot see encounter");
+                Set(state, "myFaction", own);
+                var otherWindow = Activator.CreateInstance(G("Verse.Dialog_NodeTree"), [node, false, false, "Other"]);
+                open.Add(otherWindow);
+                Call("ShowWorldDialog", "Postfix", windows);
+                Require(open.Count == 1 && open[0] == otherWindow, "leave unrelated node tree alone");
+                open.Clear();
+                Call("ShowWorldDialog", "Postfix", windows);
+                Require(open.Count == 1 && open[0] == window, "owner sees the restored encounter");
+            }
+            finally
+            {
+                harmony.Unpatch(add, HarmonyPatchType.Prefix, harmony.Id);
+                Set(state, "myFaction", faction);
+                program.SetValue(null, previous);
+            }
+            int clicked = 0;
+            Set(choice, "action", (Action)(() => clicked++));
+            Set(choice, "clickSound", null);
+            var actor = AccessTools.Field(M("TickPatch"), "currentExecutingCmdFaction");
+            var before = actor.GetValue(null);
+            actor.SetValue(null, rival);
+            Invoke(restored, "Click", 3, 0);
+            actor.SetValue(null, own);
+            Set(restored, "caravan", null);
+            Invoke(restored, "Click", 3, 0);
+            Set(restored, "caravan", caravan);
+            if (meeting)
+            {
+                var trade = RuntimeHelpers.GetUninitializedObject(M("MpTradeSession"));
+                Set(trade, "trader", Get(bind, "metCaravan"));
+                var trades = (IList)Get(world, "trading");
+                trades.Add(trade);
+                Invoke(restored, "Click", 3, 0);
+                trades.Remove(trade);
+            }
+            else
+            {
+                Set(stack, "stackCount", 1);
+                Invoke(restored, "Click", 3, 0);
+                Set(stack, "stackCount", 5);
+            }
+            Invoke(restored, "Click", 2, 0);
+            Invoke(restored, "Click", 3, 1);
+            Require(clicked == 0, "foreign, stale and invalid dialog choices");
+            Invoke(restored, "Click", 3, 0);
+            Invoke(restored, "Click", 3, 0);
+            Require(dialogs.Contains(restored) == meeting, "only resolving options remove the encounter");
+            dialogs.Remove(restored);
+            Invoke(restored, "Click", 4, 0);
+            Require(clicked == 1 && Read() == null && (int)Get(unrelated, "ver") == 0, "one exact choice without a local window");
+            dialogs.Clear();
+            actor.SetValue(null, before);
+        }
+        Call("PersistentDialog", "BindAll", mp);
+        Set(world, "worldDialogs", Activator.CreateInstance(AccessTools.Field(world.GetType(), "worldDialogs").FieldType));
+        Set(current, "uniqueIDsManager", New("RimWorld.UniqueIDsManager"));
+        var translate = AccessTools.Method(G("Verse.Translator"), "Translate", [typeof(string)]);
+        var close = AccessTools.Method(G("Verse.Window"), "Close");
+        harmony.Patch(close, prefix: Stub(nameof(SkipPatch)));
+        var exposePawn = AccessTools.Method(G("Verse.Pawn"), "ExposeData");
+        harmony.Patch(exposePawn, prefix: Stub(nameof(ExposeEncounterPawn)));
+        harmony.Patch(translate, prefix: Stub(nameof(Translate)));
+        try
+        {
+            CheckEncounter(false);
+            var ctor = AccessTools.Constructor(caravan.GetType());
+            harmony.Patch(ctor, transpiler: Stub(nameof(NoBiotech)));
+            try { CheckEncounter(true); }
+            finally { harmony.Unpatch(ctor, HarmonyPatchType.Transpiler, harmony.Id); }
+        }
+        finally
+        {
+            harmony.Unpatch(close, HarmonyPatchType.Prefix, harmony.Id);
+            harmony.Unpatch(exposePawn, HarmonyPatchType.Prefix, harmony.Id);
+            harmony.Unpatch(translate, HarmonyPatchType.Prefix, harmony.Id);
+        }
+        Console.WriteLine("DIALOG caravan demand and meeting saved actions, owner and duplicate clicks");
         OwnedCommands.Check(game, mp, handlers, own, rival, caravan, harmony);
         CheckRituals(game, mp, map, own);
         var ship = Activator.CreateInstance(G("RimWorld.Planet.Gravship"), true);

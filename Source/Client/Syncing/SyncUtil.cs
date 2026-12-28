@@ -16,17 +16,23 @@ namespace Multiplayer.Client
     {
         public static List<object> prevSelected = null;
         public static List<WorldObject> prevWorldSelected = null;
-        public static bool isDialogNodeTreeOpen = false;
+        internal static (bool active, Caravan caravan) dialogSource;
 
-        internal static void DialogNodeTreePostfix()
+        static void BeginDialog(object[] __args, out (bool, Caravan) __state)
         {
-            if (Multiplayer.Client != null && Find.WindowStack?.WindowOfType<Dialog_NodeTree>() != null)
-                isDialogNodeTreeOpen = true;
+            __state = dialogSource;
+            if (Multiplayer.Client == null || !Multiplayer.Ticking && !Multiplayer.ExecutingCmds) return;
+            var incident = __args.OfType<IncidentParms>().FirstOrDefault();
+            dialogSource = (incident == null || incident.target is Caravan, incident?.target as Caravan);
         }
+
+        static void EndDialog((bool, Caravan) __state) => dialogSource = __state;
 
         internal static void PatchMethodForDialogNodeTreeSync(MethodBase method)
         {
-            Multiplayer.harmony.PatchMeasure(method, postfix: new HarmonyMethod(typeof(SyncUtil), nameof(SyncUtil.DialogNodeTreePostfix)));
+            Multiplayer.harmony.PatchMeasure(method,
+                prefix: new HarmonyMethod(typeof(SyncUtil), nameof(BeginDialog)),
+                finalizer: new HarmonyMethod(typeof(SyncUtil), nameof(EndDialog)));
         }
 
         internal static void PatchMethodForSync(MethodBase method)

@@ -10,6 +10,7 @@ using Multiplayer.Client.Saving;
 using Multiplayer.Common;
 
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 
 namespace Multiplayer.Client
@@ -67,7 +68,7 @@ namespace Multiplayer.Client
 
         protected override Dialog_NodeTreeWithFactionInfo ExposeDataInstance(DiaNode startNode, bool radioMode, string title)
         {
-            return new Dialog_NodeTreeWithFactionInfo(startNode, faction, false, radioMode, title);
+            return new Dialog_NodeTreeWithFactionInfo(startNode, faction, encounter, radioMode, title);
         }
 
         protected override void ExposeDataClean()
@@ -149,12 +150,66 @@ namespace Multiplayer.Client
 
         public abstract Dialog_NodeTree Dialog { get; }
 
+        internal bool encounter;
+        internal Caravan caravan;
+        internal Faction owner;
+
+        private Caravan trader;
+        private List<Pawn> attackers;
+        private List<ThingCount> demands;
+        private Pawn negotiator;
+
+        internal void BindEncounter()
+        {
+            // Vanilla shares the same captured encounter state across all its options.
+            var target = Dialog.curNode.options.FirstOrDefault()?.action?.Target;
+            var worker = target?.GetType().DeclaringType;
+            if (worker != typeof(IncidentWorker_CaravanMeeting) && worker != typeof(IncidentWorker_CaravanDemand)) return;
+            foreach (var field in target.GetType().GetDeclaredInstanceFields())
+            {
+                switch (field.GetValue(target))
+                {
+                    case Caravan other when other != caravan: trader = other; break;
+                    case List<Pawn> pawns: attackers = pawns; break;
+                    case List<ThingCount> items: demands = items; break;
+                    case Pawn pawn: negotiator = pawn; break;
+                }
+            }
+        }
+
+        internal bool Valid => owner != null && (!encounter ||
+            caravan is { Spawned: true } && caravan.Faction == owner &&
+            (demands == null || demands.TrueForAll(d => d.Thing != null && d.Thing.stackCount >= d.Count &&
+                ThingOwnerUtility.GetAnyParent<Caravan>(d.Thing) == caravan)));
+
+        internal bool Trading => trader != null && Multiplayer.WorldComp.trading.Any(t => t.trader == trader);
+
+        internal void Expire()
+        {
+            Find.WindowStack?.TryRemove(Dialog, false);
+            var pawns = trader?.PawnsListForReading ?? attackers;
+            if (pawns == null) return;
+            foreach (var pawn in pawns)
+                if (!pawn.IsWorldPawn()) Find.WorldPawns.PassToWorld(pawn);
+            trader?.RemoveAllPawns();
+        }
+
         [SyncMethod]
         public void Click(int ver, int opt)
         {
-            if (ver != this.ver) return;
-            Dialog.curNode.options[opt].Activate();
+            if (ver != this.ver || opt < 0 || opt >= Dialog.curNode.options.Count) return;
+            var option = Dialog.curNode.options[opt];
+            if (option.disabled) return;
+            if (map == null)
+            {
+                if (!Valid || Trading || owner != TickPatch.currentExecutingCmdFaction ||
+                    !Multiplayer.WorldComp.worldDialogs.Contains(this)) return;
+                if (!option.resolveTree && trader != null && negotiator?.GetCaravan() != caravan) return;
+                if (option.resolveTree) Multiplayer.WorldComp.worldDialogs.Remove(this);
+            }
+
             this.ver++;
+            option.Activate();
         }
 
         /// <summary>
@@ -165,7 +220,9 @@ namespace Multiplayer.Client
         /// <param name="dialog">Any window</param>
         public static PersistentDialog FindDialog(Window dialog)
         {
-            return Find.Maps?.SelectMany(m => m.MpComp().mapDialogs).FirstOrDefault(d => d.Dialog == dialog);
+            if (dialog is not Dialog_NodeTree) return null;
+            return Multiplayer.WorldComp.worldDialogs.FirstOrDefault(d => d.Dialog == dialog) ??
+                Find.Maps?.SelectMany(m => m.MpComp().mapDialogs).FirstOrDefault(d => d.Dialog == dialog);
         }
 
         /// <summary>
@@ -259,6 +316,13 @@ namespace Multiplayer.Client
 
         public override void ExposeData()
         {
+            Scribe_Values.Look(ref ver, "ver");
+            if (map == null)
+            {
+                Scribe_Values.Look(ref encounter, "encounter");
+                Scribe_References.Look(ref caravan, "caravan");
+                Scribe_References.Look(ref owner, "owner");
+            }
             if (Scribe.mode == LoadSaveMode.Saving) {
                 Scribe_Values.Look(ref id, "id");
                 Scribe_Custom.LookValue(dialog.soundAmbient == SoundDefOf.RadioComms_Ambience, "radioMode");
@@ -299,8 +363,9 @@ namespace Multiplayer.Client
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit) {
                 dialog = ExposeDataInstance(rootNode, radioMode, title);
-                dialog.doCloseX = true;
-                dialog.closeOnCancel = true;
+                if (encounter) BindEncounter();
+                dialog.doCloseX = map != null;
+                dialog.closeOnCancel = map != null;
 
                 Clean();
             }
@@ -333,7 +398,7 @@ namespace Multiplayer.Client
             yield return new FieldSave(this, target.GetType(), target);
 
             foreach (var field in target.GetType().GetDeclaredInstanceFields())
-                if (!field.FieldType.IsCompilerGenerated())
+                if (!field.FieldType.IsCompilerGenerated() && !field.Name.StartsWith("<>9__"))
                     yield return new FieldSave(this, field.FieldType, field.GetValue(target));
         }
 
@@ -412,8 +477,8 @@ namespace Multiplayer.Client
                     Scribe_Values.Look(ref opt.disabledReason, "disabledReason");
                     Scribe_Defs.Look(ref opt.clickSound, "clickSound");
 
-                    Scribe_Custom.LookValue(parent.fieldValues.FindIndex(f => Equals(f.value, opt.action)), "actionIndex", true);
-                    Scribe_Custom.LookValue(parent.fieldValues.FindIndex(f => Equals(f.value, opt.linkLateBind)), "linkLateBindIndex", true);
+                    Scribe_Custom.LookValue(opt.action == null ? -1 : parent.fieldValues.FindIndex(f => Equals(f.value, opt.action)), "actionIndex", true);
+                    Scribe_Custom.LookValue(opt.linkLateBind == null ? -1 : parent.fieldValues.FindIndex(f => Equals(f.value, opt.linkLateBind)), "linkLateBindIndex", true);
                 }
 
                 if (Scribe.mode == LoadSaveMode.LoadingVars)
@@ -469,13 +534,15 @@ namespace Multiplayer.Client
                 typeName = type.FullName;
                 this.value = value;
 
-                if (typeof(Delegate).IsAssignableFrom(type))
+                if (parent.encounter && value is Caravan other && other != parent.caravan)
+                    mode = LookMode.Deep;
+                else if (typeof(Delegate).IsAssignableFrom(type))
                     mode = DelegateMode;
                 else if (ParseHelper.HandlesType(type))
                     mode = LookMode.Value;
                 else if (typeof(Def).IsAssignableFrom(type))
                     mode = LookMode.Def;
-                else if (value is Thing thing && !thing.Spawned)
+                else if (value is Thing thing && !thing.Spawned && !parent.encounter)
                     mode = LookMode.Deep;
                 else if (typeof(ILoadReferenceable).IsAssignableFrom(type))
                     mode = LookMode.Reference;
@@ -486,6 +553,7 @@ namespace Multiplayer.Client
             }
 
             private Dictionary<string, int> fields;
+            private List<ThingCountClass> demands;
 
             private string methodDeclaringType;
             private string methodName;
@@ -499,7 +567,41 @@ namespace Multiplayer.Client
                 if (Scribe.mode == LoadSaveMode.LoadingVars)
                     type = MpReflection.GetTypeByName(typeName);
 
-                if (mode == LookMode.Value)
+                if (type == typeof(IncidentWorker_CaravanMeeting) || type == typeof(IncidentWorker_CaravanDemand))
+                {
+                    var def = (value as IncidentWorker)?.def;
+                    Scribe_Defs.Look(ref def, "worker");
+                    if (Scribe.mode == LoadSaveMode.LoadingVars) value = def.Worker;
+                }
+                else if (parent.encounter && type == typeof(Caravan) && mode == LookMode.Deep)
+                {
+                    // The meeting caravan is unspawned and its pawn holder saves references only.
+                    var trader = (Caravan)value;
+                    var pawns = Scribe.mode == LoadSaveMode.Saving
+                        ? trader.PawnsListForReading.Where(p => !p.IsWorldPawn()).ToList() : null;
+                    Scribe_Collections.Look(ref pawns, "traders", LookMode.Deep);
+                    Scribe_Deep.Look(ref trader, "value");
+                    value = trader;
+                }
+                else if (parent.encounter && type == typeof(List<Pawn>))
+                {
+                    var attackers = (List<Pawn>)value;
+                    Scribe_Collections.Look(ref attackers, "attackers", LookMode.Deep);
+                    value = attackers;
+                }
+                else if (parent.encounter && type == typeof(List<ThingCount>))
+                {
+                    if (Scribe.mode == LoadSaveMode.Saving)
+                        demands = ((List<ThingCount>)value).ConvertAll(x =>
+                            new ThingCountClass { Count = x.Count, thing = x.Thing });
+                    Scribe_Collections.Look(ref demands, "demands", LookMode.Deep);
+                    if (Scribe.mode == LoadSaveMode.LoadingVars) value = new List<ThingCount>();
+                    if (Scribe.mode == LoadSaveMode.PostLoadInit)
+                        foreach (var demand in demands)
+                            ((List<ThingCount>)value).Add(demand.thing == null ? default :
+                                new ThingCount(demand.thing, demand.Count, true));
+                }
+                else if (mode == LookMode.Value)
                 {
                     var args = new[] { value, "value", Common.Extensions.GetDefaultValue(type), false };
                     ScribeValues.MakeGenericMethod(type).Invoke(null, args);
@@ -533,7 +635,7 @@ namespace Multiplayer.Client
                     {
                         fields = new Dictionary<string, int>();
                         foreach (var field in type.GetDeclaredInstanceFields())
-                            if (!field.FieldType.IsCompilerGenerated())
+                            if (!field.FieldType.IsCompilerGenerated() && !field.Name.StartsWith("<>9__"))
                                 fields[field.Name] = parent.fieldValues.FindIndex(v => Equals(v.value, field.GetValue(value)));
 
                         Scribe_Collections.Look(ref fields, "fields");
@@ -622,24 +724,51 @@ namespace Multiplayer.Client
     {
         static bool Prefix(Window window)
         {
-            var map = Multiplayer.MapContext;
-
-            if (map == null) return true;
-
-            PersistentDialog persistentDialog = null;
-
-            if (window is Dialog_NodeTree dialog_NodeTree) {
-                persistentDialog = PersistentDialog.CreateInstance(map, dialog_NodeTree);
+            if (window is not Dialog_NodeTree dialog) return true;
+            var (active, caravan) = SyncUtil.dialogSource;
+            if (active && (caravan != null || Multiplayer.MapContext == null))
+            {
+                var session = PersistentDialog.CreateInstance(null, dialog);
+                if (session == null) return true;
+                session.caravan = caravan;
+                session.encounter = caravan != null;
+                if (session.encounter) session.BindEncounter();
+                session.owner = caravan?.Faction ?? Faction.OfPlayer;
+                Multiplayer.WorldComp.worldDialogs.Add(session);
+                return false;
             }
 
+            var map = Multiplayer.MapContext;
+            if (map == null) return true;
+            var persistentDialog = PersistentDialog.CreateInstance(map, dialog);
             if (persistentDialog == null) return true;
-
             window.doCloseX = true;
             window.closeOnCancel = true;
 
             map.MpComp().mapDialogs.Add(persistentDialog);
 
             return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(WindowStack), nameof(WindowStack.WindowsUpdate))]
+    static class ShowWorldDialog
+    {
+        static void Postfix(WindowStack __instance)
+        {
+            if (!Multiplayer.InInterface || TickPatch.Simulating || Multiplayer.arbiterInstance) return;
+            var dialogs = Multiplayer.WorldComp.worldDialogs;
+            if (dialogs.Count == 0) return;
+            foreach (var session in dialogs)
+            {
+                if (!session.Valid || session.Trading || session.owner != Multiplayer.RealPlayerFaction)
+                {
+                    if (__instance.IsOpen(session.Dialog)) __instance.TryRemove(session.Dialog, false);
+                    continue;
+                }
+                if (__instance.WindowOfType<Dialog_NodeTree>() == null && !__instance.IsOpen<TradingWindow>())
+                    __instance.Add(session.Dialog);
+            }
         }
     }
 
@@ -682,7 +811,7 @@ namespace Multiplayer.Client
             if (Multiplayer.InInterface) return;
 
             var session = PersistentDialog.FindDialog(window);
-            session?.map.MpComp().mapDialogs.Remove(session);
+            session?.map?.MpComp().mapDialogs.Remove(session);
         }
     }
 
@@ -696,6 +825,7 @@ namespace Multiplayer.Client
                 var session = PersistentDialog.FindDialog(__instance.dialog);
                 if (session == null) return true;
 
+                if (session.map == null && (!session.Valid || session.Trading || session.owner != Multiplayer.RealPlayerFaction)) return false;
                 session.Click(session.ver, session.Dialog.curNode.options.IndexOf(__instance));
 
                 return false;

@@ -128,7 +128,7 @@ public class MapPortalSession : ExposableSession, ITickingSession, ISessionWithT
     {
         if (!Visible)
         {
-            Messages.Message("MpVersusPortalBusy".Translate(), MessageTypeDefOf.RejectInput);
+            Messages.Message("MpVersusPortalBusy".Translate(), MessageTypeDefOf.RejectInput, historical: false);
             return;
         }
         var dialog = PrepareDummyDialog();

@@ -14,8 +14,9 @@ internal static partial class DialogSessions
         return false;
     }
 
-    static bool Message()
+    static bool Message(bool historical)
     {
+        Require(!historical, "local portal warning must not allocate an archive ID");
         message = translated;
         return false;
     }

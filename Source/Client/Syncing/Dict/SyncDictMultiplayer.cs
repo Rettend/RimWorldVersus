@@ -24,7 +24,8 @@ namespace Multiplayer.Client
                 },
                 (ByteReader data) => {
                     int id = data.ReadInt32();
-                    return data.MpContext().map.MpComp().mapDialogs.FirstOrDefault(s => s.id == id);
+                    var dialogs = data.MpContext().map?.MpComp().mapDialogs ?? Multiplayer.WorldComp.worldDialogs;
+                    return dialogs.FirstOrDefault(s => s.id == id);
                 }
             },
             {

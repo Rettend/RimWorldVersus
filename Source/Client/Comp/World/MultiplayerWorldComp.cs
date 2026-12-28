@@ -18,6 +18,7 @@ public class MultiplayerWorldComp : IHasSessionData
 
     public TileTemperaturesComp uiTemperatures;
     public List<MpTradeSession> trading = new(); // Should only be modified from MpTradeSession in PostAdd/Remove and ExposeData
+    internal List<PersistentDialog> worldDialogs = new();
     public SessionManager sessionManager = new(null);
 
     public Faction spectatorFaction;
@@ -39,6 +40,8 @@ public class MultiplayerWorldComp : IHasSessionData
         Scribe_Collections.Look(ref eliminatedOwners, "eliminatedOwners", LookMode.Value);
         eliminatedOwners ??= new();
 
+        Scribe_Collections.Look(ref worldDialogs, "worldDialogs", LookMode.Deep, (object)null);
+        worldDialogs ??= new();
         sessionManager.ExposeSessions();
         // Ensure a pause lock session exists if there's any pause locks registered
         if (!PauseLockSession.pauseLocks.NullOrEmpty() && Scribe.mode == LoadSaveMode.PostLoadInit)
@@ -145,6 +148,13 @@ public class MultiplayerWorldComp : IHasSessionData
     public void TickWorldSessions()
     {
         sessionManager.TickSessions();
+        for (int i = worldDialogs.Count - 1; i >= 0; i--)
+        {
+            var dialog = worldDialogs[i];
+            if (dialog.Valid || dialog.Trading) continue;
+            worldDialogs.RemoveAt(i);
+            dialog.Expire();
+        }
     }
 
     public void RemoveTradeSession(MpTradeSession session)
