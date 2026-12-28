@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
@@ -8,28 +10,73 @@ namespace Multiplayer.Client.Factions;
 
 static class AlliedLoading
 {
+    [HarmonyPatch]
+    static class Refresh
+    {
+        internal sealed class Stock
+        {
+            internal Map map;
+            internal Faction actor;
+            internal HashSet<Thing> committed;
+        }
+
+        [System.ThreadStatic] internal static Stock current;
+
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            foreach (var dialog in new[] { typeof(Dialog_FormCaravan), typeof(Dialog_LoadTransporters),
+                         typeof(Dialog_EnterPortal), typeof(Dialog_SplitCaravan) })
+                yield return AccessTools.Method(dialog, "CalculateAndRecacheTransferables");
+            yield return AccessTools.Method(typeof(TradeDeal), "AddAllTradeables");
+            yield return AccessTools.Method(typeof(TradeUtility), nameof(TradeUtility.LaunchThingsOfType));
+            yield return AccessTools.Method(typeof(SendablePawns), nameof(SendablePawns.Validate));
+        }
+
+        static void Prefix(out Stock __state)
+        {
+            __state = current;
+            current = PlayerRelations.Active ? new Stock() : null;
+        }
+
+        static void Finalizer(Stock __state) => current = __state;
+    }
+
     internal static bool Committed(Thing item, Faction actor)
     {
-        if (item is Pawn || item.MapHeld is not { } map || AlliedStorage.Current(map) is not { allies.Length: > 0 })
-            return false;
+        if (item is Pawn || item.MapHeld is not { } map) return false;
+        var stock = Refresh.current;
+        if (stock == null) return false;
+        if (stock.map != map || stock.actor != actor)
+        {
+            stock.map = map;
+            stock.actor = actor;
+            stock.committed = Collect(map, actor);
+        }
+        return stock.committed?.Contains(item) == true;
+    }
+
+    static HashSet<Thing> Collect(Map map, Faction actor)
+    {
+        if (map.MpComp() is not { } comp || !comp.factionData.TryGetValue(actor.loadID, out var data) ||
+            data.allies.Length == 0) return null;
+        HashSet<Thing> committed = null;
+        void Include(List<TransferableOneWay> rows)
+        {
+            if (rows == null) return;
+            foreach (var row in rows)
+                if (row.CountToTransfer > 0) (committed ??= new()).UnionWith(row.things);
+        }
+
         foreach (var lord in map.lordManager.lords)
         {
             if (!PlayerRelations.Allied(actor, lord.faction)) continue;
-            if (lord.LordJob is LordJob_FormAndSendCaravan caravan && Includes(caravan.transferables, item) ||
-                lord.LordJob is LordJob_LoadAndEnterPortal portal && Includes(portal.portal.leftToLoad, item)) return true;
+            if (lord.LordJob is LordJob_FormAndSendCaravan caravan) Include(caravan.transferables);
+            if (lord.LordJob is LordJob_LoadAndEnterPortal portal) Include(portal.portal.leftToLoad);
         }
         foreach (var ship in map.listerThings.ThingsInGroup(ThingRequestGroup.Transporter))
-            if (PlayerRelations.Allied(actor, ship.Faction) &&
-                Includes(ship.TryGetComp<CompTransporter>()?.leftToLoad, item)) return true;
-        return false;
-    }
-
-    static bool Includes(List<TransferableOneWay> rows, Thing item)
-    {
-        if (rows == null) return false;
-        foreach (var row in rows)
-            if (row.CountToTransfer > 0 && row.things.Contains(item)) return true;
-        return false;
+            if (PlayerRelations.Allied(actor, ship.Faction))
+                Include(ship.TryGetComp<CompTransporter>()?.leftToLoad);
+        return committed;
     }
 
     internal static void Separate(Map map, Faction actor)

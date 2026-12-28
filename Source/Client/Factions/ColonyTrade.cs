@@ -1,10 +1,48 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
+using Multiplayer.Client.Util;
+using RimWorld.Planet;
 using HarmonyLib;
 using RimWorld;
 using Verse;
 
 namespace Multiplayer.Client.Factions;
+
+[HarmonyPatch]
+static class AlliedHomeStock
+{
+    static IEnumerable<MethodBase> TargetMethods()
+    {
+        yield return MpMethodUtil.GetLambda(typeof(Pawn_TraderTracker), nameof(Pawn_TraderTracker.ColonyThingsWillingToBuy));
+        yield return MpMethodUtil.GetLocalFunc(typeof(CaravanFormingUtility), nameof(CaravanFormingUtility.AllReachableColonyItems),
+            localFunc: "IsValidCaravanItem");
+    }
+
+    static bool Home(Area area, IntVec3 cell)
+    {
+        if (area[cell]) return true;
+        if (AlliedStorage.Current(area.Map) is not { } data) return false;
+        foreach (var ally in data.allies)
+            if (ally.areaManager.Home[cell]) return true;
+        return false;
+    }
+
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    {
+        var indexer = AccessTools.Method(typeof(Area), "get_Item", [typeof(IntVec3)]);
+        foreach (var code in instructions)
+        {
+            if (code.Calls(indexer))
+            {
+                code.opcode = OpCodes.Call;
+                code.operand = AccessTools.Method(typeof(AlliedHomeStock), nameof(Home));
+            }
+            yield return code;
+        }
+    }
+}
 
 [HarmonyPatch(typeof(Building_OrbitalTradeBeacon), nameof(Building_OrbitalTradeBeacon.AllPowered))]
 static class ColonyBeacons
