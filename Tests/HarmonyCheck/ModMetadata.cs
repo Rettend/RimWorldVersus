@@ -4,6 +4,7 @@ using System.Reflection.Emit;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using HarmonyLib;
 
@@ -43,6 +44,12 @@ internal static class ModMetadata
         CheckMod("InsideZone", "3721183728/Assemblies/InsideZone.dll");
         CheckMod("GraphicChairs", "2982680251/1.6/Assemblies/DoubleGraphicLayer.dll");
         CheckMod("ArchitectOptimizer", "3697920753/1.7/Assemblies/ArchitectMenuOptimizer.dll");
+        var defInfos = mp.GetType("Multiplayer.Client.MultiplayerData", true).GetField("localDefInfos");
+        defInfos.SetValue(null, Activator.CreateInstance(defInfos.FieldType));
+        CheckMod("MeatPolicy", "2542931556/1.7/Assemblies/AlienMeatTest.dll");
+        if (!((IDictionary)defInfos.GetValue(null)).Contains("OptimizationMeats"))
+            throw new Exception("Missing meat policy in the join checks");
+        CheckMeatRules(mp.GetType("Multiplayer.Client.ModCompat.MeatPolicy", true));
         CheckMod("SmartSpeed", "1504723424/1.7/Assemblies/SmartSpeed.dll");
 
         void CheckMod(string name, string file)
@@ -94,6 +101,33 @@ internal static class ModMetadata
                 Console.WriteLine($"COMPAT {name} {method.Name}: {result.Count - il.Count} insertions, {il.Where((c,i) => (c.opcode, c.operand) != original[i]).Count()} replacements");
             }
         }
+    }
+
+    private static void CheckMeatRules(Type hooks)
+    {
+        var rules = AccessTools.Method(hooks, "Rules");
+        var type = rules.GetParameters()[0].ParameterType.GetGenericArguments()[0];
+        object Race(string name, string output, string label)
+        {
+            var def = RuntimeHelpers.GetUninitializedObject(type);
+            var meat = RuntimeHelpers.GetUninitializedObject(type);
+            var field = type.GetField("race");
+            var race = RuntimeHelpers.GetUninitializedObject(field.FieldType);
+            field.SetValue(def, race);
+            type.GetField("defName").SetValue(def, name);
+            type.GetField("label").SetValue(def, label);
+            type.GetField("defName").SetValue(meat, output);
+            field.FieldType.GetField("meatDef").SetValue(race, meat);
+            return def;
+        }
+
+        var defs = Array.CreateInstance(type, 2);
+        defs.SetValue(Race("Pig", "Meat_Cow", "cerdo"), 0);
+        defs.SetValue(Race("Deer", "Meat_Cow", "venado"), 1);
+        var result = (string[])rules.Invoke(null, [defs]);
+        if (!result.SequenceEqual(["Deer=Meat_Cow", "Pig=Meat_Cow"]))
+            throw new Exception("Meat policy depends on display labels or load order");
+        Console.WriteLine("CHECK MeatPolicy compares sorted race and meat def names");
     }
 
     private sealed class PawnData

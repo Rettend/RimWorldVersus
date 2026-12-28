@@ -625,13 +625,17 @@ namespace Multiplayer.Client
         {
             void ReplayLoaded()
             {
-                if (settings.multifaction && !ColonyOwnership.Instance.TryRenameHost(HostUtil.HostOwner(playerName), previousName))
+                var meatMismatch = !ModCompat.MeatPolicy.MatchesSave();
+                if (meatMismatch || (settings.multifaction &&
+                    !ColonyOwnership.Instance.TryRenameHost(HostUtil.HostOwner(playerName), previousName)))
                 {
                     Multiplayer.LocalServer.TryStop();
                     Multiplayer.LocalServer = null;
                     file = null;
                     Find.WindowStack.Add(this);
-                    Messages.Message("MpVersusNameTaken".Translate(), MessageTypeDefOf.RejectInput, false);
+                    Messages.Message(meatMismatch
+                        ? "Restore the Optimization: Meats settings used for this save and restart RimWorld."
+                        : "MpVersusNameTaken".Translate(), MessageTypeDefOf.RejectInput, false);
                     return;
                 }
 

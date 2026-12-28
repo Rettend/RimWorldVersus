@@ -28,6 +28,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
     {
         Install("m00nl1ght.MapPreview", "Map Preview", "MapPreviewMod", MapPreview.Resolve);
         Install("TheLordDrake.RoomFood", "Room Food", "Room_Food", RoomFood.Resolve);
+        Install("seohyeon.OptimizationMeats", "Optimization: Meats", "AlienMeatTest", MeatPolicy.Resolve);
         Install("sarg.smartspeed", "Smart Speed", "SmartSpeed", SmartSpeed.Resolve);
         Install("mehni.numbers", "Numbers", "Numbers", Numbers.Resolve);
         Install("winggar.meaningfulparties", "Wing's Meaningful Parties", "MeaningfulParties", PartyCauses.Resolve);
