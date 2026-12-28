@@ -165,7 +165,9 @@ namespace Multiplayer.Client
         public bool ShouldCancel()
         {
             if (idleDeadline < 0) Renew();
-            if (Find.TickManager.TicksGame >= idleDeadline || !IsSessionValid || Interrupted(playerNegotiator) || playerNegotiator.Faction != owner ||
+            if (!IsSessionValid || Persistent.TradeTerms.Expired(Find.TickManager.TicksGame, idleDeadline,
+                    negotiatorWait < 0 ? null : playerNegotiator.CurJob?.startTick, TradeTimeout) ||
+                Interrupted(playerNegotiator) || playerNegotiator.Faction != owner ||
                 !trader.CanTradeNow || !giftsOnly && !playerNegotiator.CanTradeWith(trader.Faction, trader.TraderKind))
                 return true;
 
@@ -179,8 +181,7 @@ namespace Multiplayer.Client
                     !CaravanArrivalAction_OfferGifts.CanOfferGiftsTo(caravan, settlement);
             }
 
-            if (!Waiting(playerNegotiator, negotiatorWait) || !Find.Maps.Contains(Map) ||
-                Find.TickManager.TicksGame >= playerNegotiator.CurJob.startTick + TradeTimeout)
+            if (!Waiting(playerNegotiator, negotiatorWait) || !Find.Maps.Contains(Map))
                 return true;
 
             if (trader is Pawn pawn)
