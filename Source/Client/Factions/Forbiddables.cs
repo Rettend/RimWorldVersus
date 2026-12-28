@@ -14,6 +14,9 @@ namespace Multiplayer.Client
             faction.RelationKindWith(door.Faction) == FactionRelationKind.Ally &&
             (door.compForbiddable == null || door.Map.MpComp().GetCustomFactionData(door.Faction).unforbidden.Contains(door));
 
+        internal static bool ClosedToAlly(Building_Door door, Faction faction) =>
+            faction.RelationKindWith(door.Faction) == FactionRelationKind.Ally && !Allowed(door, faction);
+
         sealed class Exit { internal int mapId = -1, hostId = -1; }
         static readonly ConditionalWeakTable<Pawn, Exit> exits = new();
 
@@ -181,7 +184,9 @@ namespace Multiplayer.Client
             if (Multiplayer.Client != null && Multiplayer.RealPlayerFaction is { } viewer)
             {
                 var thing = __instance.parent;
-                __instance.forbiddenInt = thing.Spawned && !thing.Map.MpComp().GetCustomFactionData(viewer).unforbidden.Contains(thing);
+                __instance.forbiddenInt = thing.Spawned && (thing is Building && PlayerRelations.Pair(thing.Faction, viewer)
+                    ? thing is Building_Door door && AlliedDoors.ClosedToAlly(door, viewer)
+                    : !thing.Map.MpComp().GetCustomFactionData(viewer).unforbidden.Contains(thing));
             }
         }
 

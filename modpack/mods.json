@@ -35,6 +35,16 @@
     "folder": "945085502"
   },
   {
+    "id": "Nals.FacialAnimation",
+    "name": "[NL] Facial Animation - WIP",
+    "folder": "1635901197"
+  },
+  {
+    "id": "Nals.FacialAnimationExperimentals",
+    "name": "[NL] Facial Animation - Experimentals",
+    "folder": "2581693737"
+  },
+  {
     "id": "brrainz.achtung",
     "name": "Achtung!",
     "folder": "730936602"
@@ -43,6 +53,16 @@
     "id": "Kattalisk.AllProductionXP",
     "name": "All Production Gives XP",
     "folder": "3539744423"
+  },
+  {
+    "id": "NinaGoblin.AlliesAreHelpful",
+    "name": "Allies are Helpful",
+    "folder": "3534920369"
+  },
+  {
+    "id": "AndrewRaphaelLukasik.AllowDeadAnimals",
+    "name": "Allow Dead Animals",
+    "folder": "2403873031"
   },
   {
     "id": "duz.almosttherefork",
@@ -58,6 +78,11 @@
     "id": "com.bymarcin.ArchitectIcons",
     "name": "Architect Icons",
     "folder": "1195427067"
+  },
+  {
+    "id": "MRK.architectmenuoptimizer",
+    "name": "Architect Menu Optimizer",
+    "folder": "3697920753"
   },
   {
     "id": "Meltup.BeautifulOutdoors",
@@ -85,6 +110,16 @@
     "folder": "3663410182"
   },
   {
+    "id": "Kopp.CaravanFormationImprovements",
+    "name": "Caravan Formation Improvements",
+    "folder": "2927335733"
+  },
+  {
+    "id": "Kopp.CaravanItemSelectionEnhanced",
+    "name": "Caravan Item Selection Enhanced",
+    "folder": "2854310627"
+  },
+  {
     "id": "TSA.CaravanSkillSort",
     "name": "Caravan Skill Sort",
     "folder": "3676122231"
@@ -105,9 +140,54 @@
     "folder": "1561769193"
   },
   {
+    "id": "Yoann.CommonSenseOpportunisticCleaningPatch",
+    "name": "Common Sense - opportunistic cleaning patch",
+    "folder": "2822058610"
+  },
+  {
+    "id": "FrozenSnowFox.FrozenSnowFoxTweaks",
+    "name": "[FSF] FrozenSnowFox Tweaks",
+    "folder": "2893432492"
+  },
+  {
+    "id": "Sea.ConsistentGeneInheritanceContinued",
+    "name": "Consistent Gene Inheritance (1.6 VERSION)",
+    "folder": "3225695697"
+  },
+  {
+    "id": "kathanon.FloatSubMenu",
+    "name": "Float Sub-Menus",
+    "folder": "2864015430"
+  },
+  {
+    "id": "kathanon.CraftWithColor",
+    "name": "Craft with Color",
+    "folder": "2795998250"
+  },
+  {
+    "id": "Mlie.CustomPrisonerInteractions",
+    "name": "Custom Prisoner Interactions",
+    "folder": "2841231775"
+  },
+  {
     "id": "CaesarV6.DamageIndicators",
     "name": "Damage Indicators [1.7]",
     "folder": "2016331497"
+  },
+  {
+    "id": "davai.sortedcategories",
+    "name": "Davai's Sorted Categories",
+    "folder": "3419053173"
+  },
+  {
+    "id": "GonDragon.DefensivePositions",
+    "name": "Defensive Positions - Forked",
+    "folder": "3550360467"
+  },
+  {
+    "id": "Lornath.DiseaseImmunityProgressTracker",
+    "name": "Disease Immunity Progress Tracker",
+    "folder": "3659005144"
   },
   {
     "id": "Owlchemist.DoorClearance",
@@ -140,6 +220,11 @@
     "folder": "1662119905"
   },
   {
+    "id": "zeracronius.dynamictradeinterface",
+    "name": "Dynamic Trade Interface",
+    "folder": "3020706506"
+  },
+  {
     "id": "Hawkwood.FloorsAreAlmostWorthless",
     "name": "Floors Are (Absolutely) Worthless",
     "folder": "2960126462"
@@ -148,6 +233,11 @@
     "id": "Mlie.FoodAlert",
     "name": "Food Alert (Continued)",
     "folder": "2017538067"
+  },
+  {
+    "id": "seekiworksmod.no18",
+    "name": "Forced Rearmament",
+    "folder": "3232549170"
   },
   {
     "id": "stevezero.FullArmorHandsFeet",
@@ -160,9 +250,19 @@
     "folder": "3534334227"
   },
   {
+    "id": "sicafe.chair.overhaul",
+    "name": "Graphic Chair Overhaul 2",
+    "folder": "2982680251"
+  },
+  {
     "id": "SuperPox.GravshipBiofuelRefineryRetexture",
     "name": "Gravship Biofuel Refinery Retexture",
     "folder": "3553790634"
+  },
+  {
+    "id": "Jdalt.GMMSN",
+    "name": "Growth Moments Make Sense Now",
+    "folder": "3264556972"
   },
   {
     "id": "Syrus.HeatMap",
@@ -175,9 +275,24 @@
     "folder": "3211635205"
   },
   {
+    "id": "lebek.insidezone",
+    "name": "Inside Zone",
+    "folder": "3721183728"
+  },
+  {
     "id": "Mlie.JustPutItOverThere",
     "name": "Just Put It Over There",
     "folder": "2856471776"
+  },
+  {
+    "id": "Conit.KPDL",
+    "name": "Kidnapped Pawns Die Less",
+    "folder": "3308076464"
+  },
+  {
+    "id": "7h0m4s.RimWorld.RimworldLetterGravShipReady",
+    "name": "Letter Gravship Ready",
+    "folder": "3534224324"
   },
   {
     "id": "Buggy.RimWorld.LetterPermanentInjury",
@@ -190,6 +305,26 @@
     "folder": "1701592470"
   },
   {
+    "id": "m00nl1ght.MapPreview",
+    "name": "Map Preview",
+    "folder": "2800857642"
+  },
+  {
+    "id": "Memegoddess.MealsOnWheels",
+    "name": "Meals On Wheels - Continued",
+    "folder": "3538082807"
+  },
+  {
+    "id": "rabiosus.minesight",
+    "name": "Mine Sight",
+    "folder": "3769804600"
+  },
+  {
+    "id": "Uuugggg.MiningPriority",
+    "name": "Mining Priority (Continued)",
+    "folder": "3610712721"
+  },
+  {
     "id": "Arkymn.MoreTraitSlots",
     "name": "More Trait Slots",
     "folder": "3639215530"
@@ -200,9 +335,34 @@
     "folder": "2917732219"
   },
   {
+    "id": "Andromeda.NiceBillTab",
+    "name": "Nice Bill Tab",
+    "folder": "3520130671"
+  },
+  {
+    "id": "HICON.NiceBillTabExpansion",
+    "name": "Nice Bill Tab - Expansion",
+    "folder": "3721023311"
+  },
+  {
+    "id": "Andromeda.NiceInventoryTab",
+    "name": "Nice Inventory Tab",
+    "folder": "3609897594"
+  },
+  {
+    "id": "Vesper.NotMyFault",
+    "name": "Not My Fault",
+    "folder": "2870045856"
+  },
+  {
     "id": "llunak.NoDefaultGatherSpot",
     "name": "No Default Gather Spot",
     "folder": "2901774438"
+  },
+  {
+    "id": "Mehni.Numbers",
+    "name": "Numbers",
+    "folder": "1414302321"
   },
   {
     "id": "DarthSergeant.NurseJobWardens",
@@ -210,9 +370,29 @@
     "folder": "3606988458"
   },
   {
+    "id": "KLAVY.OverWallCoolerAndVent",
+    "name": "Over Wall Cooler and Vent",
+    "folder": "3764198254"
+  },
+  {
     "id": "Mlie.PawnNameVariety",
     "name": "Pawn Name Variety (Continued)",
     "folder": "3548290568"
+  },
+  {
+    "id": "zal.personaldoors",
+    "name": "Personal Doors (Continued)",
+    "folder": "3592669060"
+  },
+  {
+    "id": "Fluffy.Pharmacist",
+    "name": "Pharmacist: Represcribed",
+    "folder": "3527418098"
+  },
+  {
+    "id": "Keksa.Pharmacist.Icon",
+    "name": "Pharmacist Icon",
+    "folder": "3593612390"
   },
   {
     "id": "Mehni.PickUpAndHaul",
@@ -223,6 +403,11 @@
     "id": "seekiworksmod.no10",
     "name": "Prioritize Meals over Preserved Foods",
     "folder": "2899127245"
+  },
+  {
+    "id": "tk421storm.PriorityTreatmentRessurected",
+    "name": "Priority Treatment Ressurected",
+    "folder": "3009738919"
   },
   {
     "id": "Mlie.ProstheticNoMissingBodyParts",
@@ -240,6 +425,11 @@
     "folder": "2101676323"
   },
   {
+    "id": "hatti.qualitybuilder",
+    "name": "QualityBuilder Unofficial 1.6",
+    "folder": "3512466087"
+  },
+  {
     "id": "brrainz.rangefinder",
     "name": "Range Finder",
     "folder": "1332119637"
@@ -255,14 +445,39 @@
     "folder": "1508850027"
   },
   {
+    "id": "TheLordDrake.RoomFood",
+    "name": "Room Food",
+    "folder": "3530729319"
+  },
+  {
     "id": "crtdgd.RoomQualityColors",
     "name": "Room Quality Colors",
     "folder": "3407965871"
   },
   {
+    "id": "bellodhr.SeamlessDoors",
+    "name": "Seamless Doors",
+    "folder": "3694533072"
+  },
+  {
     "id": "MemeGoddess.SearchAndDestroy",
     "name": "Search and Destroy (Continued)",
     "folder": "3232242247"
+  },
+  {
+    "id": "sicefe.senseofdepth",
+    "name": "Sense Of Depth For Tall Buildings",
+    "folder": "3246956515"
+  },
+  {
+    "id": "sensiblebedownership.1trickPwnyta",
+    "name": "Sensible Bed Ownership",
+    "folder": "3328702448"
+  },
+  {
+    "id": "nmeijer.settlementinventory",
+    "name": "Settlement Inventory",
+    "folder": "2083067219"
   },
   {
     "id": "BP.ShowBuildableMaterialCount",
@@ -295,6 +510,11 @@
     "folder": "3232415388"
   },
   {
+    "id": "sarg.smartspeed",
+    "name": "Smart Speed",
+    "folder": "1504723424"
+  },
+  {
     "id": "Mlie.SmarterDeconstructionAndMining",
     "name": "Smarter Deconstruction and Mining (Continued)",
     "folder": "3261302741"
@@ -325,6 +545,11 @@
     "folder": "3265662295"
   },
   {
+    "id": "archie.turrettargetpatch",
+    "name": "Turrets Shoot Hunting Predators",
+    "folder": "3221646589"
+  },
+  {
     "id": "marvinkosh.ughyougotme",
     "name": "Ugh You Got Me",
     "folder": "1542424705"
@@ -333,6 +558,11 @@
     "id": "uglytogether.leeh",
     "name": "Ugly Together",
     "folder": "2884233923"
+  },
+  {
+    "id": "UNAGI.FacialAnimation",
+    "name": "UNAGI Facial Animation",
+    "folder": "3268178647"
   },
   {
     "id": "visibleraidpoints.1trickPwnyta",
@@ -358,6 +588,11 @@
     "id": "Tixiv.WhoShotMyLegOff",
     "name": "Who shot my leg off?",
     "folder": "3491552121"
+  },
+  {
+    "id": "winggar.meaningfulparties",
+    "name": "Wing's Meaningful Parties",
+    "folder": "3504909699"
   },
   {
     "id": "seohyeon.yart",
