@@ -3,11 +3,13 @@ using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
 using RimWorld;
 using RimWorld.Planet;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Xml;
+using HarmonyLib;
 using Multiplayer.Client.Saving;
 using Multiplayer.Client.Util;
 using UnityEngine;
@@ -136,12 +138,21 @@ namespace Multiplayer.Client
             DeepProfiler.End();
         }
 
+        // These mods keep every previous game in memory.
+        private static readonly string[] modCaches =
+        [
+            "VisibleRaidPoints.ThreatPointsBreakdown:letterAssociations",
+            "BetterInfoCard.Dialog_InfoCard_Patch:infoCardStatsDic"
+        ];
+
         // Map and world meshes are only freed by Dispose, never by the garbage collector.
         private static void DisposeGame()
         {
             try
             {
                 Current.Game?.Dispose();
+                foreach (var cache in modCaches)
+                    (AccessTools.Field(cache)?.GetValue(null) as IDictionary)?.Clear();
             }
             catch (System.Exception e)
             {

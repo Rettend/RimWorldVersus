@@ -145,7 +145,8 @@ namespace Multiplayer.Client
                 worldComp = worldComp
             };
 
-            Faction.OfPlayer.Name = $"{Multiplayer.username}'s faction";
+            if (!Faction.OfPlayer.HasName)
+                Faction.OfPlayer.Name = $"{Multiplayer.username}'s faction";
 
             var spectator = AddNewFaction("Spectator", FactionDefOf.PlayerColony);
             spectator.hidden = true;
