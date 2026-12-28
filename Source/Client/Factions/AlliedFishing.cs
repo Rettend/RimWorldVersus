@@ -59,7 +59,7 @@ static class AlliedFishing
                 if (!CountsCarrier(owner, data.colony)) continue;
                 foreach (var pawn in map.mapPawns.FreeHumanlikesSpawnedOfFaction(data.colony))
                     if (pawn.carryTracker?.CarriedThing is { Spawned: false } item &&
-                        ThingRequestGroup.Fish.Includes(item.def)) count += item.stackCount;
+                        ThingRequestGroup.Fish.Includes(item.def) && ItemOwnership.Stock(item, owner)) count += item.stackCount;
             }
             __result = count;
             return false;

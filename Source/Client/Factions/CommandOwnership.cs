@@ -94,6 +94,10 @@ static class CommandOwnership
     {
         if (!PlayerRelations.Active) return true;
         var actor = TickPatch.currentExecutingCmdFaction;
+        foreach (var arg in args)
+            if (arg is Thing item && NeutralItems.Owner(item, actor) != null ||
+                arg is LocalTargetInfo local && NeutralItems.Owner(local.Thing, actor) != null ||
+                arg is Verse.AI.Job job && NeutralItems.Blocked(job, actor)) return false;
         if (method.DeclaringType?.FullName == "AchtungMod.MultiplayerSupport" && method.Name != "ApplySettings")
             return AchtungOrder(method.Name, args, actor);
         if (!Allowed(target, actor) || args.Any(arg => !Allowed(arg, actor))) return false;
@@ -130,7 +134,8 @@ static class CommandOwnership
             if (assignment is CompAssignableToPawn_Bed bed && method.Name == nameof(CompAssignableToPawn.TryAssignPawn))
                 return bed.parent.Spawned && candidate.Spawned && candidate.Map == bed.parent.Map && bed.CanAssignTo(candidate);
         }
-        if (target is CompForbiddable && method.Name == "set_Forbidden") return PlayerRelations.Player(actor);
+        if (target is CompForbiddable toggle && method.Name == "set_Forbidden")
+            return PlayerRelations.Player(actor) && NeutralItems.Owner(toggle.parent, actor) == null;
         if (syncedSelection && target is Blueprint_Build && method.Name == nameof(Blueprint_Build.ChangeStyleOfAllSelected))
             return Find.Selector.selected.Count > 0;
         if (target is Zone_Growing && (method == MpMethodUtil.GetLambda(typeof(Zone_Growing), "GetGizmos", lambdaOrdinal: 1) ||

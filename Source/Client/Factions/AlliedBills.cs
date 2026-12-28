@@ -94,7 +94,9 @@ static class AlliedBills
     {
         static bool Prefix(Thing thing)
         {
-            if (!PlayerRelations.Active || thing.SpawnedParentOrMe is not { } root) return true;
+            if (!PlayerRelations.Active) return true;
+            if (!ItemOwnership.Stock(thing, Faction.OfPlayer)) return false;
+            if (thing.SpawnedParentOrMe is not { } root || thing == root) return true;
             if (root is Pawn carrier) return carrier.Faction == Faction.OfPlayer ||
                 PlayerRelations.Allied(Faction.OfPlayer, carrier.Faction);
             return ColonyStock.Available(root);

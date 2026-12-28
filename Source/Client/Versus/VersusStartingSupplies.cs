@@ -46,6 +46,7 @@ namespace RimWorldVersus
                         foreach (Thing thing in group)
                             if (!(thing is Pawn))
                             {
+                                ItemOwnership.Set(thing, arrivalFaction);
                                 immediateSupplies.Add(thing);
                                 thing.SetForbidden(false, warnOnFail: false);
                             }

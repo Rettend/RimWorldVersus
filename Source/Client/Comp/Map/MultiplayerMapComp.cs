@@ -218,10 +218,12 @@ namespace Multiplayer.Client
                 data.SetAllowed(t, false);
         }
 
+        internal bool itemOwners = true;
         internal bool sharedItems = true;
 
         public void ExposeData()
         {
+            Scribe_Values.Look(ref itemOwners, "itemOwners", false, true);
             Scribe_Values.Look(ref sharedItems, "sharedItems", false, true);
             // Data marker
             if (Scribe.mode == LoadSaveMode.Saving)

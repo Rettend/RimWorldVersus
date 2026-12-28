@@ -50,6 +50,8 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
         AllianceGroups groups = arrival;
         foreach (var f in Players.Where(f => !Participating(f)))
         {
+            var eliminated = Multiplayer.WorldComp.eliminatedOwners;
+            if (!eliminated.Contains(f.loadID)) eliminated.Add(f.loadID);
             offers.Retire(f.loadID);
             if (Players.Any(other => other != f && f.RelationKindWith(other) != FactionRelationKind.Neutral))
                 (groups ??= Groups()).Remove(f.loadID);
@@ -132,7 +134,11 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
             RelationOffers.Set(Get(change.A), Get(change.B), change.After);
         offers.Prune(groups, changes);
         if (loading || changes.Count == 0) return;
-        if (!arrival) AlliedItems.Apply(changes);
+        if (!arrival)
+        {
+            AlliedItems.Apply(changes);
+            NeutralItems.Peace(changes);
+        }
 
         foreach (var change in changes)
         {

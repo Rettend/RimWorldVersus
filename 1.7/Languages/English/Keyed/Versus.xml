@@ -66,6 +66,7 @@
   <MpVersusAcceptPeace>Accept peace</MpVersusAcceptPeace>
   <MpVersusDecline>Decline</MpVersusDecline>
   <MpVersusWithdraw>Withdraw offer</MpVersusWithdraw>
+  <MpVersusBelongsTo>Belongs to {0}.</MpVersusBelongsTo>
   <MpVersusSharedMapInUse>Another player still uses this map.</MpVersusSharedMapInUse>
   <MpCommsAllies>Allies</MpCommsAllies>
   <MpCommsEveryone>Everyone</MpCommsEveryone>

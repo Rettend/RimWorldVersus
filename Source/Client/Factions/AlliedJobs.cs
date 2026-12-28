@@ -26,6 +26,7 @@ static class AlliedJobs
 
     static bool Allowed(Map map, Faction actor, Job job)
     {
+        if (job?.def == null || NeutralItems.Blocked(job, actor)) return false;
         var def = job.def;
         var target = job.targetA;
         bool Accessible(LocalTargetInfo spot) => CanUse(actor, spot.Thing?.Faction);
@@ -71,9 +72,7 @@ static class AlliedJobs
 
         if (haul)
         {
-            bool LostItem(LocalTargetInfo item) => item.Thing is { Spawned: true } thing && !ColonyStock.Available(thing);
             return Accessible(job.targetB) && (def != JobDefOf.HaulToCell || !LostCell(job.targetB)) &&
-                !LostItem(target) && job.targetQueueA?.Exists(LostItem) != true &&
                 job.targetQueueB?.Exists(t => !Accessible(t)) != true;
         }
         return !LostCell(target) && job.targetQueueA?.Exists(LostCell) != true;

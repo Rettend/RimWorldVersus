@@ -21,6 +21,7 @@ public class MultiplayerWorldComp : IHasSessionData
     public SessionManager sessionManager = new(null);
 
     public Faction spectatorFaction;
+    internal List<int> eliminatedOwners = new();
 
     private int currentFactionId;
     private int researchQueueIndex = -1;
@@ -35,6 +36,8 @@ public class MultiplayerWorldComp : IHasSessionData
     public void ExposeData()
     {
         ExposeFactionData();
+        Scribe_Collections.Look(ref eliminatedOwners, "eliminatedOwners", LookMode.Value);
+        eliminatedOwners ??= new();
 
         sessionManager.ExposeSessions();
         // Ensure a pause lock session exists if there's any pause locks registered

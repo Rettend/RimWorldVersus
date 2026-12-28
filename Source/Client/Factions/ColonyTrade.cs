@@ -58,21 +58,18 @@ static class ColonyBeacons
 [HarmonyPatch(typeof(TradeUtility), nameof(TradeUtility.PlayerSellableNow))]
 static class ColonyStock
 {
+    internal static bool Usable(Thing thing) => thing.def.category == ThingCategory.Item
+        ? NeutralItems.Owner(thing, Faction.OfPlayer) == null
+        : Available(thing);
+
     internal static bool Available(Thing thing)
     {
         if (!PlayerRelations.Active) return true;
         var actor = Faction.OfPlayer;
         if (thing is Pawn pawn)
             return (pawn.IsPrisoner || pawn.IsSlave ? Captivity.Captor(pawn) : pawn.Faction) == actor;
-        if (thing.GetInnerIfMinified().Faction is { IsPlayer: true } owner && owner != actor &&
-            !PlayerRelations.Allied(actor, owner))
-            return false;
-        if (!thing.Spawned || thing.def.category != ThingCategory.Item) return true;
-
-        var factions = thing.Map.MpComp().factionData;
-        if (!factions.ContainsKey(actor.loadID)) return false;
-        int stockOwner = LooseItemWealth.Owner(thing.Position, thing.Map.MpComp().Residents, actor.loadID);
-        return stockOwner < 0 || AlliedStorage.InGroup(thing.Map, actor, stockOwner);
+        if (thing.def.category == ThingCategory.Item) return ItemOwnership.Stock(thing, actor);
+        return !PlayerRelations.Pair(actor, thing.Faction) || PlayerRelations.Allied(actor, thing.Faction);
     }
 
     static bool Prefix(Thing t) => Available(t) && (!PlayerRelations.Active || !AlliedLoading.Committed(t, Faction.OfPlayer));

@@ -37,7 +37,11 @@ namespace Multiplayer.Client
             SyncMethod.Register(typeof(Pawn), nameof(Pawn.Name)).ExposeParameter(0)
                 .SetPostInvoke((pawn, _) => ((Pawn)pawn).babyNamingDeadline = -1); // If a newborn was named then mark it as no longer needing to be named
             SyncMethod.Register(typeof(StorageSettings), nameof(StorageSettings.Priority));
-            SyncMethod.Register(typeof(CompForbiddable), nameof(CompForbiddable.Forbidden));
+            SyncMethod.Register(typeof(CompForbiddable), nameof(CompForbiddable.Forbidden))
+                .SetPreInvoke((target, args) =>
+                {
+                    if ((bool)args[0]) Factions.ItemOwnership.GiveUp(((CompForbiddable)target).parent);
+                });
 
             SyncMethod.Register(typeof(Pawn_TimetableTracker), nameof(Pawn_TimetableTracker.SetAssignment));
             SyncMethod.Register(typeof(Pawn_WorkSettings), nameof(Pawn_WorkSettings.SetPriority));

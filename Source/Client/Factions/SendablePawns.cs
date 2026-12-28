@@ -26,7 +26,7 @@ static class SendablePawns
     internal static bool Available(Thing thing, Faction actor)
     {
         if (!PlayerRelations.Active) return true;
-        if (actor == null || actor != Faction.OfPlayer) return false;
+        if (actor == null || actor != Faction.OfPlayer || NeutralItems.Owner(thing, actor) != null) return false;
 
         for (var current = thing; !current.DestroyedOrNull(); current = ThingOwnerUtility.GetFirstParentThing(current))
         {
