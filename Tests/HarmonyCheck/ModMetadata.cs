@@ -43,6 +43,7 @@ internal static class ModMetadata
         CheckMod("InsideZone", "3721183728/Assemblies/InsideZone.dll");
         CheckMod("GraphicChairs", "2982680251/1.6/Assemblies/DoubleGraphicLayer.dll");
         CheckMod("ArchitectOptimizer", "3697920753/1.7/Assemblies/ArchitectMenuOptimizer.dll");
+        CheckMod("SmartSpeed", "1504723424/1.7/Assemblies/SmartSpeed.dll");
 
         void CheckMod(string name, string file)
         {
