@@ -94,10 +94,15 @@ internal static class PartyCauses
         return false;
     }
 
-    private static bool Host(Pawn __2, out Map __state)
+    private static bool Host(Pawn __2, out Map __state, ref bool __result)
     {
         __state = null;
-        if (Multiplayer.Client == null || !PlayerRelations.Player(__2?.Faction)) return true;
+        if (Multiplayer.Client == null) return true;
+        if (!PlayerRelations.Player(__2?.Faction) || __2.Map == null)
+        {
+            __result = true;
+            return false;
+        }
         __state = __2.Map;
         __state.PushFaction(__2.Faction, force: true);
         return true;
@@ -116,6 +121,7 @@ internal static class PartyCauses
         var owner = (subject as Pawn)?.HostFaction ?? subject?.Faction ?? (other as Thing)?.Faction;
         var map = (origin.GetValue(__0) as Map)?.uniqueID ?? -1;
         var events = history.GetOrCreateValue(__instance).events;
+        events.RemoveAll(Expired);
         foreach (var faction in Find.FactionManager.AllFactions.Where(PlayerRelations.Participating).OrderBy(f => f.loadID))
         {
             if (owner != null && faction != owner) continue;
