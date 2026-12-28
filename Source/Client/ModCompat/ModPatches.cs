@@ -26,6 +26,7 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static void Init()
     {
+        Install("zeracronius.dynamictradeinterface", "Dynamic Trade Interface", "DynamicTradeInterface", DynamicTrade.Resolve);
         Install("seekiworksmod.no18", "Forced Rearmament", "Forced Rearmament", ForcedRearmament.Resolve);
         Install("memegoddess.mealsonwheels", "Meals On Wheels", "Meals_On_Wheels", MealsOnWheels.Resolve);
         Install("nmeijer.settlementinventory", "Settlement Inventory", "SettlementInventory", SettlementInventory.Resolve);
