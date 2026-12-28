@@ -145,6 +145,11 @@
     "folder": "2822058610"
   },
   {
+    "id": "FrozenSnowFox.FrozenSnowFoxTweaks",
+    "name": "[FSF] FrozenSnowFox Tweaks",
+    "folder": "2893432492"
+  },
+  {
     "id": "Sea.ConsistentGeneInheritanceContinued",
     "name": "Consistent Gene Inheritance (1.6 VERSION)",
     "folder": "3225695697"
@@ -300,6 +305,11 @@
     "folder": "1701592470"
   },
   {
+    "id": "m00nl1ght.MapPreview",
+    "name": "Map Preview",
+    "folder": "2800857642"
+  },
+  {
     "id": "Memegoddess.MealsOnWheels",
     "name": "Meals On Wheels - Continued",
     "folder": "3538082807"
@@ -338,6 +348,11 @@
     "id": "Andromeda.NiceInventoryTab",
     "name": "Nice Inventory Tab",
     "folder": "3609897594"
+  },
+  {
+    "id": "Vesper.NotMyFault",
+    "name": "Not My Fault",
+    "folder": "2870045856"
   },
   {
     "id": "llunak.NoDefaultGatherSpot",
@@ -430,6 +445,11 @@
     "folder": "1508850027"
   },
   {
+    "id": "TheLordDrake.RoomFood",
+    "name": "Room Food",
+    "folder": "3530729319"
+  },
+  {
     "id": "crtdgd.RoomQualityColors",
     "name": "Room Quality Colors",
     "folder": "3407965871"
@@ -488,6 +508,11 @@
     "id": "ray1203.SimpleCameraSetting",
     "name": "SimpleCameraSetting",
     "folder": "3232415388"
+  },
+  {
+    "id": "sarg.smartspeed",
+    "name": "Smart Speed",
+    "folder": "1504723424"
   },
   {
     "id": "Mlie.SmarterDeconstructionAndMining",
