@@ -14,7 +14,7 @@ internal static class PrisonerInteractions
 {
     private static MethodInfo setter, allowed;
     private static Type mode;
-    private static object defaults;
+    [ThreadStatic] private static int drawing;
 
     internal static ModPatches Resolve(Assembly assembly)
     {
@@ -24,11 +24,8 @@ internal static class PrisonerInteractions
         setter = plan.Method(tracker, "set_Item", "Void(Pawn,ExtraMode)");
         allowed = plan.Method(root + "CustomPrisonerInteractions", "CanUseExtraMode", "static Boolean(Pawn,ExtraMode)");
         mode = setter.GetParameters()[1].ParameterType;
-        var settings = assembly.GetType(root + "CustomPrisonerInteractionsSettings", true);
-        defaults = Activator.CreateInstance(settings);
-        settings.GetField("DefaultNewValue").SetValue(defaults, PrisonerInteractionModeDefOf.MaintainOnly);
-        plan.Add(root + "CustomPrisonerInteractionsMod", "get_Settings",
-            "CustomPrisonerInteractionsSettings()", nameof(Defaults));
+        plan.Add(root + "ITab_Pawn_Visitor_FillTab", "Postfix", "static Void(Vector2&,Tuple`2)",
+            nameof(Begin), finalizer: nameof(End));
         plan.Add(tracker, "set_Item", "Void(Pawn,ExtraMode)", nameof(Intercept));
         plan.Add(root + "CustomPrisonerInteractions", "TryMigrateExtraInteraction",
             "static Boolean(Pawn,ExtraMode&)", nameof(SinglePlayer));
@@ -41,12 +38,8 @@ internal static class PrisonerInteractions
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
 
-    private static bool Defaults(ref object __result)
-    {
-        if (SinglePlayer()) return true;
-        __result = defaults;
-        return false;
-    }
+    private static void Begin() => drawing++;
+    private static void End() => drawing--;
 
     private static bool Show() => SinglePlayer() || Find.Selector.SingleSelectedThing is Pawn { IsPrisoner: true } p &&
         p.HostFaction == Multiplayer.RealPlayerFaction;
@@ -67,6 +60,7 @@ internal static class PrisonerInteractions
     private static bool Intercept(Pawn __0, object __1)
     {
         if (!Multiplayer.InInterface) return true;
+        if (drawing != 0) return false;
         int value = (int)__1;
         if (value is 1 or 2 or 13 or 14 && __0.HostFaction == Multiplayer.RealPlayerFaction &&
             __0.guest.ExclusiveInteractionMode == PrisonerInteractionModeDefOf.Release) Set(__0, value);
