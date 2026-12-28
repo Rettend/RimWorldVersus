@@ -14,6 +14,7 @@ internal static class QualityBuilder
 {
     private static Type component, skilled, unskilled;
     private static FieldInfo choice;
+    private static PropertyInfo reached, pending, attempts, desired, enabled;
     private static object defaults;
     private static Action<Thing, QualityCategory?, bool> apply;
     private static Func<Map, int> best;
@@ -26,6 +27,15 @@ internal static class QualityBuilder
         const string work = root + "_WorkGiver_ConstructFinishFrames";
         var plan = new ModPatches(assembly, typeof(QualityBuilder));
         component = assembly.GetType(root + "CompQualityBuilder", true);
+        PropertyInfo Property(string name, Type type) => component.GetProperty(name) is { CanRead: true, CanWrite: true } p &&
+            p.PropertyType == type ? p : throw new MissingMemberException(component.FullName, name);
+        reached = Property("isDesiredMinQualityReached", typeof(bool));
+        pending = Property("pendingQualityRebuild", typeof(bool));
+        attempts = Property("qualityRebuildAttempts", typeof(int));
+        desired = Property("desiredMinQuality", typeof(QualityCategory));
+        enabled = Property("isSkilled", typeof(bool));
+        plan.Add(utility, "checkAndDesignateForRebuild", "static Void(Building,CompQualityBuilder)", prefix: nameof(CheckQuality));
+        plan.Native(typeof(DesignationManager), nameof(DesignationManager.RemoveDesignation), postfix: nameof(Cancelled));
         skilled = assembly.GetType(root + "_Designator_SkilledBuilder", true);
         unskilled = assembly.GetType(root + "_Designator_UnSkilledBuilder", true);
         choice = AccessTools.Field(skilled, "curQualityCat");
@@ -98,6 +108,34 @@ internal static class QualityBuilder
         __state = null;
         // The saved comp and designation manager already contain the order on reload.
         return SinglePlayer() || !__0 && __instance.parent is Blueprint && Scope(__instance.parent, out __state);
+    }
+
+    private static void CheckQuality(Building __0, ThingComp __1)
+    {
+        if (SinglePlayer() || __0?.Spawned != true || __1 == null || !__0.TryGetQuality(out var actual)) return;
+        var orders = __0.Map.designationManager;
+        if (!PlayerRelations.Player(__0.Faction) || __0.Faction != Faction.OfPlayer) return;
+        bool needsWork = (bool)enabled.GetValue(__1) && actual < (QualityCategory)desired.GetValue(__1);
+        reached.SetValue(__1, !needsWork);
+        if (!(bool)pending.GetValue(__1)) return;
+        var order = orders.DesignationOn(__0, DesignationDefOf.Deconstruct);
+        if (order == null) ResetPending(__1);
+        else if (!needsWork) orders.RemoveDesignation(order);
+    }
+
+    private static void Cancelled(DesignationManager __instance, Designation __0)
+    {
+        if (SinglePlayer() || !Multiplayer.ExecutingCmds || __0.def != DesignationDefOf.Deconstruct ||
+            __0.target.Thing is not Building { Spawned: true } building ||
+            building.Faction != TickPatch.currentExecutingCmdFaction || building.Map.designationManager != __instance) return;
+        var comp = building.AllComps.FirstOrDefault(component.IsInstanceOfType);
+        if (comp != null && (bool)pending.GetValue(comp)) ResetPending(comp);
+    }
+
+    private static void ResetPending(ThingComp comp)
+    {
+        pending.SetValue(comp, false);
+        attempts.SetValue(comp, 0);
     }
 
     private static bool Rebuild(JobDriver_Deconstruct __0, out FactionMapScope __state)
@@ -179,5 +217,6 @@ internal static class QualityBuilder
         if (!PlayerRelations.Player(actor) || !Eligible(target) || target.Faction != actor || target.Fogged() ||
             quality > QualityCategory.Legendary) return;
         apply(target, quality, enable);
+        if (!enable) ResetPending(((ThingWithComps)target).AllComps.First(component.IsInstanceOfType));
     }
 }
