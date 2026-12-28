@@ -284,7 +284,7 @@ internal static class NiceInventory
     }
 
     private static bool CanWear(Pawn pawn, Apparel item) => pawn.apparel != null && !item.Destroyed &&
-        EquipmentUtility.CanEquip(item, pawn) && item.PawnCanWear(pawn) &&
+        EquipmentUtility.CanEquip(item, pawn) && item.PawnCanWear(pawn, ignoreGender: true) &&
         ApparelUtility.HasPartsToWear(pawn, item.def) && !pawn.apparel.WouldReplaceLockedApparel(item);
 
     private static bool FinishWear(JobDriver __instance)
