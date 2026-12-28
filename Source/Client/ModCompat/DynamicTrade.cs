@@ -269,7 +269,7 @@ internal static class DynamicTrade
         if (active?.Window != __instance || TradingWindow.drawingTrade is not { } window) return false;
         SendEdits(active);
         window.preview.UpdateCurrencyCount();
-        active.Quote = window.validCounts ? window.preview.Quote() : null;
+        active.Quote = window.CaptureQuote();
         return active.Quote != null;
     }
 

@@ -70,6 +70,9 @@ namespace Multiplayer.Client
         internal static void ShowBusy() =>
             Messages.Message("MpVersusTraderBusy".Translate(), MessageTypeDefOf.RejectInput, historical: false);
 
+        internal static void ShowChangedOffer() =>
+            Messages.Message("MpVersusTradeChanged".Translate(), MessageTypeDefOf.RejectInput, historical: false);
+
         public bool CanExistWith(Session other)
         {
             if (other is not MpTradeSession otherTrade)
@@ -212,8 +215,7 @@ namespace Multiplayer.Client
                 deal.RebuildStock(executing: true);
                 if (!Persistent.TradeTerms.Matches(quote, deal.Quote()))
                 {
-                    if (TickPatch.currentExecutingCmdIssuedBySelf)
-                        Messages.Message("MpVersusTradeChanged".Translate(), MessageTypeDefOf.RejectInput, historical: false);
+                    if (TickPatch.currentExecutingCmdIssuedBySelf) ShowChangedOffer();
                     return;
                 }
                 if (deal.TryExecute(out bool traded))

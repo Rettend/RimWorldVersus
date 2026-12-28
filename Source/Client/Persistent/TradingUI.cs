@@ -156,7 +156,14 @@ namespace Multiplayer.Client
 
         private readonly Dictionary<Tradeable, MpTransferableReference> sources = new();
         internal MpTradeDeal preview;
-        internal bool validCounts;
+        private bool validCounts;
+
+        internal int[] CaptureQuote()
+        {
+            var result = validCounts ? preview.Quote() : null;
+            if (result == null) MpTradeSession.ShowChangedOffer();
+            return result;
+        }
 
         private void RebuildPreview(MpTradeSession session, bool switched)
         {
@@ -331,7 +338,7 @@ namespace Multiplayer.Client
             if (TradingWindow.drawingTrade is { } window && __instance is MpTradeDeal deal)
             {
                 window.offer = deal;
-                window.quote = window.validCounts ? deal.Quote() : null;
+                window.quote = window.CaptureQuote();
             }
         }
     }
