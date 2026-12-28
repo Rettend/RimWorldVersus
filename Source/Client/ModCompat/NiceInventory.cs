@@ -1,0 +1,167 @@
+using System.Reflection;
+using System.Reflection.Emit;
+using HarmonyLib;
+using Multiplayer.API;
+using Multiplayer.Client.Factions;
+using RimWorld;
+using Verse;
+
+namespace Multiplayer.Client.ModCompat;
+
+internal static class NiceInventory
+{
+    private static MethodInfo remove, wear, drop, equip, store, pickup, selected;
+    private static FieldInfo lastPawn;
+    internal static bool Active => lastPawn != null;
+
+    internal static ModPatches Resolve(Assembly assembly)
+    {
+        const string root = "NiceInventoryTab.";
+        const string commands = root + "CommandUtility";
+        const string tile = root + "InventoryAddUtility";
+        const string optimizer = root + "Dialog_OptimizeEquipment";
+        const string tab = root + "ITab_Pawn_Gear_Patch";
+        var plan = new ModPatches(assembly, typeof(NiceInventory));
+        lastPawn = AccessTools.Field(assembly.GetType(tab, true), "lastPawn") ?? throw new MissingFieldException(tab);
+        plan.Add(tab, "Prefix", "static Boolean(ITab_Pawn_Gear,Vector2&)", nameof(Begin), finalizer: nameof(End));
+        plan.Add(root + "Utils", "get_InDevMode", "static Boolean()", nameof(SinglePlayer));
+        plan.Add(root + "BillFinished_Patch", "Postfix", "static Void(Toil&)", nameof(SinglePlayer));
+        plan.Add(commands, "CommandCreate", "static Void(Building_WorkTable,ThingDef,RecipeDef,ApparelLayerDef)", nameof(Create));
+        plan.Add(commands, "CommandWear", "static Void(Pawn,Thing)", nameof(Loose));
+        plan.Add(optimizer, "CommandWear", "Void(Thing)", nameof(OptimizeWear));
+        plan.Add(optimizer, "CommandDrop", "Void(Thing)", nameof(OptimizeDrop));
+        plan.Add(commands, "CommandRemoveToInventory", "static Void(Pawn,Thing,Boolean)", nameof(Remove));
+        remove = plan.targets[^1].method;
+        plan.Add(commands, "CommandWearFromInventory", "static Void(Pawn,Thing)", nameof(Wear));
+        wear = plan.targets[^1].method;
+        plan.Add(commands, "CommandDrop", "static Void(Pawn,Thing)", nameof(Drop));
+        drop = plan.targets[^1].method;
+        plan.Add(commands, "CommandEquipWeaponFromInventory", "static Void(Pawn,ThingWithComps)", nameof(Equip));
+        equip = plan.targets[^1].method;
+        plan.Add(commands, "CommandMoveWeaponToInventory", "static Void(Pawn,ThingWithComps)", nameof(Store));
+        store = plan.targets[^1].method;
+        plan.Add(tile, "QueuePickupJobs", "static Void(Pawn,ThingDef,Int32,Boolean)", nameof(Pickup));
+        pickup = plan.targets[^1].method;
+        plan.Add(tile, "QueueSelectedColonyItemJob", "static Void(Pawn,Thing,Boolean)", nameof(Select));
+        selected = plan.targets[^1].method;
+        plan.Add(tile, "QueueWeaponEquipJob", "static Boolean(Pawn,Thing)", nameof(Loose));
+        plan.Add(tile, "IsAvailableMapItem", "static Boolean(Pawn,Thing,Area,Boolean)", nameof(Available));
+        plan.Add(root + "ApparelSlotUtility", "CanTakeApparelFromColony", "static Boolean(Pawn,Thing,Boolean)", nameof(Available));
+        void Forced(string type, string name, string args = "") =>
+            plan.Add(root + type, name, $"Void({args})", change: il =>
+                ModPatches.Replace(il, OpCodes.Callvirt, "RimWorld.OutfitForcedHandler.SetForced", 1,
+                    AccessTools.Method(typeof(NiceInventory), nameof(Force))));
+        Forced("ApparelGridSlot", "Draw");
+        Forced("ApparelGridSlot+<>c__DisplayClass23_0", "<Draw>b__7");
+        Forced("ApparelGridSlot+<>c__DisplayClass23_0", "<Draw>b__8");
+        Forced("EquippedItem", "DrawLabelAndButtons", "Rect");
+        Forced("EquippedItem", "<Draw>b__31_4");
+        Forced("EquippedItem", "<Draw>b__31_5");
+        Forced("NewEquippedItem", "DrawCornerActions", "Rect,Boolean");
+        Forced("NewEquippedItem", "<HandleClick>b__30_1");
+        return plan;
+    }
+
+    private static bool SinglePlayer() => Multiplayer.Client == null;
+    private static void Begin(ref bool __state) => NiceBills.Begin(ref __state);
+    private static void End(bool __state) => NiceBills.End(__state);
+    private static bool Available(Thing __1) => SinglePlayer() || __1 != null && ColonyStock.Available(__1);
+    private static bool Controlled(Pawn pawn) => MintMenus.Controlled(pawn, TickPatch.currentExecutingCmdFaction) &&
+        !pawn.Downed && !pawn.InMentalState && pawn.Faction == Faction.OfPlayer;
+
+    private static bool Create(Building_WorkTable __0, ThingDef __1, RecipeDef __2)
+    {
+        if (SinglePlayer()) return true;
+        if (Multiplayer.ShouldSync && lastPawn.GetValue(null) is Pawn pawn) Craft(pawn, __0, __1, __2);
+        return false;
+    }
+
+    [SyncMethod(cancelIfAnyArgNull = true)]
+    private static void Craft(Pawn pawn, Building_WorkTable bench, ThingDef product, RecipeDef def)
+    {
+        if (lastPawn != null && Controlled(pawn) && NiceBills.CanAdd(bench, def, pawn.Faction) && bench.Map == pawn.Map &&
+            product.IsApparel && def.ProducedThingDef == product) bench.BillStack.AddBill(def.MakeNewBill());
+    }
+
+    private static bool Loose(Pawn __0, Thing __1)
+    {
+        if (SinglePlayer()) return true;
+        if (Multiplayer.ShouldSync && __1 != null) MintMenus.Order(__0, __1, -1, false);
+        return false;
+    }
+
+    private static bool OptimizeWear(Pawn ___pawn, Thing __0) => Loose(___pawn, __0);
+    private static bool OptimizeDrop(Pawn ___pawn, Thing __0) => Drop(___pawn, __0);
+    private static bool Remove(Pawn __0, Thing __1) => Send(__0, __1, Action.Remove);
+    private static bool Wear(Pawn __0, Thing __1) => Send(__0, __1, Action.Wear);
+    private static bool Drop(Pawn __0, Thing __1) => Send(__0, __1, Action.Drop);
+    private static bool Equip(Pawn __0, Thing __1) => Send(__0, __1, Action.Equip);
+    private static bool Store(Pawn __0, Thing __1) => Send(__0, __1, Action.Store);
+
+    private enum Action { Remove, Wear, Drop, Equip, Store, Force, Clear, Take }
+
+    private static void Force(OutfitForcedHandler handler, Apparel item, bool forced)
+    {
+        if (SinglePlayer()) handler.SetForced(item, forced);
+        else if (item?.Wearer?.outfits?.forcedHandler == handler)
+            Send(item.Wearer, item, forced ? Action.Force : Action.Clear);
+    }
+
+    private static bool Send(Pawn pawn, Thing item, Action action)
+    {
+        if (SinglePlayer() || Multiplayer.ExecutingCmds) return true;
+        if (Multiplayer.ShouldSync) Transfer(pawn, item, action);
+        return false;
+    }
+
+    [SyncMethod(cancelIfAnyArgNull = true)]
+    private static void Transfer(Pawn pawn, Thing item, Action action)
+    {
+        if (drop == null || !Controlled(pawn) || item.Destroyed || pawn.inventory == null) return;
+        bool carried = pawn.inventory.innerContainer.Contains(item);
+        bool worn = MintMenus.CanRemove(pawn, item, pawn.Faction);
+        switch (action)
+        {
+            case Action.Remove when worn && item is Apparel:
+                remove.Invoke(null, [pawn, item, true]);
+                break;
+            case Action.Wear when carried && item is Apparel ap && pawn.apparel != null &&
+                ApparelUtility.HasPartsToWear(pawn, ap.def) && !pawn.apparel.WouldReplaceLockedApparel(ap):
+                wear.Invoke(null, [pawn, ap]);
+                break;
+            case Action.Drop when worn || carried && !item.def.destroyOnDrop:
+                drop.Invoke(null, [pawn, item]);
+                break;
+            case Action.Equip when carried && item is ThingWithComps && item.def.IsWeapon && pawn.equipment != null &&
+                EquipmentUtility.CanEquip(item, pawn) && !pawn.WorkTagIsDisabled(WorkTags.Violent) &&
+                (pawn.equipment.Primary == null || MintMenus.CanRemove(pawn, pawn.equipment.Primary, pawn.Faction)):
+                equip.Invoke(null, [pawn, item]);
+                break;
+            case Action.Store when worn && pawn.equipment?.Primary == item:
+                store.Invoke(null, [pawn, item]);
+                break;
+            case Action.Force or Action.Clear when worn && item is Apparel apparel:
+                pawn.outfits?.forcedHandler.SetForced(apparel, action == Action.Force);
+                break;
+            case Action.Take when item.Spawned && item.Map == pawn.Map && ColonyStock.Available(item):
+                selected.Invoke(null, [pawn, item, false]);
+                break;
+        }
+    }
+
+    private static bool Select(Pawn __0, Thing __1, bool __2) =>
+        __2 ? Loose(__0, __1) : Send(__0, __1, Action.Take);
+
+    private static bool Pickup(Pawn __0, ThingDef __1, int __2, bool __3)
+    {
+        if (SinglePlayer() || Multiplayer.ExecutingCmds) return true;
+        if (Multiplayer.ShouldSync) Take(__0, __1, __2, __3);
+        return false;
+    }
+
+    [SyncMethod(cancelIfAnyArgNull = true)]
+    private static void Take(Pawn pawn, ThingDef def, int count, bool weapons)
+    {
+        if (pickup != null && Controlled(pawn) && count > 0) pickup.Invoke(null, [pawn, def, count, weapons]);
+    }
+}
