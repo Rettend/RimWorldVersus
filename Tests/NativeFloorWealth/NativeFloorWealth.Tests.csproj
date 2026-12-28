@@ -40,6 +40,7 @@
     <Compile Include="..\..\Source\Client\Factions\ColonyGoodwill.cs" Link="ColonyGoodwill.cs" />
     <Compile Include="..\..\Source\Client\Factions\ShipOwnership.cs" Link="ShipOwnership.cs" />
     <Compile Include="..\..\Source\Client\Factions\CommandOwnership.cs" Link="CommandOwnership.cs" />
+    <Compile Include="..\..\Source\Client\Factions\OwnedDesignations.cs" Link="OwnedDesignations.cs" />
     <Compile Include="..\..\Source\Client\Factions\BiotechJobs.cs" Link="BiotechJobs.cs" />
     <Compile Include="..\..\Source\Client\Patches\EarlyPatchAttribute.cs" Link="EarlyPatchAttribute.cs" />
     <Compile Include="..\..\Source\Client\Saving\Scribe_Custom.cs" Link="Scribe_Custom.cs" />

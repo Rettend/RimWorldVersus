@@ -94,6 +94,9 @@ static class CommandOwnership
         if (method.DeclaringType?.FullName == "AchtungMod.MultiplayerSupport" && method.Name != "ApplySettings")
             return AchtungOrder(method.Name, args, actor);
         if (!Allowed(target, actor) || args.Any(arg => !Allowed(arg, actor))) return false;
+        if (target is DesignationManager && method.Name == nameof(DesignationManager.AddDesignation) &&
+            args is [Designation { target.Thing: { } thing }])
+            return OwnedDesignations.Allowed(thing, actor);
         if (method.DeclaringType == typeof(HealthCardUtility) && method.Name == nameof(HealthCardUtility.CreateSurgeryBill))
             return args[0] is Pawn patient && Captivity.CanOperate(patient, actor);
         if ((method.DeclaringType?.DeclaringType == typeof(LordJob_BestowingCeremony) ||

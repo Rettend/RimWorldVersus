@@ -153,6 +153,14 @@ namespace Multiplayer.Common
 
         public void OnJoin(ServerPlayer player)
         {
+            InitializePlayer(player);
+            server.SendNotification("MpPlayerConnected", player.Username);
+            server.SendChat($"{player.Username} has joined.");
+            server.SendToPlaying(ServerPlayerListPacket.Add(player.PlayerInfoPacket()));
+        }
+
+        private void InitializePlayer(ServerPlayer player)
+        {
             player.hasJoined = true;
             var standalonePrimaryPlayer = server.IsStandaloneServer &&
                 !server.JoinedPlayers.Any(p => p != player && !p.IsArbiter);
@@ -168,17 +176,12 @@ namespace Multiplayer.Common
                 server.commands.Send(CommandType.CancelSessions, ScheduledCommand.NoFaction, ScheduledCommand.Global,
                     ByteWriter.GetBytes(player.FactionId, true));
 
-            server.SendNotification("MpPlayerConnected", player.Username);
-            server.SendChat($"{player.Username} has joined.");
-
             if (!player.IsArbiter)
             {
                 if (!givenColors.TryGetValue(player.Username, out ColorRGB color))
                     givenColors[player.Username] = color = PlayerColors[givenColors.Count % PlayerColors.Length];
                 player.color = color;
             }
-
-            server.SendToPlaying(ServerPlayerListPacket.Add(player.PlayerInfoPacket()));
         }
 
         public void SendInitDataCommand(ServerPlayer player)
@@ -200,9 +203,9 @@ namespace Multiplayer.Common
 
         public void MakeHost(ServerPlayer host)
         {
-            OnJoin(host);
-
+            // The local host skips the loading snapshot, so it must receive every command from the start.
             host.conn.ChangeState(ConnectionStateEnum.ServerPlaying);
+            InitializePlayer(host);
             host.SendPlayerList();
             SendInitDataCommand(host);
             host.UpdateStatus(PlayerStatus.Playing);

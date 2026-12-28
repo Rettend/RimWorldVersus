@@ -234,6 +234,25 @@ internal static class OwnedCommands
             Set(foreign, "factionInt", rival);
             if ((bool)fieldRule.Invoke(null, [foreign, "building"]))
                 throw new Exception("Own command coverage requires active colony ownership");
+            var acceptance = AccessTools.Method(M("Factions.OwnedDesignations"), "Prefix");
+            var order = AccessTools.Method(M("Factions.OwnedDesignationOrders"), "Prefix");
+            var manager = Make(G("Verse.DesignationManager"));
+            var add = AccessTools.Method(manager.GetType(), "AddDesignation");
+            var designation = RuntimeHelpers.GetUninitializedObject(G("Verse.Designation"));
+            var stove = RuntimeHelpers.GetUninitializedObject(G("Verse.Building"));
+            Set(designation, "target", Activator.CreateInstance(G("Verse.LocalTargetInfo"), [stove]));
+            var flick = RuntimeHelpers.GetUninitializedObject(G("RimWorld.CompFlickable"));
+            Set(flick, "parent", stove);
+            foreach (var faction in new[] { own, rival, null })
+            {
+                Set(stove, "factionInt", faction);
+                bool allowed = faction != rival;
+                if ((bool)acceptance.Invoke(null, [stove, null]) != allowed ||
+                    (bool)order.Invoke(null, [stove]) != allowed ||
+                    (bool)methodRule.Invoke(null, [add, manager, new[] { designation }, false]) != allowed ||
+                    (bool)fieldRule.Invoke(null, [flick, "wantSwitchOn"]) != allowed)
+                    throw new Exception("Designation or flick ownership mismatch after stove ownership changed");
+            }
             foreach (var handler in handlers.Cast<object>())
             {
                 if ((bool)Get(handler, "debugOnly") || (bool)Get(handler, "hostOnly")) continue;
