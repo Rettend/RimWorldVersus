@@ -27,6 +27,7 @@
       <Compile Include="..\Client\Persistent\TransferPlan.cs" Link="Client\TransferPlan.cs" />
       <Compile Include="..\Client\UI\PingInput.cs" Link="Client\PingInput.cs" />
       <Compile Include="..\Client\Session\CommsFeed.cs" Link="Client\CommsFeed.cs" />
+      <Compile Include="..\Client\Factions\ColonyViewRules.cs" Link="Client\ColonyViewRules.cs" />
       <Compile Include="..\Client\Factions\PawnDraftXml.cs" Link="Client\PawnDraftXml.cs" />
       <Compile Include="..\Client\Settings\DesyncTracingMode.cs" Link="Client\DesyncTracingMode.cs" />
       <Compile Include="..\Client\Desyncs\DesyncTraceCapture.cs" Link="Client\DesyncTraceCapture.cs" />
