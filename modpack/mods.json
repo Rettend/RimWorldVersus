@@ -85,6 +85,16 @@
     "folder": "3663410182"
   },
   {
+    "id": "TSA.CaravanSkillSort",
+    "name": "Caravan Skill Sort",
+    "folder": "3676122231"
+  },
+  {
+    "id": "zylle.ChildrensDrawings",
+    "name": "Childrens Drawings",
+    "folder": "2918817041"
+  },
+  {
     "id": "Cerule.CleaningAreaRelaunched",
     "name": "Cleaning Area Relaunched",
     "folder": "3586697885"
@@ -110,6 +120,16 @@
     "folder": "2599942235"
   },
   {
+    "id": "Mlie.DressForTheWeather",
+    "name": "Dress for the Weather (Continued)",
+    "folder": "3607724833"
+  },
+  {
+    "id": "Dubwise.DubsApparelTweaks",
+    "name": "Dubs Apparel Tweaks",
+    "folder": "2296697286"
+  },
+  {
     "id": "Dubwise.DubsMintMenus",
     "name": "Dubs Mint Menus",
     "folder": "1446523594"
@@ -128,6 +148,11 @@
     "id": "Mlie.FoodAlert",
     "name": "Food Alert (Continued)",
     "folder": "2017538067"
+  },
+  {
+    "id": "stevezero.FullArmorHandsFeet",
+    "name": "Full Armor - Hands and Feet [1.7]",
+    "folder": "3530977354"
   },
   {
     "id": "ka.functionalroom.latest",
@@ -165,6 +190,11 @@
     "folder": "1701592470"
   },
   {
+    "id": "Arkymn.MoreTraitSlots",
+    "name": "More Trait Slots",
+    "folder": "3639215530"
+  },
+  {
     "id": "IssacZhuang.MuzzleFlash",
     "name": "Muzzle Flash",
     "folder": "2917732219"
@@ -180,9 +210,19 @@
     "folder": "3606988458"
   },
   {
+    "id": "Mlie.PawnNameVariety",
+    "name": "Pawn Name Variety (Continued)",
+    "folder": "3548290568"
+  },
+  {
     "id": "Mehni.PickUpAndHaul",
     "name": "Pick Up And Haul",
     "folder": "1279012058"
+  },
+  {
+    "id": "seekiworksmod.no10",
+    "name": "Prioritize Meals over Preserved Foods",
+    "folder": "2899127245"
   },
   {
     "id": "Mlie.ProstheticNoMissingBodyParts",
@@ -205,6 +245,11 @@
     "folder": "1332119637"
   },
   {
+    "id": "Mlie.RelevantStatsInDescription",
+    "name": "Relevant Stats In Description",
+    "folder": "2692669482"
+  },
+  {
     "id": "Jaxe.RimHUD",
     "name": "RimHUD",
     "folder": "1508850027"
@@ -215,9 +260,19 @@
     "folder": "3407965871"
   },
   {
+    "id": "MemeGoddess.SearchAndDestroy",
+    "name": "Search and Destroy (Continued)",
+    "folder": "3232242247"
+  },
+  {
     "id": "BP.ShowBuildableMaterialCount",
     "name": "Show Buildable Material Count",
     "folder": "3245101540"
+  },
+  {
+    "id": "Spacemoth.ShowKnownTechprints",
+    "name": "Show Known Techprints",
+    "folder": "2920370783"
   },
   {
     "id": "Mlie.ShowMeYourHands",
@@ -228,6 +283,11 @@
     "id": "kathanon.ShowWeaponTallies",
     "name": "Show Weapon Tallies",
     "folder": "2901520677"
+  },
+  {
+    "id": "SunshineyDays.SimpleBlinkingAnimation",
+    "name": "Simple Blinking Animation",
+    "folder": "3529626689"
   },
   {
     "id": "ray1203.SimpleCameraSetting",
@@ -265,6 +325,11 @@
     "folder": "3265662295"
   },
   {
+    "id": "marvinkosh.ughyougotme",
+    "name": "Ugh You Got Me",
+    "folder": "1542424705"
+  },
+  {
     "id": "uglytogether.leeh",
     "name": "Ugly Together",
     "folder": "2884233923"
@@ -293,6 +358,11 @@
     "id": "Tixiv.WhoShotMyLegOff",
     "name": "Who shot my leg off?",
     "folder": "3491552121"
+  },
+  {
+    "id": "seohyeon.yart",
+    "name": "Yet Another Research Tree (YART)",
+    "folder": "3745434121"
   },
   {
     "id": "ai.improved.icons",
