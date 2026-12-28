@@ -26,6 +26,29 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static void Init()
     {
+        Install("mehni.numbers", "Numbers", "Numbers", Numbers.Resolve);
+        Install("winggar.meaningfulparties", "Wing's Meaningful Parties", "MeaningfulParties", PartyCauses.Resolve);
+        Install("nals.facialanimation", "Facial Animation", "FacialAnimation", FacialAnimation.Resolve);
+        Install("ninagoblin.alliesarehelpful", "Allies are Helpful", "AlliesAreHelpful", HelpfulAllies.Resolve);
+        Install("lornath.diseaseimmunityprogresstracker", "Disease Immunity Progress Tracker", "DiseaseImmunityProgressTracker", DiseaseHistory.Resolve);
+        Install("tk421storm.prioritytreatmentressurected", "Priority Treatment Ressurected", "PriorityTreatmentRessurected", PriorityTreatment.Resolve);
+        Install("sensiblebedownership.1trickpwnyta", "Sensible Bed Ownership", "SensibleBedOwnership", SensibleBeds.Resolve);
+        Install("gondragon.defensivepositions", "Defensive Positions", "DefensivePositions", DefensivePositions.Resolve);
+        Install("mlie.customprisonerinteractions", "Custom Prisoner Interactions", "CustomPrisonerInteractions", PrisonerInteractions.Resolve);
+        Install("jdalt.gmmsn", "Growth Moments Make Sense Now", "GMMSN", GrowthInheritance.Resolve);
+        Install("7h0m4s.rimworld.rimworldlettergravshipready", "Letter Gravship Ready", "RimworldLetterGravShipReady", GravshipReady.Resolve);
+        Install("fluffy.pharmacist", "Pharmacist: Represcribed", "PharmacistReprescribed", Pharmacist.Resolve);
+        Install("davai.sortedcategories", "Davai's Sorted Categories", "DavaiSortedCategories", SortedCategories.Resolve);
+        Install("kathanon.craftwithcolor", "Craft With Color", "CraftWithColor", CraftColor.Resolve);
+        Install("kopp.caravanformationimprovements", "Caravan Formation Improvements", "CaravanFormationImprovements", CaravanFormation.Resolve);
+        Install("kopp.caravanitemselectionenhanced", "Caravan Item Selection Enhanced", "CaravanItemSelectionEnhanced", CaravanItems.Resolve);
+        Install("zeracronius.dynamictradeinterface", "Dynamic Trade Interface", "DynamicTradeInterface", DynamicTrade.Resolve);
+        Install("seekiworksmod.no18", "Forced Rearmament", "Forced Rearmament", ForcedRearmament.Resolve);
+        Install("memegoddess.mealsonwheels", "Meals On Wheels", "Meals_On_Wheels", MealsOnWheels.Resolve);
+        Install("nmeijer.settlementinventory", "Settlement Inventory", "SettlementInventory", SettlementInventory.Resolve);
+        Install("andromeda.niceinventorytab", "Nice Inventory Tab", "NiceInventoryTab", NiceInventory.Resolve);
+        Install("hicon.nicebilltabexpansion", "Nice Bill Tab - Expansion", "NiceBillTabExpansion", NiceBillExpansion.Resolve);
+        Install("andromeda.nicebilltab", "Nice Bill Tab", "NiceBillTab", NiceBills.Resolve);
         Install("dhultgren.smarterconstruction", "Smarter Construction", "SmarterConstruction", Construction.Resolve);
         Install("mlie.smarterdeconstructionandmining", "Smarter Deconstruction and Mining", "SmartDeconstruct", Deconstruction.Resolve);
         Install("dubwise.dubsmintmenus", "Dubs Mint Menus", "DubsMintMenus", MintMenus.Resolve);
@@ -38,6 +61,18 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
         Install("linnun.bettersliders", "BetterSliders Continued", "BetterSliders", BetterSliders.Resolve);
         Install("seohyeon.yart", "Yet Another Research Tree", "YART", Yart.Prepare);
         Install("memegoddess.searchanddestroy", "Search and Destroy (Continued)", "SearchAndDestroy", SearchAndDestroy.Resolve);
+        Install("KLAVY.OverWallCoolerAndVent", "Over Wall Cooler and Vent", "OverWallCoolerVent", OverWall.Resolve);
+        Install("hatti.qualitybuilder", "QualityBuilder", "QualityBuilder", QualityBuilder.Resolve);
+        Install("rabiosus.minesight", "Mine Sight", "MineSight", MineSight.Resolve);
+        Install("AndrewRaphaelLukasik.AllowDeadAnimals", "Allow Dead Animals", "AllowDeadAnimals", DeadAnimals.Resolve);
+        Install("lebek.insidezone", "Inside Zone", "InsideZone", InsideZone.Resolve);
+        Install("sicafe.chair.overhaul", "Graphic Chair Overhaul 2", "DoubleGraphicLayer", GraphicChairs.Resolve);
+        Install("sicefe.senseofdepth", "Sense Of Depth", "SenseOfDepthForTallBuilding", SenseOfDepth.Resolve);
+        Install("bellodhr.SeamlessDoors", "Seamless Doors", "SeamlessDoors", SeamlessDoors.Resolve);
+        Install("MRK.architectmenuoptimizer", "Architect Menu Optimizer", "ArchitectMenuOptimizer", ArchitectOptimizer.Resolve);
+        Install("Uuugggg.MiningPriority", "Mining Priority", "Mining_Priority", MiningPriority.Resolve);
+        Install("archie.turrettargetpatch", "Turrets Shoot Hunting Predators", "TurretPatch", PredatorTurrets.Resolve);
+        Install("zal.personaldoors", "Personal Doors", "PersonalDoors", PersonalDoors.Resolve);
     }
 
     private static void Install(string package, string name, string dll, Func<Assembly, ModPatches> resolve)

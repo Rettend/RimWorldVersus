@@ -26,6 +26,7 @@ Based on Multiplayer by the RimWorld Multiplayer Team.</description>
     <li>brrainz.harmony</li>
   </loadAfter>
   <loadBefore>
+    <li>Mehni.Numbers</li>
     <li>UnlimitedHugs.HugsLib</li>
     <li>OskarPotocki.VanillaFactionsExpanded.Core</li>
   </loadBefore>

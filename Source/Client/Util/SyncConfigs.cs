@@ -142,7 +142,7 @@ static class MultiplayerModSettings
             "XmlExtensions.ModSettingsWindow" or "XmlExtensions.XmlExtensionsMenuModSettings" or
             "XmlExtensions.UnusedSettings_Window" or "XmlExtensions.Setting.DisplayWindow+SettingsWindow" or
             "XmlExtensions.Action.DisplayWindow+SettingsWindow")) return true;
-        if (!Locked(mod?.Content?.PackageIdPlayerFacing ?? SyncConfigs.HugsLibId)) return true;
+        if (ModCompat.QualityBuilder.CanEdit(mod) || !Locked(mod?.Content?.PackageIdPlayerFacing ?? SyncConfigs.HugsLibId)) return true;
 
         Messages.Message("Mod settings can't be changed during a multiplayer game.", MessageTypeDefOf.RejectInput, false);
         return false;

@@ -46,7 +46,8 @@ namespace Multiplayer.Client
             this.reform = reform;
             this.onClosed = onClosed;
             this.mapAboutToBeRemoved = mapAboutToBeRemoved;
-            autoSelectTravelSupplies = !reform;
+            autoSelectTravelSupplies = !reform && !ModsConfig.IsActive("flangopink.disableautoselecttravelsupplies") &&
+                !ModsConfig.IsActive("kopp.caravanitemselectionenhanced");
             this.meetingSpot = meetingSpot;
 
             // Should this be called from PostAddSession? It would also be called from the other constructor
