@@ -73,6 +73,28 @@ public class StandalonePersistenceTest
     }
 
     [Test]
+    public void RestoresRenameAfterTheLastWorldSnapshot()
+    {
+        var persistence = new StandalonePersistence(tempDir);
+        var server = MultiplayerServer.instance = new MultiplayerServer(new ServerSettings { multifaction = true })
+        {
+            IsStandaloneServer = true
+        };
+        using var buffer = new MemoryStream();
+        using (var gzip = new System.IO.Compression.GZipStream(buffer, System.IO.Compression.CompressionMode.Compress, true))
+            gzip.Write("<savegame><versusColonyOwners><li><factionId>10</factionId><name>Before</name></li></versusColonyOwners></savegame>"u8);
+        server.worldData.savedGame = buffer.ToArray();
+        var owner = new ColonyOwner("Before", 0);
+        server.factions.owners[10] = owner;
+        server.factions.Rename(owner, "After", false);
+        persistence.WriteJoinPoint(server.worldData, 10);
+        var loaded = MultiplayerServer.instance = new MultiplayerServer(server.settings) { IsStandaloneServer = true };
+        persistence.LoadInto(loaded);
+        Assert.That(loaded.factions.Home(new ColonyOwner("After", 0)), Is.EqualTo(10));
+        Assert.That(loaded.factions.Home(owner), Is.EqualTo(loaded.worldData.spectatorFactionId));
+    }
+
+    [Test]
     public void RestoresSavedOwnersAndLaterTransfersBeforeFirstConnection()
     {
         var persistence = new StandalonePersistence(tempDir);
