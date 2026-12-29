@@ -103,7 +103,8 @@ static class TravelEntry
     static void Prefix(Caravan caravan, Map map, out Caravan[] __state)
     {
         __state = null;
-        if (TravelGroups.Of(caravan) is not { } group || map.IsPlayerHome ||
+        // A grav engine can make even an unclaimed quest site count as home.
+        if (TravelGroups.Of(caravan) is not { } group || (map.Parent is not Site && map.IsPlayerHome) ||
             group.Leader != caravan && map.Parent is not CaravansBattlefield) return;
         __state = group.Members.Where(c => c != caravan && c.Tile == caravan.Tile).ToArray();
         foreach (var companion in __state) TravelGroups.Leave(companion);
