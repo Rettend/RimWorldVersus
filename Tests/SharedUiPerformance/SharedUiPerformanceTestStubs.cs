@@ -197,6 +197,8 @@ namespace RimWorld
         public List<Faction> AllFactionsListForReading = [];
         public IEnumerable<Faction> AllFactions => AllFactionsListForReading;
     }
+    class Frame : Building { }
+    class Building : Thing { }
     class Blueprint : Thing { public virtual IEnumerable<Gizmo> GetGizmos() => []; }
     sealed class Blueprint_Build : Blueprint { public void ChangeStyleOfAllSelected() { } }
     sealed class Designator_Cancel : Designator { }
@@ -324,6 +326,8 @@ namespace Multiplayer.Client.Util
 
 namespace Multiplayer.Client.Factions
 {
+    static class BuildingAccess { public static bool Shared(Verse.Thing thing, RimWorld.Faction faction) => false; }
+    static class ColonyProperty { public static bool BuildingProtected(Verse.Thing thing, RimWorld.Faction faction) => false; }
     static class ColonyGravEngine { public static bool Foreign(Verse.Thing source) => false; }
 
     // Membership fixture. Production's native map/pawn adapter is covered by a

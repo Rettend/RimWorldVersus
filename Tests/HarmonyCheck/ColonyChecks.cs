@@ -484,9 +484,11 @@ internal static class ColonyChecks
             board.GetType().GetMethod("Clear").Invoke(board, []);
             if (Call("ColonyBoarding", "ForDriver", map, driver) != own)
                 throw new Exception("Boarding job lost the launching engine");
-            Init(context, "maps");
             var comp = Activator.CreateInstance(Client("MultiplayerMapComp"), [map]);
             ((IList)Init(state, "mapComps")).Add(comp);
+            BuildingChecks.Check(game, mp, a, b);
+            BuildingChecks.Forbidden(game, mp, state, manager, map, comp, a, b);
+            Init(context, "maps");
             var data = RuntimeHelpers.GetUninitializedObject(Client("FactionMapData"));
             var zones = New("Verse.ZoneManager");
             Set(zones, "map", map);

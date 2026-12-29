@@ -85,7 +85,8 @@ namespace Multiplayer.Client.ModCompat
 
 namespace Multiplayer.Client.Patches
 {
-    internal record struct StylingData(Pawn pawn);
+    internal record struct StylingData(Pawn pawn, Building_StylingStation stylingStation = null,
+        Dictionary<Apparel, UnityEngine.Color> apparelColors = null);
 }
 
 namespace Multiplayer.Client.Persistent
@@ -108,6 +109,16 @@ namespace Multiplayer.Client.Persistent
 
 namespace Multiplayer.Client.Factions
 {
+    internal static class ColonyIdeology
+    {
+        internal static bool Allowed(Precept precept, Faction actor) => precept == null;
+    }
+
+    internal static class IdeoOwnership
+    {
+        internal static bool CanApply(Ideo live, Ideo draft, Faction actor) => false;
+    }
+
     internal static partial class ColonyProperty
     {
         internal static bool Protected(Faction owner, Faction actor) => PlayerRelations.Pair(owner, actor);

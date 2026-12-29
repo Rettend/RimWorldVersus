@@ -110,6 +110,9 @@ internal static class ModPolicies
             Set(pawns, "pawnsSpawned", list);
             var own = New("RimWorld.Faction");
             var rival = New("RimWorld.Faction");
+            var relations = AccessTools.Field(own.GetType(), "relations");
+            foreach (var faction in new[] { own, rival })
+                relations.SetValue(faction, Activator.CreateInstance(relations.FieldType));
             var def = New("Verse.ThingDef");
             var race = New("Verse.RaceProperties");
             var flesh = New("RimWorld.FleshTypeDef");

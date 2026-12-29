@@ -804,6 +804,12 @@ internal static class FloorChecks
         AcceptanceReport report = true;
         Check(FloorBlueprints.Prefix(other, Cell(1), comp.map, ref report), "The owner can lay a replacement floor.");
         Find.FactionManager.ofPlayer = resident;
+        RelationOffers.Set(host, resident, FactionRelationKind.Ally);
+        Check(FloorBlueprints.Prefix(other, Cell(1), comp.map, ref report) &&
+              !ColonyProperty.BlocksFloor(bridge, Cell(1), comp.map), "An ally may replace a floor or lay a foundation.");
+        RelationOffers.Set(host, resident, FactionRelationKind.Hostile);
+        Check(ColonyProperty.BlocksFloor(other, Cell(1), comp.map), "War protects the floor again.");
+        RelationOffers.Set(host, resident, FactionRelationKind.Neutral);
         Check(!FloorBlueprints.Prefix(other, Cell(1), comp.map, ref report) && !report.Accepted, "Another colony cannot cover a protected floor.");
         Check(ColonyProperty.BlocksFloor(bridge, Cell(1), comp.map), "An instant foundation cannot remove a protected floor.");
         Find.FactionManager.ofPlayer = host;

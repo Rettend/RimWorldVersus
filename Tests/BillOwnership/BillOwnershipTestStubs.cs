@@ -92,6 +92,16 @@ namespace Verse
     }
 }
 
+namespace Multiplayer.Client.Factions
+{
+    static class BuildingAccess
+    {
+        public static RimWorld.Faction Ally;
+        public static bool Bills(Verse.Building building, RimWorld.Faction actor) =>
+            building.Faction == actor || Ally != null && building.Faction == Ally;
+    }
+}
+
 namespace Multiplayer.Client
 {
     static class Multiplayer

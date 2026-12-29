@@ -86,6 +86,7 @@ internal static partial class DialogSessions
         AccessTools.Method(sync, "RegisterAllAttributes").Invoke(null, [mp]);
         AccessTools.Method(sync, "PostInitHandlers").Invoke(null, null);
         var handlers = (IList)AccessTools.Field(sync, "handlers").GetValue(null);
+        BuildingChecks.Copy(Assembly.Load("Assembly-CSharp"), mp, common);
         Console.WriteLine($"COMMAND {handlers.Count} handlers");
         return handlers;
     }

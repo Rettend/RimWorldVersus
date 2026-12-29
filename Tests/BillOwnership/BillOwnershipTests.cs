@@ -64,6 +64,13 @@ void Allowed(FloatMenu menu, string name)
     Check(edits == before + 1 && Messages.Rejections == rejected, name);
 }
 
+Multiplayer.Client.Factions.BuildingAccess.Ally = enemy;
+var shared = TabMenu(foreign, edit);
+Allowed(shared, "An allied bench can receive a new bill.");
+Multiplayer.Client.Factions.BuildingAccess.Ally = null;
+Rejected(shared, "The same open menu stops working when the alliance ends.");
+Find.Selector.SingleSelectedThing = original;
+
 // Inactive paths must leave ordinary drawing and callbacks untouched.
 Mp.session = null;
 var inactive = TabMenu(foreign, edit);

@@ -87,6 +87,7 @@ internal static class OwnedCommands
         Set(data, "colony", own);
         var residents = (IDictionary)Get(comp, "factionData");
         var previousLords = Get(map, "lordManager");
+        var previousBuildings = Get(map, "listerBuildings");
         var lords = Make(G("Verse.AI.Group.LordManager"));
         Set(lords, "lords", Make(AccessTools.Field(lords.GetType(), "lords").FieldType));
 
@@ -249,6 +250,7 @@ internal static class OwnedCommands
         {
             actor.SetValue(null, own);
             Set(map, "lordManager", lords);
+            Set(map, "listerBuildings", Activator.CreateInstance(G("Verse.ListerBuildings")));
             members.Add(storage);
             var foreign = RuntimeHelpers.GetUninitializedObject(G("Verse.Building"));
             Set(foreign, "factionInt", rival);
@@ -327,6 +329,7 @@ internal static class OwnedCommands
         {
             members.Remove(storage);
             Set(map, "lordManager", previousLords);
+            Set(map, "listerBuildings", previousBuildings);
             residents.Remove(Get(own, "loadID"));
             AccessTools.Method(comp.GetType(), "InvalidateResidents").Invoke(comp, null);
             actor.SetValue(null, previousActor);

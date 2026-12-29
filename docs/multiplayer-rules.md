@@ -7,7 +7,7 @@ Neutral is the default and works well for playing against the environment side b
 ## The basics
 
 - Each player starts a colony with three colonists.
-- You can only give orders to your own colonists, animals, mechs and buildings.
+- You can only give orders to your own colonists, animals and mechs.
 - Everyone on a map shares the land, the weather and the clock.
 - Your colony keeps running when you disconnect, as long as the game is running. It can still be attacked.
 
@@ -27,7 +27,7 @@ With the modpack, your moral guide can keep trying to convert your own colonists
 
 | | Neutral | Allied | At war |
 | --- | --- | --- | --- |
-| **Doors** | Closed to each other | Open, unless the owner forbids the door | Closed to each other |
+| **Doors** | Closed to each other | Open, unless an ally forbids the door | Closed to each other |
 | **Colonists and turrets** | Don't attack each other on their own | Don't attack each other on their own | Attack each other |
 | **Trading with your stock** | Your own only | The whole alliance's | Your own only |
 | **Storage and item counts** | Separate | Shared | Separate |
@@ -39,7 +39,7 @@ With the modpack, your moral guide can keep trying to convert your own colonists
 
 Some things stay the same in all three:
 
-- Nobody can claim or deconstruct another colony's buildings, or remove its floors, while that colony is alive. At war you can still destroy them.
+- You can't claim another living colony's buildings. Only allies can deconstruct each other's buildings or remove each other's floors. At war you can still destroy buildings.
 - Power grids can connect, whoever owns them. If your conduits touch, you share power.
 - Home areas aren't protected land. Others can build, mine, cut and hunt there.
 - Attacking someone by hand doesn't start a war. You're only at war once someone declares it.
@@ -66,7 +66,9 @@ You can change relations in **Factions**, which you open from the chat window, o
 ### What allies share
 
 - **Items and storage:** colonists haul to, take from and eat from each other's storage. Any ally can change storage settings.
-- **Bills:** colonists can work at each other's benches. Only the owner can add or change bills. "Do until you have X" counts the whole alliance's stock.
+- **Buildings:** you can change settings, paint, move, uninstall or deconstruct each other's buildings. Moving a building keeps its owner.
+- **Blueprints and frames:** you can copy, change, forbid, allow or cancel each other's plans. Your ally's plans follow the same placement rules as yours. When you copy a building or plan, the new blueprint belongs to you.
+- **Bills:** any ally can add or change bills, and colonists can work at each other's benches. "Do until you have X" counts the whole alliance's stock.
 - **Growing, fishing and other zones:** colonists work in each other's zones, and any ally can change what they do. Only the owner can rename, move, resize or delete a zone.
 - **Trade and caravans:** you can sell, spend or load anything in the alliance's stock, including silver.
 - **Care:** doctors help allied patients, and colonists put out allied fires, after taking care of their own.
