@@ -14,15 +14,29 @@ internal static class PrisonerInteractions
 {
     private static MethodInfo setter, allowed, canUse, take;
     private static Func<ModSettings> options;
-    private static FieldInfo interaction, hemogen, release;
+    private static FieldInfo interaction, hemogen, release, convert, crisis;
     private static readonly ConditionalWeakTable<Pawn, Transit> transit = new();
     private sealed class Transit { internal int value, owner; }
     private static Type mode;
+    private enum Extra
+    {
+        Undefined, None, ReleaseWhenHealthy, Recruit, Release, Enslave, Kill, ReduceResistanceThenRecruit,
+        ReduceWillThenEnslave, ReduceResistanceThenRelease, ReduceResistanceThenKill, ReduceResistance,
+        ReduceWill, ReleaseWhenAbleToWalk, ReleaseWhenNotGuilty
+    }
     [ThreadStatic] private static int drawing;
 
     internal static ModPatches Resolve(Assembly assembly)
     {
-        const string root = "CustomPrisonerInteractions.";
+        var plan = Plan(assembly);
+        options = PawnSettings.Register("mpPrisonerDefaults", release.DeclaringType, root + "CustomPrisonerInteractionsMod");
+        return plan;
+    }
+
+    private const string root = "CustomPrisonerInteractions.";
+
+    private static ModPatches Plan(Assembly assembly)
+    {
         const string tracker = root + "ExtraInteractionsTracker";
         var plan = new ModPatches(assembly, typeof(PrisonerInteractions));
         setter = plan.Method(tracker, "set_Item", "Void(Pawn,ExtraMode)");
@@ -32,7 +46,11 @@ internal static class PrisonerInteractions
         interaction = Field("DefaultNewValue");
         hemogen = Field("AutoHemogen");
         release = Field("DefaultReleaseValue");
-        options = PawnSettings.Register("mpPrisonerDefaults", settings, root + "CustomPrisonerInteractionsMod");
+        convert = Field("DefaultConvertValue");
+        crisis = assembly.GetType(root + "CustomPrisonerInteractions", true).GetField("PawnWithIdeologyCrisis")
+            ?? throw new MissingFieldException("PawnWithIdeologyCrisis");
+        plan.Add(root + "Pawn_IdeoTracker_IdeoConversionAttempt", "Postfix", "static Void(Boolean,Pawn)", nameof(Converted));
+        plan.Add(root + "RitualOutcomeEffectWorker_Conversion_Apply", "Postfix", "static Void(LordJob_Ritual,Ideo)", nameof(Ritual));
         canUse = plan.Method(root + "CustomPrisonerInteractions", "CanUsePrisonerInteractionMode",
             "static Boolean(Pawn,PrisonerInteractionModeDef)");
         take = plan.Method(tracker, "TryTake", "Boolean(Pawn,ExtraMode&)");
@@ -40,6 +58,9 @@ internal static class PrisonerInteractions
         plan.Native(typeof(Pawn), nameof(Pawn.SpawnSetup), postfix: nameof(Arrive));
         plan.Native(typeof(Pawn), nameof(Pawn.ExposeData), postfix: nameof(Expose));
         mode = setter.GetParameters()[1].ParameterType;
+        foreach (var value in Enum.GetValues<Extra>())
+            if (mode.GetField(value.ToString())?.GetRawConstantValue() is not int id || id != (int)value)
+                throw new InvalidOperationException("Unexpected prisoner interaction: " + value);
         plan.Add(root + "ITab_Pawn_Visitor_FillTab", "Postfix", "static Void(Vector2&,Tuple`2)",
             nameof(Begin), finalizer: nameof(End));
         plan.Add(tracker, "set_Item", "Void(Pawn,ExtraMode)", nameof(Intercept));
@@ -82,9 +103,50 @@ internal static class PrisonerInteractions
     private static void Reset(Pawn_GuestTracker __instance)
     {
         if (SinglePlayer() || Multiplayer.InInterface || !__instance.IsPrisoner || !PlayerRelations.Player(__instance.pawn.HostFaction)) return;
-        int value = __instance.ExclusiveInteractionMode == PrisonerInteractionModeDefOf.Release ?
-            Convert.ToInt32(release.GetValue(options())) : 0;
-        Apply(__instance.pawn, value is 1 or 2 or 13 or 14 ? value : 0);
+        var pawn = __instance.pawn;
+        bool converting = __instance.ExclusiveInteractionMode == PrisonerInteractionModeDefOf.Convert;
+        if (converting) __instance.ideoForConversion = pawn.HostFaction.ideos?.PrimaryIdeo;
+        int value = Convert.ToInt32((converting ? convert : release).GetValue(options()));
+        Apply(pawn, Matches(pawn, value) && (bool)allowed.Invoke(null, [pawn, Enum.ToObject(mode, value)]) ? value : 0);
+    }
+
+    private static bool Matches(Pawn pawn, int value) =>
+        pawn.guest.ExclusiveInteractionMode == PrisonerInteractionModeDefOf.Release ? value is 1 or 2 or 13 or 14 :
+        pawn.guest.ExclusiveInteractionMode == PrisonerInteractionModeDefOf.Convert && value is >= 1 and <= 12;
+
+    private static bool Converted(bool __0, Pawn __1)
+    {
+        if (SinglePlayer()) return true;
+        if (__0 && crisis.GetValue(null) != __1) FollowUp(__1);
+        return false;
+    }
+
+    private static bool Ritual(LordJob_Ritual __0, Ideo __1)
+    {
+        if (SinglePlayer()) return true;
+        var pawn = __0.PawnWithRole("convertee");
+        if (pawn?.Ideo != __1) FollowUp(pawn);
+        return false;
+    }
+
+    private static void FollowUp(Pawn pawn)
+    {
+        if (Multiplayer.InInterface || pawn is not { IsPrisoner: true, Spawned: true } ||
+            !PlayerRelations.Player(pawn.HostFaction) || pawn.guest.ExclusiveInteractionMode != PrisonerInteractionModeDefOf.Convert ||
+            pawn.Ideo != pawn.guest.ideoForConversion ||
+            pawn.Map.GetComponent(setter.DeclaringType) is not { } tracker) return;
+        using var scope = new FactionMapScope(pawn.Map, pawn.HostFaction);
+        object[] args = [pawn, null];
+        if (!(bool)take.Invoke(tracker, args)) return;
+        var next = (Extra)Convert.ToInt32(args[1]) switch
+        {
+            Extra.Recruit or Extra.ReduceResistanceThenRecruit => PrisonerInteractionModeDefOf.AttemptRecruit,
+            Extra.Release or Extra.ReduceResistanceThenRelease => PrisonerInteractionModeDefOf.Release,
+            Extra.Enslave or Extra.ReduceWillThenEnslave => PrisonerInteractionModeDefOf.Enslave,
+            Extra.Kill or Extra.ReduceResistanceThenKill => PrisonerInteractionModeDefOf.Execution,
+            _ => null
+        };
+        if (next != null) pawn.guest.SetExclusiveInteraction(next);
     }
 
     private static bool Intercept(Pawn __0, object __1)
@@ -92,8 +154,7 @@ internal static class PrisonerInteractions
         if (!Multiplayer.InInterface) return true;
         if (drawing != 0) return false;
         int value = (int)__1;
-        if (value is 1 or 2 or 13 or 14 && __0.HostFaction == Multiplayer.RealPlayerFaction &&
-            __0.guest.ExclusiveInteractionMode == PrisonerInteractionModeDefOf.Release) Set(__0, value);
+        if (__0.HostFaction == Multiplayer.RealPlayerFaction && Matches(__0, value)) Set(__0, value);
         return false;
     }
 
@@ -117,7 +178,7 @@ internal static class PrisonerInteractions
         if (SinglePlayer() || !transit.TryGetValue(__instance, out var entry)) return;
         transit.Remove(__instance);
         if (__instance.IsPrisoner && __instance.HostFaction?.loadID == entry.owner &&
-            __instance.guest.ExclusiveInteractionMode == PrisonerInteractionModeDefOf.Release) Apply(__instance, entry.value);
+            Matches(__instance, entry.value)) Apply(__instance, entry.value);
     }
 
     private static void Expose(Pawn __instance)
@@ -142,9 +203,9 @@ internal static class PrisonerInteractions
     private static void Set(Pawn pawn, int value)
     {
         var actor = TickPatch.currentExecutingCmdFaction;
-        if (value is not (1 or 2 or 13 or 14) || !PlayerRelations.Player(actor) ||
+        if (!PlayerRelations.Player(actor) ||
             pawn is not { Spawned: true, IsPrisoner: true, Dead: false } || pawn.HostFaction != actor ||
-            pawn.guest.ExclusiveInteractionMode != PrisonerInteractionModeDefOf.Release) return;
+            !Matches(pawn, value)) return;
         if ((bool)allowed.Invoke(null, [pawn, Enum.ToObject(mode, value)])) Apply(pawn, value);
     }
 }

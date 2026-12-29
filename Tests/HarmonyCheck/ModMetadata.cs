@@ -10,12 +10,24 @@ using HarmonyLib;
 
 internal static class ModMetadata
 {
+    private sealed class ModResolver(IEnumerable<string> paths) : MetadataAssemblyResolver
+    {
+        private readonly PathAssemblyResolver resolver = new(paths);
+
+        public override Assembly Resolve(MetadataLoadContext context, AssemblyName name) =>
+            resolver.Resolve(context, name.Name == "UnityEngine.CoreModule" ? new AssemblyName("UnityStubs") : name);
+    }
+
     internal static void Check(Assembly mp, string references, string mods)
     {
         var paths = Directory.GetFiles(RuntimeEnvironment.GetRuntimeDirectory(), "*.dll")
             .Concat(new[] { "Assembly-CSharp.dll", "UnityStubs.dll" }.Select(file => Path.GetFullPath(Path.Combine(references, file))))
             .Append(typeof(Harmony).Assembly.Location);
-        using var metadata = new MetadataLoadContext(new PathAssemblyResolver(paths));
+        using var metadata = new MetadataLoadContext(new ModResolver(paths));
+        CheckMod("Talking", "3265662295/1.7/Assemblies/TalkingIsntEverything.dll");
+        CheckMod("PrisonerInteractions", "2841231775/1.7/Assemblies/CustomPrisonerInteractions.dll");
+        CheckMod("KeepConverting", "3461478214/1.7/Assemblies/KeepConverting.dll");
+        CheckMod("UsefulTerror", "2636462610/1.6/Assemblies/UsefulTerror.dll");
         CheckMod("Construction", "2202185773/v1.7/Assemblies/SmarterConstruction.dll");
         CheckMod("Deconstruction", "3261302741/1.7/Assemblies/SmartDeconstruct.dll");
         CheckMod("MintMenus", "1446523594/1.7/Assemblies/DubsMintMenus.dll");
@@ -60,7 +72,7 @@ internal static class ModMetadata
             using var pe = new PEReader(File.OpenRead(mod.Location));
             var reader = pe.GetMetadataReader();
             const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
-            var resolve = mp.GetType("Multiplayer.Client.ModCompat." + name, true).GetMethod("Resolve", flags);
+            var resolve = mp.GetType("Multiplayer.Client.ModCompat." + name, true).GetMethod(name is "Talking" or "PrisonerInteractions" ? "Plan" : "Resolve", flags);
             if (name is "MintMenus" or "SearchAndDestroy")
             {
                 string title = name == "MintMenus" ? "Mint Menus" : "Search and Destroy";

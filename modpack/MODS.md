@@ -1,6 +1,6 @@
 # Mods in the modpack
 
-Setup checks these mods against the versions tested on 28 December 2026. Vanilla Textures Expanded is installed without its code and doesn't need Vanilla Expanded Framework.
+The pack includes Versus and 126 other mods. It requires Royalty, Ideology, Biotech and Odyssey. Vanilla Textures Expanded is installed without its code and doesn't need Vanilla Expanded Framework.
 
 - [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077)
 - [Geological Landforms](https://steamcommunity.com/sharedfiles/filedetails/?id=2773943594)
@@ -56,6 +56,7 @@ Setup checks these mods against the versions tested on 28 December 2026. Vanilla
 - [Improved Need Indicator](https://steamcommunity.com/sharedfiles/filedetails/?id=3211635205)
 - [Inside Zone](https://steamcommunity.com/sharedfiles/filedetails/?id=3721183728)
 - [Just Put It Over There](https://steamcommunity.com/sharedfiles/filedetails/?id=2856471776)
+- [Keep Converting](https://steamcommunity.com/sharedfiles/filedetails/?id=3461478214)
 - [Kidnapped Pawns Die Less](https://steamcommunity.com/sharedfiles/filedetails/?id=3308076464)
 - [Letter Gravship Ready](https://steamcommunity.com/sharedfiles/filedetails/?id=3534224324)
 - [Letter Permanent Injury](https://steamcommunity.com/sharedfiles/filedetails/?id=2592535960)
@@ -113,6 +114,7 @@ Setup checks these mods against the versions tested on 28 December 2026. Vanilla
 - [Turrets Shoot Hunting Predators](https://steamcommunity.com/sharedfiles/filedetails/?id=3221646589)
 - [Ugh You Got Me](https://steamcommunity.com/sharedfiles/filedetails/?id=1542424705)
 - [Ugly Together](https://steamcommunity.com/sharedfiles/filedetails/?id=2884233923)
+- [Useful Terror](https://steamcommunity.com/sharedfiles/filedetails/?id=2636462610)
 - [Visible Raid Points](https://steamcommunity.com/sharedfiles/filedetails/?id=2562730174)
 - [Visible Wealth](https://steamcommunity.com/sharedfiles/filedetails/?id=3461137081)
 - [WeaponStats](https://steamcommunity.com/sharedfiles/filedetails/?id=974066449)

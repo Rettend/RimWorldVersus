@@ -6,18 +6,22 @@ Neutral is the default and works well for playing against the environment side b
 
 ## The basics
 
-- Each player starts with three colonists. You can pick the same kit as another player.
+- Each player starts a colony with three colonists.
 - You can only give orders to your own colonists, animals, mechs and buildings.
 - Everyone on a map shares the land, the weather and the clock.
 - Your colony keeps running when you disconnect, as long as the game is running. It can still be attacked.
 
 ## Colony kits
 
-Choose a kit before you pick your colonists. Each kit comes with its own beliefs, supplies and 4,600 points of completed research. Randomize a colonist to change their background and traits. They keep their role, genes, gear and minimum skill levels. A lucky roll can give them higher skills.
+Choose a kit before you pick your colonists: Weavers, Outriders, Breakers, Shamans, Courtiers, Wardens or Splicers. Each kit comes with its own ideoligion, supplies and 4,600 points of completed research. You can pick the same kit as another player.
 
-Choose Crashlanded for the usual supplies, research and choice of colonists and beliefs. Games started before kits keep their original setup.
+Each of your three colonists has a role. Randomize one to change their background and traits. They keep their role, genes, gear and minimum skill levels, and a lucky roll can give them higher skills.
+
+Choose Crashlanded for the usual supplies and research, and your own colonists and ideoligion. Games started before kits keep their original setup.
 
 Click a kit name beside a colony to see what it started with. When the host picks a kit, Special finds defaults to One for everyone. The host can still change it.
+
+With the modpack, your moral guide can keep trying to convert your own colonists and prisoners. You can also choose what wardens should do after a prisoner converts, such as recruit or release them.
 
 ## Neutral, allied and at war
 

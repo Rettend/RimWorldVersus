@@ -26,6 +26,9 @@ internal sealed class ModPatches(Assembly assembly, Type hooks)
 
     internal static void Init()
     {
+        Install("cyanobot.TalkingIsntEverything", "Talking Isn't Everything", "TalkingIsntEverything", Talking.Resolve);
+        Install("Linnun.KeepConverting", "Keep Converting", "KeepConverting", KeepConverting.Resolve);
+        Install("Fuu.UsefulTerror", "Useful Terror", "UsefulTerror", UsefulTerror.Resolve);
         Install("m00nl1ght.MapPreview", "Map Preview", "MapPreviewMod", MapPreview.Resolve);
         Install("TheLordDrake.RoomFood", "Room Food", "Room_Food", RoomFood.Resolve);
         Install("seohyeon.OptimizationMeats", "Optimization: Meats", "AlienMeatTest", MeatPolicy.Resolve);
