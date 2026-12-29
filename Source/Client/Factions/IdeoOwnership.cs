@@ -51,6 +51,8 @@ internal static class IdeoOwnership
     // Keep progress made while a reform dialog was open, including assignments and cooldowns.
     static void KeepProgress(Precept old, Precept next)
     {
+        if (next is Precept_Role edited && old is Precept_Role current)
+            edited.active = current.active;
         switch (next)
         {
             case Precept_RoleSingle role:
@@ -95,6 +97,12 @@ internal static class IdeoOwnership
 
     internal static void Prepare(Ideo ideo, Ideo draft)
     {
+        // Removed roles and changed meme requirements both affect the ability list.
+        foreach (var role in ideo.PreceptsListForReading)
+            if (role is Precept_Role assigned)
+                foreach (var pawn in assigned.ChosenPawns())
+                    pawn?.abilities?.Notify_TemporaryAbilitiesChanged();
+
         foreach (var precept in draft.PreceptsListForReading)
         {
             var old = ideo.PreceptsListForReading.Find(p => p.Id == precept.Id);
@@ -110,6 +118,19 @@ internal static class IdeoOwnership
         draft.relicsCollected = ideo.relicsCollected;
         draft.createdFromNoExpansionGame = ideo.createdFromNoExpansionGame;
     }
+}
+
+[HarmonyPatch(typeof(Ideo), nameof(Ideo.RemovePrecept))]
+static class ReformRolePreview
+{
+    static void Invalidate(Pawn_AbilityTracker abilities)
+    {
+        if (!Multiplayer.InInterface) abilities.Notify_TemporaryAbilitiesChanged();
+    }
+
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) =>
+        instructions.MethodReplacer(AccessTools.Method(typeof(Pawn_AbilityTracker), nameof(Pawn_AbilityTracker.Notify_TemporaryAbilitiesChanged)),
+            AccessTools.Method(typeof(ReformRolePreview), nameof(Invalidate)));
 }
 
 [HarmonyPatch(typeof(IdeoUIUtility), nameof(IdeoUIUtility.DoFluidIdeo))]

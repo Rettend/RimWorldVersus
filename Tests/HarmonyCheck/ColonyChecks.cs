@@ -142,7 +142,18 @@ internal static class ColonyChecks
                 if (CanApply()) throw new Exception("Foreign precept ID accepted");
                 Set(edited, "ID", 80);
                 Set(original, "abilityOnCooldownUntilTick", 888);
+                var removed = New("RimWorld.Precept_RoleSingle");
+                var guide = New("Verse.Pawn");
+                var abilities = New("RimWorld.Pawn_AbilityTracker");
+                Set(guide, "abilities", abilities);
+                var assignment = New("RimWorld.IdeoRoleInstance");
+                Set(assignment, "pawn", guide);
+                Set(removed, "chosenPawn", assignment);
+                livePrecepts.Add(removed);
                 Call("IdeoOwnership", "Prepare", live, draft);
+                if (!(bool)AccessTools.Field(abilities.GetType(), "allAbilitiesCachedDirty").GetValue(abilities))
+                    throw new Exception("Reforming left the old guide's abilities cached");
+                livePrecepts.Remove(removed);
                 if ((int)AccessTools.Field(edited.GetType(), "abilityOnCooldownUntilTick").GetValue(edited) != 888)
                     throw new Exception("Reform lost the live ritual cooldown");
                 Set(draft, "development", New("RimWorld.IdeoDevelopmentTracker"));
