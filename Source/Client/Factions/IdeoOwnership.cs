@@ -51,6 +51,8 @@ internal static class IdeoOwnership
     // Keep progress made while a reform dialog was open, including assignments and cooldowns.
     static void KeepProgress(Precept old, Precept next)
     {
+        if (next is Precept_Role edited && old is Precept_Role current)
+            edited.active = current.active;
         switch (next)
         {
             case Precept_RoleSingle role:
@@ -95,6 +97,12 @@ internal static class IdeoOwnership
 
     internal static void Prepare(Ideo ideo, Ideo draft)
     {
+        // Removed roles and changed meme requirements both affect the ability list.
+        foreach (var role in ideo.PreceptsListForReading)
+            if (role is Precept_Role assigned)
+                foreach (var pawn in assigned.ChosenPawns())
+                    pawn?.abilities?.Notify_TemporaryAbilitiesChanged();
+
         foreach (var precept in draft.PreceptsListForReading)
         {
             var old = ideo.PreceptsListForReading.Find(p => p.Id == precept.Id);
@@ -110,6 +118,19 @@ internal static class IdeoOwnership
         draft.relicsCollected = ideo.relicsCollected;
         draft.createdFromNoExpansionGame = ideo.createdFromNoExpansionGame;
     }
+}
+
+[HarmonyPatch(typeof(Ideo), nameof(Ideo.RemovePrecept))]
+static class ReformRolePreview
+{
+    static void Invalidate(Pawn_AbilityTracker abilities)
+    {
+        if (!Multiplayer.InInterface) abilities.Notify_TemporaryAbilitiesChanged();
+    }
+
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) =>
+        instructions.MethodReplacer(AccessTools.Method(typeof(Pawn_AbilityTracker), nameof(Pawn_AbilityTracker.Notify_TemporaryAbilitiesChanged)),
+            AccessTools.Method(typeof(ReformRolePreview), nameof(Invalidate)));
 }
 
 [HarmonyPatch(typeof(IdeoUIUtility), nameof(IdeoUIUtility.DoFluidIdeo))]
@@ -179,12 +200,62 @@ static class PlayingIdeoDebugButtons
         !PlayerRelations.Active || Current.ProgramState != ProgramState.Playing;
 }
 
+[HarmonyPatch(typeof(Ideo), nameof(Ideo.CopyTo))]
+static class ReformReferences
+{
+    static void Prefix(Ideo ideo, ref List<Precept> __state)
+    {
+        if (Multiplayer.ExecutingCmds && Find.IdeoManager.IdeosListForReading.Contains(ideo))
+            __state = new List<Precept>(ideo.PreceptsListForReading);
+    }
+
+    // Ongoing ceremonies, relic hunts and generated relics reference the original objects.
+    internal static void Retain(Precept original, Precept edited)
+    {
+        if (original is Precept_Ritual ritual && edited is Precept_Ritual next)
+        {
+            var active = ritual.activeObligations;
+            var completed = ritual.completedObligations;
+            var outcome = ritual.outcomeEffect;
+            next.CopyTo(ritual);
+            ritual.activeObligations = active;
+            ritual.completedObligations = completed;
+            if (outcome?.def == ritual.outcomeEffect?.def) ritual.outcomeEffect = outcome;
+        }
+        else edited.CopyTo(original);
+        original.ClearTipCache();
+    }
+
+    static void Postfix(Ideo ideo, List<Precept> __state)
+    {
+        if (__state == null) return;
+        var precepts = ideo.PreceptsListForReading;
+        foreach (var old in __state)
+        {
+            ScribeUtil.sharedCrossRefs.Unregister(old);
+            if (old is not (Precept_Ritual or Precept_Relic)) continue;
+            int index = precepts.FindIndex(p => p.Id == old.Id && p.GetType() == old.GetType());
+            if (index < 0) continue;
+            Retain(old, precepts[index]);
+            precepts[index] = old;
+        }
+        foreach (var precept in precepts) ScribeUtil.sharedCrossRefs.RegisterLoaded(precept);
+        ideo.RecachePrecepts();
+    }
+}
+
 [HarmonyPatch(typeof(Precept_Ritual), nameof(Precept_Ritual.CopyTo))]
 static class ReformRitualCopy
 {
     static void Postfix(Precept_Ritual __instance, Precept other)
     {
         if (Multiplayer.Client == null || other is not Precept_Ritual copy) return;
+
+        copy.allowOtherInstances = __instance.allowOtherInstances;
+        copy.ignoreExtremeTemperatures = __instance.ignoreExtremeTemperatures;
+        copy.layerWhitelist = __instance.layerWhitelist == null ? null : new(__instance.layerWhitelist);
+        copy.layerBlacklist = __instance.layerBlacklist == null ? null : new(__instance.layerBlacklist);
+        copy.cancelIconPathOverride = __instance.cancelIconPathOverride;
 
         // Vanilla shares the filter and changes its parent even when opening a local preview.
         if (__instance.obligationTargetFilter is { } filter)

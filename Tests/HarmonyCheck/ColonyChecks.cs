@@ -94,6 +94,28 @@ internal static class ColonyChecks
             players.Add(b);
             Set(state, "worldComp", RuntimeHelpers.GetUninitializedObject(Client("MultiplayerWorldComp")));
 
+            var objects = Init(world, "worldObjects");
+            var spawned = AccessTools.Field(objects.GetType(), "worldObjectsHashSet").GetValue(objects);
+            object Caravan(object faction, int id)
+            {
+                var caravan = New("RimWorld.Planet.Caravan");
+                Set(caravan, "ID", id);
+                Set(caravan, "factionInt", faction);
+                Set(caravan, "pather", Activator.CreateInstance(game.GetType("RimWorld.Planet.Caravan_PathFollower"), [caravan]));
+                spawned.GetType().GetMethod("Add").Invoke(spawned, [caravan]);
+                return caravan;
+            }
+            var follower = Caravan(a, 1);
+            var ally = Caravan(b, 2);
+            var path = AccessTools.Field(ally.GetType(), "pather").GetValue(ally);
+            Set(path, "moving", true);
+            bool CanFollow() => (bool)Call("TravelGroups", "CanFollow", follower, ally);
+            if (!CanFollow()) throw new Exception("Cannot join a moving ally");
+            var approach = Activator.CreateInstance(Client("Factions.JoinCaravan"));
+            Set(approach, "target", Caravan(a, 3));
+            Set(path, "arrivalAction", approach);
+            if (CanFollow()) throw new Exception("An approaching caravan can lead a second group");
+
             var program = AccessTools.Field(game.GetType("Verse.Current"), "programStateInt");
             var before = program.GetValue(null);
             var priorIdeos = AccessTools.Field(a.GetType(), "ideos").GetValue(a);
@@ -142,9 +164,38 @@ internal static class ColonyChecks
                 if (CanApply()) throw new Exception("Foreign precept ID accepted");
                 Set(edited, "ID", 80);
                 Set(original, "abilityOnCooldownUntilTick", 888);
+                var removed = New("RimWorld.Precept_RoleSingle");
+                var guide = New("Verse.Pawn");
+                var abilities = New("RimWorld.Pawn_AbilityTracker");
+                Set(guide, "abilities", abilities);
+                var assignment = New("RimWorld.IdeoRoleInstance");
+                Set(assignment, "pawn", guide);
+                Set(removed, "chosenPawn", assignment);
+                livePrecepts.Add(removed);
                 Call("IdeoOwnership", "Prepare", live, draft);
+                if (!(bool)AccessTools.Field(abilities.GetType(), "allAbilitiesCachedDirty").GetValue(abilities))
+                    throw new Exception("Reforming left the old guide's abilities cached");
+                livePrecepts.Remove(removed);
                 if ((int)AccessTools.Field(edited.GetType(), "abilityOnCooldownUntilTick").GetValue(edited) != 888)
                     throw new Exception("Reform lost the live ritual cooldown");
+                Init(original, "obligationTriggers");
+                Init(edited, "obligationTriggers");
+                var activeRites = (IList)Init(original, "activeObligations");
+                var obligation = New("RimWorld.RitualObligation");
+                activeRites.Add(obligation);
+                Set(edited, "name", "Renamed");
+                Set(edited, "ideo", live);
+                Call("ReformReferences", "Retain", original, edited);
+                Set(edited, "ideo", draft);
+                if (AccessTools.Field(original.GetType(), "activeObligations").GetValue(original) != activeRites ||
+                    activeRites[0] != obligation || (string)AccessTools.Field(original.GetType(), "name").GetValue(original) != "Renamed")
+                    throw new Exception("Ritual edit broke the ongoing ceremony's obligation");
+                var relic = New("RimWorld.Precept_Relic");
+                var renamed = New("RimWorld.Precept_Relic");
+                Set(renamed, "name", "New chalice");
+                Call("ReformReferences", "Retain", relic, renamed);
+                if ((string)AccessTools.Field(relic.GetType(), "name").GetValue(relic) != "New chalice")
+                    throw new Exception("Relic hunt retained an obsolete name");
                 Set(draft, "development", New("RimWorld.IdeoDevelopmentTracker"));
                 Set(AccessTools.Field(draft.GetType(), "development").GetValue(draft), "reformCount", 1);
                 if (CanApply()) throw new Exception("Stale reform accepted");

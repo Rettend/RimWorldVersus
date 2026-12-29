@@ -17,7 +17,7 @@ Choose a kit before you pick your colonists: Weavers, Outriders, Breakers, Shama
 
 Each of your three colonists has a role. Randomize one to change their background and traits. They keep their role, genes, gear and minimum skill levels, and a lucky roll can give them higher skills.
 
-Choose Crashlanded for the usual supplies and research, and your own colonists and ideoligion. Games started before kits keep their original setup.
+Choose Crashlanded for the usual supplies and research, and your own colonists and ideoligion. Hosts must choose an ideoligion because Classic mode disables Ideology for every colony. Games started before kits keep their original setup.
 
 Click a kit name beside a colony to see what it started with. When the host picks a kit, Special finds defaults to One for everyone. The host can still change it.
 
@@ -98,7 +98,7 @@ Stored items go to whoever owns the storage. Other items stay with the colony th
 
 ## Travelling together
 
-Select your caravan, right-click an ally's caravan and choose **Travel with**. Your caravan catches up while the other one continues on its way. If you're already on the same tile, you can also use the button on your caravan.
+Select your caravan, right-click an ally's caravan and choose **Travel with**. Your caravan catches up while the other one continues on its way. If your ally is catching up to another caravan, follow that caravan instead. If you're already on the same tile, you can also use the button on your caravan.
 
 - The lead caravan chooses the route. Everyone moves at the slowest caravan's pace and waits if anyone needs to stop or rest.
 - Each caravan uses its own food and medicine first. If it runs out, it can use supplies from the others.

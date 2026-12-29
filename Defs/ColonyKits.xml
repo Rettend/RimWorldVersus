@@ -373,6 +373,7 @@
         <li>MeatEating_NonMeat_Disapproved</li>
       </precepts>
       <ritual>Festival</ritual>
+      <ritualPattern>CelebrationSkyLanterns</ritualPattern>
       <ritualName>Spring Roundup</ritualName>
       <reward>FarmAnimalsWanderIn</reward>
       <relic>RelicInertCup</relic>

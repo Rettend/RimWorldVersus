@@ -40,12 +40,12 @@ public static class KitIdeologyBuilder
         ideo.SetIcon(IdeoFoundation.GetRandomIconDef(ideo), IdeoFoundation.GetRandomColorDef(ideo));
 
         bool Allowed(PreceptDef def) => foundation.CanAddForFaction(def, faction, null, checkDuplicates: true);
-        Precept Add(PreceptDef def)
+        Precept Add(PreceptDef def, RitualPatternDef pattern = null)
         {
             if (ideo.GetPrecept(def) is { } existing) return existing;
             if (!Allowed(def)) throw new InvalidOperationException($"{kit.defName} cannot use {def.defName}");
             var precept = PreceptMaker.MakePrecept(def);
-            ideo.AddPrecept(precept, true, faction, def.ritualPatternBase);
+            ideo.AddPrecept(precept, true, faction, pattern ?? def.ritualPatternBase);
             return precept;
         }
 
@@ -85,7 +85,7 @@ public static class KitIdeologyBuilder
                 def.preceptInstanceCountCurve == null && Allowed(def))
                 Add(def);
 
-        var festival = (Precept_Ritual)Add(spec.ritual);
+        var festival = (Precept_Ritual)Add(spec.ritual, spec.ritualPattern);
         festival.isAnytime = false;
         var date = festival.obligationTriggers.OfType<RitualObligationTrigger_Date>().Single();
         date.triggerDaysSinceStartOfYear = ((int)(GenTicks.TicksAbs / GenDate.TicksPerDay) + 15) % 60;

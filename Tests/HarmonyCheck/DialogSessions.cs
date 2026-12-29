@@ -295,7 +295,13 @@ internal static partial class DialogSessions
         var members = (IList)Invoke(group, "get_Members");
         foreach (var member in new[] { caravan, foreign, third }) members.Add(member);
         ((IList)Get(travel, "groups")).Add(group);
+        var duplicate = Activator.CreateInstance(M("Factions.TravelGroup"));
+        ((IList)Invoke(duplicate, "get_Members")).Add(caravan);
+        ((IList)Invoke(duplicate, "get_Members")).Add(foreign);
+        ((IList)Get(travel, "groups")).Add(duplicate);
         var loadedGroup = Reload(travel, [travelWorld], [caravan, foreign, third]);
+        loadedGroup = Reload(loadedGroup, [travelWorld], [caravan, foreign, third]);
+        Require(((IList)Get(loadedGroup, "groups")).Count == 1, "duplicate memberships survived reload");
         var travelComponents = ListOf("RimWorld.Planet.WorldComponent");
         travelComponents.Add(loadedGroup);
         var previousComponents = Get(travelWorld, "components");

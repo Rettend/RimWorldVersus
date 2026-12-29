@@ -73,6 +73,7 @@ public class KitIdeology
     public StyleCategoryDef style;
     public List<PreceptDef> precepts = new();
     public PreceptDef ritual;
+    public RitualPatternDef ritualPattern;
     public string ritualName;
     public RitualAttachableOutcomeEffectDef reward;
     public ThingDef relic;

@@ -35,6 +35,14 @@ static class KitChecks
             foreach (var animal in kit.Descendants("kind")) Require("PawnKindDef", animal.Value);
             if (name == "VersusKit_Crashlanded") continue;
 
+            var ideology = kit.Element("ideology");
+            Require("PreceptDef", ideology.Element("ritual").Value);
+            Require("RitualAttachableOutcomeEffectDef", ideology.Element("reward").Value);
+            var pattern = (string)ideology.Element("ritualPattern");
+            if (pattern != null) Require("RitualPatternDef", pattern);
+            if (name == "VersusKit_Outriders" && pattern != "CelebrationSkyLanterns")
+                throw new Exception("Spring Roundup must be a skylantern festival");
+
             var roles = kit.Element("founders").Elements().ToArray();
             if (roles.Length != 3) throw new Exception($"{name}: expected three founders");
             Require("XenotypeDef", roles[0].Element("xenotype").Value);
