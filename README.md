@@ -33,7 +33,7 @@ The modpack has Versus and [126 other mods](modpack/MODS.md) that work with it. 
 1. Double-click `Setup.cmd`. If Windows shows a warning, choose **More info**, then **Run anyway**.
 2. Setup finds GOG and Steam installations of RimWorld. If it can't find yours, paste the folder that contains `RimWorld.exe`.
 3. If you're joining a friend, paste the address they gave you. If you're the host, press Enter.
-4. Wait for **Everything matches**, then start the game from the **RimWorld Versus** shortcut on your desktop.
+4. Wait for **Everything matches**, then start the game from the **RimWorld Versus** shortcut on your desktop or in the Start menu.
 
 Setup downloads the other mods from the Steam Workshop. You don't need a Steam account. If a download fails, run Setup again.
 

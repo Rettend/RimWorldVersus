@@ -1,5 +1,6 @@
 param([string]$GameFolder, [string]$HostAddress, [string]$HomeFolder = "$env:LOCALAPPDATA\VersusPlay",
-      [string]$Desktop = [Environment]::GetFolderPath('DesktopDirectory'), [switch]$Update)
+      [string]$Desktop = [Environment]::GetFolderPath('DesktopDirectory'),
+      [string]$StartMenu = [Environment]::GetFolderPath('Programs'), [switch]$Update)
 . "$PSScriptRoot\Check.ps1"
 . "$PSScriptRoot\Download.ps1"
 $root = [IO.Path]::GetFullPath($HomeFolder).TrimEnd('\')
@@ -177,13 +178,15 @@ foreach ($mod in $todo) {
 }
 Copy-Item -LiteralPath "$PSScriptRoot\ModsConfig.xml" -Destination "$config\ModsConfig.xml" -Force
 . "$PSScriptRoot\Settings.ps1"
-$link = "$Desktop\RimWorld Versus.lnk"
-$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
-if ([IO.File]::Exists($link) -and $shortcut.TargetPath -ne "$game\RimWorld.exe") { throw "Another shortcut already uses $link. Rename it and try again." }
-$shortcut.TargetPath = "$game\RimWorld.exe"
-$shortcut.WorkingDirectory = $game
-$shortcut.Arguments = "-savedatafolder=`"$root\Profile`""
-$shortcut.Save()
+foreach ($folder in $Desktop,$StartMenu) {
+    $link = "$folder\RimWorld Versus.lnk"
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+    if ([IO.File]::Exists($link) -and $shortcut.TargetPath -ne "$game\RimWorld.exe") { throw "Another shortcut already uses $link. Rename it and try again." }
+    $shortcut.TargetPath = "$game\RimWorld.exe"
+    $shortcut.WorkingDirectory = $game
+    $shortcut.Arguments = "-savedatafolder=`"$root\Profile`""
+    $shortcut.Save()
+}
 $diff = @(foreach ($mod in $mods) {
     $hash = Fingerprint "$game\Mods\$($mod.folder)"
     if ($hash -ne $expected[$mod.folder]) { "$($mod.name): $hash" }
