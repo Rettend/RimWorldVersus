@@ -15,6 +15,9 @@ static class AlliedJobs
         return eliminated == null || !eliminated.Contains(actor.loadID) && !eliminated.Contains(owner.loadID);
     }
 
+    internal static bool CanInstall(Faction actor, Faction owner) =>
+        !PlayerRelations.Pair(actor, owner) || LivingAllies(actor, owner);
+
     internal static bool CanUse(Faction actor, Faction owner) =>
         !PlayerRelations.Pair(actor, owner) || PlayerRelations.Allied(actor, owner);
 
@@ -125,8 +128,8 @@ static class AlliedJobs
                 {
                     var cell = priority.Cell;
                     if (cell.GetThingList(map).Exists(t => t.Faction == former) ||
-                        BuildingWork.Order(priority.WorkGiver?.Worker) is { } order && BuildingWork.FloorOrder(order) &&
-                        ColonyProperty.FloorOwner(map, cell, order == DesignationDefOf.RemoveFoundation) == former.loadID ||
+                        BuildingWork.Order(priority.WorkGiver?.Worker) is { } order &&
+                        BuildingWork.FormerFloor(map, cell, order, former) ||
                         other.zoneManager.ZoneAt(cell) is Zone_Growing or Zone_Fishing or Zone_Stockpile ||
                         priority.WorkGiver?.Worker is WorkGiver_FightFires && other.areaManager.Home[cell])
                         priority.Clear();

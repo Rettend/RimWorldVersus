@@ -21,7 +21,7 @@ sealed class SharedMapCreationRollback
     readonly HashSet<string> references = new(ScribeUtil.sharedCrossRefs.allObjectsByLoadID.Keys, StringComparer.Ordinal);
     readonly HashSet<SharedMapFactionStart> starts = new(Find.World.GetComponent<SharedMapFactionStarts>().starts);
     readonly Action restoreOwners = ColonyOwnership.Instance.Snapshot();
-    readonly Action restoreOffers = PlayerRelations.Current.offers.Snapshot();
+    readonly Action restoreRelations = PlayerRelations.Current.Snapshot();
     readonly List<(Faction a, Faction b, FactionRelationKind kind)> relations = PlayerRelations.Pairs()
         .Select(p => (p.Item1, p.Item2, p.Item1.RelationKindWith(p.Item2))).ToList();
     readonly List<Action> restoreLetters = Multiplayer.WorldComp.factionData.Values
@@ -64,7 +64,7 @@ sealed class SharedMapCreationRollback
         }
 
         Attempt(restoreOwners);
-        Attempt(restoreOffers);
+        Attempt(restoreRelations);
         foreach (var (a, b, kind) in relations)
             Attempt(() =>
             {

@@ -34,6 +34,7 @@ namespace Multiplayer.Client
         internal GameComp gameComp = new();
         internal WorldComp worldComp = new();
         internal List<MultiplayerMapComp> mapComps = new();
+        internal int terrainWriteIndex;
     }
 
     internal sealed class WorldComp { internal List<int> eliminatedOwners = new(); }

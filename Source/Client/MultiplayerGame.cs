@@ -26,6 +26,7 @@ namespace Multiplayer.Client
         public MultiplayerWorldComp worldComp;
         public MultiplayerGameComp gameComp;
         public List<MultiplayerMapComp> mapComps = new();
+        internal int terrainWriteIndex;
         public List<AsyncTimeComp> asyncTimeComps = new();
         public SharedCrossRefs sharedCrossRefs = new();
         public ThingsById thingsById = new();

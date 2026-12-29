@@ -8,6 +8,14 @@ internal static class PlacementChecks
 {
     static string reason;
     static int removals;
+    static object selectedItem;
+
+    static IEnumerable<CodeInstruction> Selected(MethodBase __originalMethod, IEnumerable<CodeInstruction> _)
+    {
+        yield return CodeInstruction.LoadField(typeof(PlacementChecks), nameof(selectedItem));
+        yield return new CodeInstruction(OpCodes.Castclass, ((MethodInfo)__originalMethod).ReturnType);
+        yield return new CodeInstruction(OpCodes.Ret);
+    }
 
     static bool Remove()
     {
@@ -213,6 +221,7 @@ internal static class PlacementChecks
             var job = New("Verse.AI.Job");
             Set(job, "targetB", Activator.CreateInstance(G("Verse.LocalTargetInfo"), [install]));
             var work = Client("Factions.BuildingWork");
+            var oldLister = AccessTools.Field(map.GetType(), "listerBuildings").GetValue(map);
             var defs = (IList)AccessTools.PropertyGetter(G("Verse.DefDatabase`1").MakeGenericType(G("Verse.DesignationDef")),
                 "AllDefsListForReading").Invoke(null, []);
             var placeholder = New("Verse.DesignationDef");
@@ -223,6 +232,24 @@ internal static class PlacementChecks
                 Set(map, "designationManager", Activator.CreateInstance(G("Verse.DesignationManager"), [map]));
                 haul.SetValue(null, New("Verse.JobDef"));
                 Set(job, "def", haul.GetValue(null));
+                selectedItem = item;
+                harmony.Patch(AccessTools.PropertyGetter(G("RimWorld.Designator_Install"), "MiniToInstallOrBuildingToReinstall"),
+                    transpiler: new HarmonyMethod(typeof(PlacementChecks), nameof(Selected)));
+                var designator = New("RimWorld.Designator_Install");
+                var lister = New("Verse.ListerBuildings");
+                var field = AccessTools.Field(lister.GetType(), "reinstallationMap");
+                field.SetValue(lister, Activator.CreateInstance(field.FieldType));
+                Set(map, "listerBuildings", lister);
+                var edit = AccessTools.Method(Client("OpponentBlueprintReinstallEditPatch"), "Prefix");
+                var canPlace = AccessTools.Method(Client("OpponentBlueprintReinstallAcceptancePatch"), "Prefix");
+                AccessTools.Method(Client("Factions.ItemOwnership"), "Record").Invoke(null, [item, other]);
+                foreach (var kind in new[] { "Ally", "Neutral", "Hostile" })
+                {
+                    Relation(kind);
+                    if ((bool)canPlace.Invoke(null, [designator, null]) != (kind == "Ally") ||
+                        (bool)edit.Invoke(null, [designator]) != (kind == "Ally"))
+                        throw new Exception($"Stale install command allowed for {kind} minified source");
+                }
                 foreach (var owner in new[] { actor, other })
                 {
                     Set(solid, "factionInt", owner == actor ? other : actor);
@@ -236,6 +263,8 @@ internal static class PlacementChecks
             }
             finally
             {
+                selectedItem = null;
+                Set(map, "listerBuildings", oldLister);
                 defs.Remove(placeholder);
                 groups.SetValue(null, index);
                 haul.SetValue(null, previous);

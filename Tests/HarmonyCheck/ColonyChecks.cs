@@ -58,6 +58,13 @@ internal static class ColonyChecks
         Console.WriteLine("COLONIES quest cache isolation, fixed-day spacing, founder dates and rollback");
     }
 
+    static object lostColony;
+    static bool Survivors(object __0, ref bool __result)
+    {
+        __result = __0 == lostColony;
+        return false;
+    }
+
     internal static void Orders(Assembly game, Assembly mp, object state, object a, object b)
     {
         Type Client(string name) => mp.GetType("Multiplayer.Client." + name, true);
@@ -414,7 +421,48 @@ internal static class ColonyChecks
             Set(engine, "factionInt", null);
             Console.WriteLine("COLONIES gravship facility isolation, quest owner, claims and single colony fallback");
 
-            Init(worldComp, "eliminatedOwners");
+            var eliminated = (List<int>)Init(worldComp, "eliminatedOwners");
+            var ownership = Activator.CreateInstance(Client("Factions.ColonyOwnership"), [world]);
+            ((IList)Init(world, "components")).Add(ownership);
+            var diplomacy = Activator.CreateInstance(Client("Factions.PlayerRelations"), [world]);
+            var reconcile = AccessTools.Method(diplomacy.GetType(), "RemoveEliminated");
+            var pass = new Harmony("tests.versus.revival");
+            void Relation(string kind) => Call("RelationOffers", "Set", a, b,
+                Enum.Parse(game.GetType("RimWorld.FactionRelationKind"), kind));
+            try
+            {
+                Relation("Neutral");
+                pass.Patch(AccessTools.Method(Client("Factions.FactionElimination"), "IsEliminated"),
+                    prefix: new HarmonyMethod(typeof(ColonyChecks), nameof(Survivors)));
+                lostColony = b;
+                reconcile.Invoke(diplomacy, [null]);
+                if (!eliminated.SequenceEqual([2]) || (bool)Call("BuildingAccess", "Living", b))
+                    throw new Exception("Eliminated colony still owns protected property");
+                var restore = (Action)AccessTools.Method(diplomacy.GetType(), "Snapshot").Invoke(diplomacy, []);
+                lostColony = null;
+                reconcile.Invoke(diplomacy, [null]);
+                if (eliminated.Count != 0 || !(bool)Call("BuildingAccess", "Living", b) ||
+                    !(bool)Call("ColonyProperty", "Protected", b, a) ||
+                    AccessTools.Method(b.GetType(), "RelationKindWith").Invoke(b, [a]).ToString() != "Neutral")
+                    throw new Exception("Revival failed to restore neutral property protection");
+                eliminated.Add(1);
+                restore();
+                var restored = (List<int>)AccessTools.Field(worldComp.GetType(), "eliminatedOwners").GetValue(worldComp);
+                if (!restored.SequenceEqual([2])) throw new Exception("Creation rollback lost eliminated owners");
+                var set = AccessTools.Method(ownership.GetType(), "Set");
+                set.Invoke(ownership, [2, Activator.CreateInstance(set.GetParameters()[1].ParameterType, ["Former", 0UL, true]), null]);
+                reconcile.Invoke(diplomacy, [null]);
+                if (!restored.SequenceEqual([2])) throw new Exception("Retired colony regained property");
+            }
+            finally
+            {
+                pass.UnpatchAll(pass.Id);
+                lostColony = null;
+                Relation("Ally");
+                Init(worldComp, "eliminatedOwners");
+                Init(world, "components");
+            }
+            Console.WriteLine("COLONIES elimination, resurrection, retirement and creation rollback");
             var animal = New("Verse.Pawn");
             Set(animal, "def", New("Verse.ThingDef"));
             var hunt = New("Verse.Designation");
