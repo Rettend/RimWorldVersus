@@ -11,6 +11,13 @@ public class ColonyKitDef : Def
     public string quote;
     public string opening;
     public string weakness;
+    public string weaknessShort;
+    public ThingDef signatureItem;
+    public string signature;
+    public string accent;
+    public Gender portraitGender;
+    public HairDef portraitHair;
+    public BodyTypeDef portraitBody;
     public bool goodForNewPlayers;
     public List<ThingDef> showcase = new();
     public List<KitFounder> founders = new();
