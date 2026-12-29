@@ -2,7 +2,7 @@
 
 Versus is a RimWorld multiplayer mod where each player runs their own colony on the same map. It's a fork of [Multiplayer](https://github.com/rwmt/Multiplayer) for RimWorld 1.7.
 
-- Each colony starts with three colonists you can customize and the same supplies.
+- Choose one of seven [colony kits](docs/multiplayer-rules.md#colony-kits) or start with Crashlanded.
 - Colonies start neutral. Players can form alliances to share storage, work and research, or go to war.
 - Each colony has its own storyteller, letters, research and faction relations.
 - You can only give orders to your own colonists and buildings.
@@ -16,9 +16,9 @@ This is an unofficial fork. Please report Versus problems [here](https://github.
 
 - 64-bit Windows
 - RimWorld 1.7.5028
-- For the modpack: Royalty, Biotech and Odyssey
+- For the modpack: Royalty, Ideology, Biotech and Odyssey
 
-Everyone needs the same game version, expansions and mods. Versus has been tested with GOG copies of the game. The Steam version hasn't been tested. Ideology and Anomaly haven't been tested either, and the modpack turns them off.
+Everyone needs the same game version, expansions and mods. Versus has been tested with GOG copies of the game. The Steam version hasn't been tested. The modpack leaves Anomaly off.
 
 ## Install
 
@@ -26,7 +26,9 @@ Download `RimWorld-Versus.zip` from the [latest release](https://github.com/Rett
 
 ### With the modpack
 
-The modpack has Versus and [124 other mods](modpack/MODS.md) that work with it. Setup makes a separate copy of RimWorld, so your usual game, mods and saves stay as they are.
+The modpack has Versus and [126 other mods](modpack/MODS.md) that work with it. Setup makes a separate copy of RimWorld, so your usual game, mods and saves stay as they are.
+
+**Upgrading from v0.2.0?** Install Ideology in your original RimWorld installation through GOG or Steam first. Run `Setup.cmd` from the extracted download to add it to your Versus copy. Setup keeps your saves and personal settings.
 
 1. Double-click `Setup.cmd`. If Windows shows a warning, choose **More info**, then **Run anyway**.
 2. Setup finds GOG and Steam installations of RimWorld. If it can't find yours, paste the folder that contains `RimWorld.exe`.

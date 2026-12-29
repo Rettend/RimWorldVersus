@@ -6,10 +6,18 @@ Neutral is the default and works well for playing against the environment side b
 
 ## The basics
 
-- Each player has their own colony with three colonists and the same starting supplies.
+- Each player starts a colony with three colonists.
 - You can only give orders to your own colonists, animals, mechs and buildings.
 - Everyone on a map shares the land, the weather and the clock.
 - Your colony keeps running when you disconnect, as long as the game is running. It can still be attacked.
+
+## Colony kits
+
+Before choosing your colonists, pick Weavers, Outriders, Breakers, Shamans, Courtiers, Wardens or Splicers. Each kit comes with its own ideoligion, starting supplies and three roles. Players can pick the same kit. Choose **Crashlanded** for the usual start and pick your own ideoligion.
+
+When you reroll a colonist, their role, genes and minimum skill levels stay the same. A roll can give you higher skills. Any colony can do any kind of work.
+
+With the modpack, your moral guide can keep trying to convert your own colonists and prisoners. You can also choose what wardens should do after a prisoner converts, such as recruit or release them.
 
 ## Neutral, allied and at war
 
