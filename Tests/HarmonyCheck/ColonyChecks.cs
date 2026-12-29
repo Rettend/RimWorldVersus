@@ -94,6 +94,28 @@ internal static class ColonyChecks
             players.Add(b);
             Set(state, "worldComp", RuntimeHelpers.GetUninitializedObject(Client("MultiplayerWorldComp")));
 
+            var objects = Init(world, "worldObjects");
+            var spawned = AccessTools.Field(objects.GetType(), "worldObjectsHashSet").GetValue(objects);
+            object Caravan(object faction, int id)
+            {
+                var caravan = New("RimWorld.Planet.Caravan");
+                Set(caravan, "ID", id);
+                Set(caravan, "factionInt", faction);
+                Set(caravan, "pather", Activator.CreateInstance(game.GetType("RimWorld.Planet.Caravan_PathFollower"), [caravan]));
+                spawned.GetType().GetMethod("Add").Invoke(spawned, [caravan]);
+                return caravan;
+            }
+            var follower = Caravan(a, 1);
+            var ally = Caravan(b, 2);
+            var path = AccessTools.Field(ally.GetType(), "pather").GetValue(ally);
+            Set(path, "moving", true);
+            bool CanFollow() => (bool)Call("TravelGroups", "CanFollow", follower, ally);
+            if (!CanFollow()) throw new Exception("Cannot join a moving ally");
+            var approach = Activator.CreateInstance(Client("Factions.JoinCaravan"));
+            Set(approach, "target", Caravan(a, 3));
+            Set(path, "arrivalAction", approach);
+            if (CanFollow()) throw new Exception("An approaching caravan can lead a second group");
+
             var program = AccessTools.Field(game.GetType("Verse.Current"), "programStateInt");
             var before = program.GetValue(null);
             var priorIdeos = AccessTools.Field(a.GetType(), "ideos").GetValue(a);
