@@ -28,6 +28,8 @@ internal static class ColonyQuestLimits
         yield return AccessTools.Method(typeof(QuestNode_QuestUnique), nameof(QuestNode.TestRunInt));
         yield return AccessTools.Method(typeof(QuestNode_GetFaction), nameof(QuestNode_GetFaction.IsGoodFaction));
         yield return AccessTools.Method(typeof(QuestNode_Root_Gravship_Wreckage), nameof(QuestNode.TestRunInt));
+        yield return AccessTools.Method(typeof(RitualAttachableOutcomeEffectWorker_DiscoverAncientComplex),
+            nameof(RitualAttachableOutcomeEffectWorker_DiscoverAncientComplex.CanApplyNow));
         yield return AccessTools.Method(typeof(NaturalRandomQuestChooser), nameof(NaturalRandomQuestChooser.GetNaturalRandomSelectionWeight));
     }
 
