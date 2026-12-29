@@ -7,7 +7,7 @@
     <order>10</order>
     <focus>Food &amp; textiles</focus>
     <quote>The landlord died three centuries ago. His orbital collection system still expects half the harvest.</quote>
-    <opening>Plant devilstrand on the first good growing day. The field hand implant gives the grower +160% Plant Work Speed and costs 8% Moving. Foam spray protects the harvest from fire.</opening>
+    <opening>Plant devilstrand on the first good growing day. The field hand gives +160% Plant Work Speed but costs 8% Moving. Keep the grower nearby. Foam spray fights fires.</opening>
     <weaknessShort>One devilstrand grower</weaknessShort>
     <signatureItem>FieldHand</signatureItem>
     <signature>Field hand implant</signature>
@@ -26,7 +26,7 @@
       <li thing="Cloth" count="80" x="20" y="55" size="33" color="(0.95,0.68,0.24)" />
       <li thing="Cloth" count="80" x="34" y="44" size="36" color="(0.82,0.24,0.18)" />
     </scene>
-    <weakness>Only the grower can sow devilstrand at first. Losing the harvest to illness, or spending the grower’s day on trees, can cost a season.</weakness>
+    <weakness>Only the grower is guaranteed enough Plants to sow devilstrand. Illness or too much time cutting trees can cost a season.</weakness>
     <goodForNewPlayers>true</goodForNewPlayers>
     <founders>
       <li>
@@ -205,7 +205,7 @@
         </li>
         <li>
           <title>Tree connection</title>
-          <text>Add it once extra seeds and a gardener are available. For a single grove, keep your current beliefs.</text>
+          <text>Add it with spare seeds and a gardener. For one grove, avoid the pressure for everyone to bond.</text>
         </li>
       </path>
     </ideology>
@@ -232,7 +232,7 @@
     <order>20</order>
     <focus>Ranching &amp; travel</focus>
     <quote>The mare walked out of the wreck. The colt arrived six hours later in a pod marked “spare parts”.</quote>
-    <opening>Read the Map for a quest and take the mare. Use the jump pack to cross obstacles or carry a downed ally. Tame a wild boomalope for fuel or use Biofuel refining.</opening>
+    <opening>Read the Map for a quest. Take the mare. Jump packs can carry downed allies over obstacles. For fuel, tame adult boomalopes of either sex or use Biofuel refining.</opening>
     <weaknessShort>Only one adult horse</weaknessShort>
     <signatureItem>Apparel_PackJump</signatureItem>
     <signature>Jump pack</signature>
@@ -423,7 +423,7 @@
     </research>
     <ideology>
       <name>Trail Riders</name>
-      <effects>Taming chance, animal gathering and butchery rise 20%. Plant work drops to 70%. Meat is mildly required and sowing staples hurts mood.</effects>
+      <effects>Taming chance, animal gathering yield and butchery efficiency rise 20%. Plant work speed falls to 70%. Meat is mildly required. Sowing staples hurts mood.</effects>
       <structure>Structure_TheistAbstract</structure>
       <meme>Rancher</meme>
       <style>Animalist</style>
@@ -443,7 +443,7 @@
         </li>
         <li>
           <title>Shipborn</title>
-          <text>Add it when most of the crew lives aboard. For a home ranch, keep Rancher alone.</text>
+          <text>Believers prefer indoor space habitats. Keep Rancher alone until you move aboard.</text>
         </li>
       </path>
     </ideology>
@@ -458,7 +458,7 @@
       </li>
       <li>
         <title>Orbit</title>
-        <text>Research Orbital tech and build a sealed habitat with proper vacuum gear. Vacuum resistant alone is not enough protection.</text>
+        <text>Research Orbital tech. Seal the habitat and wear vacuum gear. The surveyor works faster in orbit but still needs protection.</text>
       </li>
       <li>
         <title>Joint project</title>
@@ -474,7 +474,7 @@
     <order>30</order>
     <focus>Mining &amp; industry</focus>
     <quote>The salvage contract paid by the tonne. Nobody thought to ask whether the machine was dead.</quote>
-    <opening>The salvaged power cell gives 400 W without fuel. Damage can make it explode, so protect it away from the workshop. Bring the EMP grenades to the mechlink fight.</opening>
+    <opening>The cell gives 400 W without fuel. Damage can trigger a large explosion. Keep it well away from the workshop. Bring EMP grenades to the mechlink fight.</opening>
     <weaknessShort>No cooling research</weaknessShort>
     <signatureItem>UnstablePowerCell</signatureItem>
     <signature>Unstable power cell</signature>
@@ -673,7 +673,7 @@
         </li>
         <li>
           <title>Tunneler</title>
-          <text>If ore is scarce, add this first. The miner can take Mining for +70% speed. Plan indoor quarters.</text>
+          <text>If ore is scarce, add this first. Mining gives +70% mining speed. Plan indoor quarters and fungus.</text>
         </li>
       </path>
     </ideology>
@@ -700,11 +700,11 @@
   <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
     <defName>VersusKit_Shamans</defName>
     <label>Shamans</label>
-    <description>Run the alliance clinic, grow medicinal plants and train rescue animals. A psycaster brings the wounded back.</description>
+    <description>Run the clinic, grow medicine and train animals to rescue your own wounded. Train a psycaster to rescue allies.</description>
     <order>40</order>
     <focus>Psychic medicine</focus>
     <quote>They learned to set bones before they learned to read. The tree taught them what to do about the dreams.</quote>
-    <opening>Grow healroot and psychoid, and brew tea at a campfire. Have the Waster carry 3 of the 10 teas. The drug lab turns 8 neutroamine into 4 penoxycyline doses.</opening>
+    <opening>Grow healroot and psychoid. Have the handler brew tea at a campfire. Give the Waster 3 of the 10 teas. The lab turns 8 neutroamine into 4 penoxycyline doses.</opening>
     <weaknessShort>No electricity</weaknessShort>
     <signatureItem>Psytrainer_Skip</signatureItem>
     <signature>Skip psytrainer</signature>
@@ -724,7 +724,7 @@
       <li thing="Psytrainer_Skip" x="36" y="47" size="25" />
       <li thing="MedicineUltratech" count="3" x="23" y="38" size="20" />
     </scene>
-    <weakness>No starting Electricity. Meditation competes with surgery, and the doctor should stay out of the melee. Ask allies to leave the tea alone until the crop comes in.</weakness>
+    <weakness>No Electricity. Meditation competes with surgery. Keep the seer out of melee. Until harvest, ask allies to disable recreational tea and keep it off trade lists.</weakness>
     <founders>
       <li>
         <label>Herbalist</label>
@@ -884,7 +884,7 @@
     </research>
     <ideology>
       <name>Keepers of the Spring</name>
-      <effects>Pain lifts mood but still impairs the patient. Helping gives +2 mood and refusing costs 4 for eight days. Social drugs are allowed.</effects>
+      <effects>Pain can lift mood but still impairs. Charity is Important. Aid gives +2 mood, refusal costs 4 for eight days. Social drugs are allowed.</effects>
       <structure>Structure_TheistAbstract</structure>
       <meme>Guilty</meme>
       <style>Totemic</style>
@@ -935,7 +935,7 @@
     <order>50</order>
     <focus>Trade, art &amp; Empire</focus>
     <quote>The Empire has declared the tribute lost, the escort dead and the envoy personally liable for both.</quote>
-    <opening>The envoy starts as Freeholder with 5 lifetime Honor, including 1 spent. The psychic reader improves trade immediately. Make art for the hall or sell it to fund the clinic and ship.</opening>
+    <opening>The envoy starts as Freeholder with 5 lifetime Honor, 1 spent. The psychic reader improves trade and negotiation. Make art for the hall or sell it to fund the clinic and ship.</opening>
     <weaknessShort>Two defenders</weaknessShort>
     <signatureItem>PsychicReader</signatureItem>
     <signature>Psychic reader implant</signature>
@@ -1114,7 +1114,7 @@
     </research>
     <ideology>
       <name>Open Court</name>
-      <effects>Other beliefs in your colony give +1 to +3 mood and unfamiliar decor can give +2. Charity is Important, so refusing aid costs mood.</effects>
+      <effects>Diversity is Appreciated. Mixed beliefs give +1 to +3 mood and unfamiliar decor can give +2. Charity is Important. Refusing aid costs mood.</effects>
       <structure>Structure_TheistAbstract</structure>
       <meme>Individualist</meme>
       <style>Rustic</style>
@@ -1145,7 +1145,7 @@
       </li>
       <li>
         <title>Imperial trading rights</title>
-        <text>At 21 total Honor, promote to Knight or Dame and visit Imperial traders for neutroamine, advanced components and psytrainers. Baron or Baroness opens orbital trade.</text>
+        <text>At 21 total Honor, take your Knight or Dame to Imperial traders or settlements for supplies. Baron or Baroness unlocks Imperial orbital trade.</text>
       </li>
       <li>
         <title>Optional Royal Ascent</title>
@@ -1161,7 +1161,7 @@
   <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
     <defName>VersusKit_Wardens</defName>
     <label>Wardens</label>
-    <description>Answer raids across the map, escort caravans and capture wounded raiders. The warden feeds on blood and can seal wounds.</description>
+    <description>Defend allies, escort caravans and capture raiders. The warden feeds on blood and seals wounds. Becoming a Sanguophage is optional.</description>
     <order>60</order>
     <focus>Defense &amp; live capture</focus>
     <quote>Their first law guarantees free treatment for any wound. The second specifies who owns the blood.</quote>
@@ -1344,7 +1344,7 @@
     </research>
     <ideology>
       <name>Red Oath</name>
-      <effects>A bloodfeeder leader gives +2 mood. Believers accept feeding but still lose blood. Organ use and cannibalism are acceptable.</effects>
+      <effects>A bloodfeeder leader gives +2 mood. Feeding, organ use and cannibalism are accepted. Feeding costs blood. Execution is neutral.</effects>
       <structure>Structure_TheistAbstract</structure>
       <meme>Bloodfeeding</meme>
       <style>Morbid</style>
@@ -1373,7 +1373,7 @@
     <milestones>
       <li>
         <title>Full transformation</title>
-        <text>In Bloodthirsty Parley, protect the guests and choose gene implantation, or use Absorb xenogerm on an eligible downed Sanguophage. The warden works without either.</text>
+        <text>Choose implantation in Bloodthirsty Parley after protecting the guests. Or use Absorb xenogerm on an eligible downed Sanguophage. Neither is required.</text>
       </li>
       <li>
         <title>Deathrest network</title>
@@ -1393,7 +1393,7 @@
     <order>70</order>
     <focus>Genes &amp; research</focus>
     <quote>The escape pod listed two employees and one piece of military equipment. The equipment prefers to be called Len.</quote>
-    <opening>Power the bank before the genepack deteriorates. Build an extractor and an assembler. Buy more go-juice. Save the first implant for a pawn whose xenogenes you can afford to replace.</opening>
+    <opening>Power the bank before the genepack deteriorates. Build an extractor and assembler. Buy or make go-juice. The first implant replaces the recipient’s existing xenogenes.</opening>
     <weaknessShort>Go-juice dependence</weaknessShort>
     <signatureItem>GeneBank</signatureItem>
     <signature>Gene bank</signature>
@@ -1412,7 +1412,7 @@
       <li thing="GoJuice" x="-39" y="46" size="23" />
       <li thing="GoJuice" x="-33" y="39" size="23" />
     </scene>
-    <weakness>Long blackouts threaten the library. The guard consumes an imported drug, and the scientist is your only skilled grower.</weakness>
+    <weakness>Long blackouts threaten the gene bank. Biosculpting takes a pawn off duty. The scientist is your main grower.</weakness>
     <founders>
       <li>
         <label>Guard</label>
