@@ -133,6 +133,7 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
         foreach (var change in changes)
             RelationOffers.Set(Get(change.A), Get(change.B), change.After);
         offers.Prune(groups, changes);
+        if (!arrival && !loading && changes.Count != 0) TravelGroups.CheckAlliances(leaver);
         if (loading || changes.Count == 0) return;
         if (!arrival)
         {

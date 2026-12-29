@@ -72,6 +72,26 @@ public sealed class TravelGroups(World world) : WorldComponent(world)
         group.Members.Add(caravan);
     }
 
+    internal static void Alone(Caravan caravan)
+    {
+        if (caravan?.Spawned != true || caravan.Faction != TickPatch.currentExecutingCmdFaction) return;
+        if (caravan.pather.ArrivalAction is JoinCaravan) caravan.pather.StopDead();
+        Leave(caravan);
+    }
+
+    internal static void CheckAlliances(Faction leaver)
+    {
+        if (!PlayerRelations.Active) return;
+        foreach (var group in Current.groups.ToArray())
+        {
+            foreach (var member in group.Members.ToArray())
+                if (member.Faction == leaver || !member.Spawned || !PlayerRelations.Participating(member.Faction))
+                    Leave(member);
+            foreach (var member in group.Members.Skip(1).ToArray())
+                if (!PlayerRelations.Allied(group.Leader.Faction, member.Faction)) Leave(member);
+        }
+    }
+
     internal static void Leave(Caravan caravan)
     {
         if (Of(caravan) is not { } group) return;
@@ -102,6 +122,11 @@ static class TravelMovement
             TravelGroups.Approach(caravan, target);
 
         if (TravelGroups.Of(caravan) is not { } group) return true;
+        if (caravan.Shuttle != null)
+        {
+            TravelGroups.Leave(caravan);
+            return true;
+        }
         if (group.Leader != caravan) return false;
         foreach (var companion in group.Members)
             if (companion != caravan && companion.CantMove) return false;
@@ -144,4 +169,21 @@ static class TravelRest
         foreach (var member in group.Members)
             if (member.CantMove) __result = false;
     }
+}
+
+[HarmonyPatch(typeof(Caravan_PathFollower), nameof(Caravan_PathFollower.StartPath))]
+static class TravelNewOrder
+{
+    static void Prefix(Caravan_PathFollower __instance)
+    {
+        if (Scribe.mode == LoadSaveMode.Inactive && TravelGroups.Of(__instance.caravan) is { } group &&
+            group.Leader != __instance.caravan)
+            TravelGroups.Leave(__instance.caravan);
+    }
+}
+
+[HarmonyPatch(typeof(Caravan), nameof(Caravan.PostRemove))]
+static class TravelDeparture
+{
+    static void Prefix(Caravan __instance) => TravelGroups.Leave(__instance);
 }
