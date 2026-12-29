@@ -85,20 +85,26 @@
   <MpPingTrade>Trade</MpPingTrade>
   <MpPingTile>Tile {0}</MpPingTile>
   <MpVersusKitBeginner>Good for new players</MpVersusKitBeginner>
-  <MpVersusKitTaken>Already picked</MpVersusKitTaken>
   <MpVersusKitPicked>Picked by {0}</MpVersusKitPicked>
-  <MpVersusKitFounders>Founders</MpVersusKitFounders>
   <MpVersusKitSupplies>Supplies</MpVersusKitSupplies>
-  <MpVersusKitResearch>Completed research</MpVersusKitResearch>
-  <MpVersusKitReforms>Recommended reforms</MpVersusKitReforms>
+  <MpVersusKitResearch>Research</MpVersusKitResearch>
+  <MpVersusKitReforms>Good beliefs to add</MpVersusKitReforms>
   <MpVersusKitOpening>First steps</MpVersusKitOpening>
   <MpVersusKitWeakness>Weakness</MpVersusKitWeakness>
-  <MpVersusKitMilestones>Milestones</MpVersusKitMilestones>
+  <MpVersusKitMilestones>Later goals</MpVersusKitMilestones>
   <MpVersusKitFestival>Festival</MpVersusKitFestival>
   <MpVersusKitRelic>Relic</MpVersusKitRelic>
-  <MpVersusKitTribal>Tribal childhood</MpVersusKitTribal>
+  <MpVersusKitTribal>Natural meditation</MpVersusKitTribal>
   <MpVersusKitHonor>{0} unspent honor</MpVersusKitHonor>
   <MpVersusKitNewborn>Newborn</MpVersusKitNewborn>
-  <MpVersusKitClothes>Wearing</MpVersusKitClothes>
+  <MpVersusKitMissing>Missing:</MpVersusKitMissing>
+  <MpVersusKitBeliefs>Beliefs</MpVersusKitBeliefs>
+  <MpVersusKitMeme>Belief</MpVersusKitMeme>
+  <MpVersusKitStyle>Style</MpVersusKitStyle>
+  <MpVersusKitReward>Reward</MpVersusKitReward>
+  <MpVersusKitOpen>Choose your own colonists and beliefs</MpVersusKitOpen>
+  <MpVersusKitImplant>{0} implant</MpVersusKitImplant>
+  <MpVersusKitExtra>Extra:</MpVersusKitExtra>
+  <MpVersusKitUsual>Usual:</MpVersusKitUsual>
   <MpVersusChooseKit>Choose your kit</MpVersusChooseKit>
 </LanguageData>

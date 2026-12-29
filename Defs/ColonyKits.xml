@@ -3,25 +3,31 @@
   <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
     <defName>VersusKit_Weavers</defName>
     <label>Weavers</label>
-    <description>Run the kitchens and the tailor shop. Decide how much land goes to meals, cloth for the clinic and a long devilstrand crop for the whole settlement.</description>
+    <description>Run the kitchens and the tailor shop. Grow food, cloth and a long devilstrand crop for the whole settlement.</description>
     <order>10</order>
     <focus>Food &amp; textiles</focus>
     <quote>The landlord died three centuries ago. His orbital collection system still expects half the harvest.</quote>
-    <opening>Plant devilstrand on the first good growing day. The field hand gives +160% Plant Work Speed and costs 8% Moving. Keep this pawn close to the fields. Foam spray protects the harvest from fire.</opening>
+    <opening>Plant devilstrand on the first good growing day. The field hand implant gives the grower +160% Plant Work Speed and costs 8% Moving. Foam spray protects the harvest from fire.</opening>
     <weaknessShort>One devilstrand grower</weaknessShort>
     <signatureItem>FieldHand</signatureItem>
-    <signature>Field hand</signature>
+    <signature>Field hand implant</signature>
     <accent>E5BD71</accent>
-    <portraitGender>Female</portraitGender>
-    <portraitHair>Bald</portraitHair>
-    <portraitBody>Thin</portraitBody>
-    <weakness>Only the grower can sow devilstrand at first. Losing the harvest to illness or splitting the grower’s day between fields and trees can cost a season.</weakness>
+    <dye>(0.86,0.62,0.24)</dye>
+    <sun>(0.55,0.35)</sun>
+    <scene>
+      <li terrain="WoodPlankFloor" tile="70" />
+      <li walls="####" thing="Wall" stuff="WoodLog" y="146" size="34" />
+      <li thing="HandTailoringBench" stuff="WoodLog" x="1" y="118" size="92" flip="true" color="(1,0.96,0.93)" bright="1.35" />
+      <li thing="Cloth" x="36" y="121" size="17" color="(0.95,0.72,0.30)" />
+      <li light="dark" x="-4" y="104" size="210" color="(0.10,0.05,0.02)" alpha="0.9" />
+      <li light="glow" x="-26" y="138" size="120" color="(1,0.70,0.32)" alpha="0.45" />
+      <li pawn="0" x="-15" y="78" size="136" foot="0.22" color="(1,0.97,0.92)" />
+      <li thing="Cloth" count="80" x="35" y="66" size="30" color="(0.95,0.88,0.74)" />
+      <li thing="Cloth" count="80" x="20" y="55" size="33" color="(0.95,0.68,0.24)" />
+      <li thing="Cloth" count="80" x="34" y="44" size="36" color="(0.82,0.24,0.18)" />
+    </scene>
+    <weakness>Only the grower can sow devilstrand at first. Losing the harvest to illness, or spending the grower’s day on trees, can cost a season.</weakness>
     <goodForNewPlayers>true</goodForNewPlayers>
-    <showcase>
-      <li>FieldHand</li>
-      <li>HandTailoringBench</li>
-      <li>Cloth</li>
-    </showcase>
     <founders>
       <li>
         <label>Tailor</label>
@@ -42,6 +48,11 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Female</gender>
+          <body>Thin</body>
+          <hair>Bald</hair>
+        </look>
       </li>
       <li>
         <label>Grower</label>
@@ -66,6 +77,15 @@
           </li>
         </wear>
         <implant>InstallFieldHand</implant>
+        <look>
+          <gender>Male</gender>
+          <body>Male</body>
+          <head>Male_AveragePointy</head>
+          <hair>Lackland</hair>
+          <beard>Boxed</beard>
+          <hairColor>(0.22,0.15,0.11)</hairColor>
+          <skinColor>(0.55,0.36,0.25)</skinColor>
+        </look>
       </li>
       <li>
         <label>Cook</label>
@@ -91,6 +111,14 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Female</gender>
+          <body>Female</body>
+          <head>Female_AverageNormal</head>
+          <hair>Decent</hair>
+          <hairColor>(0.62,0.32,0.16)</hairColor>
+          <skinColor>(0.94,0.76,0.62)</skinColor>
+        </look>
       </li>
     </founders>
     <supplies>
@@ -158,7 +186,7 @@
     </research>
     <ideology>
       <name>Harvest Circle</name>
-      <effects>Unlocks the Plants role and the pod reward. This crew disapproves of felling trees. A wood shortage makes Woodmaker dryads valuable.</effects>
+      <effects>Unlocks the Plants role and the pod reward. The crew disapproves of felling trees, so Woodmaker dryads are valuable.</effects>
       <structure>Structure_TheistAbstract</structure>
       <meme>NaturePrimacy</meme>
       <style>Rustic</style>
@@ -173,18 +201,18 @@
       <path>
         <li>
           <title>Plants specialist</title>
-          <text>Keep Nature primacy. Train a backup builder first. The grower loses construction when assigned the role.</text>
+          <text>Keep Nature primacy. Train a backup builder first, since the grower loses construction with this role.</text>
         </li>
         <li>
           <title>Tree connection</title>
-          <text>Add it once extra seeds and a gardener are available. For a single grove, keep your current beliefs and spare everyone the pressure to bond.</text>
+          <text>Add it once extra seeds and a gardener are available. For a single grove, keep your current beliefs.</text>
         </li>
       </path>
     </ideology>
     <milestones>
       <li>
         <title>Hydroponics</title>
-        <text>Bring rice, cotton and healroot indoors. Ask the Breakers to size the grid for the lights and basins. Keep devilstrand on soil, with a heated greenhouse in cold climates. Pair your dusters with the Breakers’ flak vests.</text>
+        <text>Bring rice, cotton and healroot indoors once the Breakers can power the lights and basins. Keep devilstrand on soil, with a heated greenhouse in cold climates.</text>
       </li>
       <li>
         <title>Optional medicine production</title>
@@ -192,7 +220,7 @@
       </li>
       <li>
         <title>Joint project</title>
-        <text>Supply 30 cloth to the clinic. With 10 herbal medicine and 10 neutroamine, the Shamans can turn it into 10 industrial medicine. Save the tougher fabric for outerwear.</text>
+        <text>Supply 30 cloth to the clinic. With 10 herbal medicine and 10 neutroamine, the Shamans can turn it into 10 industrial medicine.</text>
       </li>
     </milestones>
   </Multiplayer.Client.Factions.ColonyKitDef>
@@ -200,28 +228,34 @@
   <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
     <defName>VersusKit_Outriders</defName>
     <label>Outriders</label>
-    <description>Raise pack animals, tame boomalopes, refine chemfuel and pick the next world-map objective. Once the ship flies, the ranch becomes a fuel depot.</description>
+    <description>Raise pack animals, tame boomalopes for chemfuel and pick the next trip on the world map. Later the ranch fuels the ship.</description>
     <order>20</order>
-    <focus>Ranching &amp; expeditions</focus>
+    <focus>Ranching &amp; travel</focus>
     <quote>The mare walked out of the wreck. The colt arrived six hours later in a pod marked “spare parts”.</quote>
-    <opening>Read the Map for a quest. Take the mare. Use the jump pack to cross obstacles or carry a downed ally. Tame a wild boomalope for fuel or use Biofuel refining. Either sex produces fuel when adult.</opening>
+    <opening>Read the Map for a quest and take the mare. Use the jump pack to cross obstacles or carry a downed ally. Tame a wild boomalope for fuel or use Biofuel refining.</opening>
     <weaknessShort>Only one adult horse</weaknessShort>
     <signatureItem>Apparel_PackJump</signatureItem>
     <signature>Jump pack</signature>
     <accent>D69A63</accent>
-    <portraitGender>Male</portraitGender>
-    <portraitHair>Bald</portraitHair>
-    <portraitBody>Hulk</portraitBody>
-    <weakness>One rider at first. The colt matures in about 20 days and can then breed with the mare. Pen boomalopes away from horses and stores. They explode on death.</weakness>
-    <showcase>
-      <li>Horse</li>
-      <li>Apparel_PackJump</li>
-      <li>Map</li>
-    </showcase>
+    <dye>(0.62,0.30,0.16)</dye>
+    <sun>(0.9,0.28)</sun>
+    <scene>
+      <li terrain="Soil" tile="80" color="(1,0.88,0.72)" bright="1.25" />
+      <li thing="Plant_TallGrass" x="-40" y="140" size="26" shadow="0.6" color="(1,0.76,0.41)" bright="1.7" />
+      <li thing="Plant_TallGrass" count="1" x="-22" y="146" size="22" shadow="0.6" color="(1,0.76,0.41)" bright="1.7" />
+      <li thing="Plant_TallGrass" x="42" y="90" size="22" shadow="0.6" color="(1,0.76,0.41)" bright="1.7" />
+      <li light="dark" x="-10" y="112" size="250" color="(0.13,0.05,0.02)" alpha="0.85" />
+      <li tex="Things/Pawn/Animal/Horse/Horse_east" x="5" y="112" size="92" standing="true" foot="0.24" color="(0.66,0.42,0.27)" />
+      <li light="glow" x="-44" y="150" size="170" color="(1,0.62,0.28)" alpha="0.4" />
+      <li pawn="0" gear="Apparel_PackJump" x="-15" y="72" size="114" foot="0.12" color="(1,0.96,0.9)" />
+      <li tex="Things/Pawn/Animal/Horse/Horse_east" x="28" y="44" size="40" flip="true" standing="true" foot="0.24" color="(0.82,0.60,0.38)" />
+      <li thing="Map" x="-38" y="34" size="20" angle="-14" />
+    </scene>
+    <weakness>One rider at first. The colt needs about 20 days before it can breed with the mare. Pen boomalopes away from horses and stores, since they explode on death.</weakness>
     <founders>
       <li>
         <label>Rancher</label>
-        <note>Great Animals, strong melee and Animal warcall suit a field handler. The rancher sleeps more, heals slowly and makes a poor expedition miner.</note>
+        <note>Great Animals, strong melee and Animal warcall suit a field handler. The rancher sleeps more, heals slowly and makes a poor miner.</note>
         <xenotype>Yttakin</xenotype>
         <skills>
           <Animals>12</Animals>
@@ -238,6 +272,13 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Male</gender>
+          <body>Hulk</body>
+          <hair>Bald</hair>
+          <beard>BeardFurskinKnots</beard>
+          <hairColor>(0.66,0.45,0.28)</hairColor>
+        </look>
       </li>
       <li>
         <label>Surveyor</label>
@@ -263,6 +304,14 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Female</gender>
+          <body>Female</body>
+          <head>Female_AverageNormal</head>
+          <hair>Ponytails</hair>
+          <hairColor>(0.16,0.12,0.10)</hairColor>
+          <skinColor>(0.80,0.58,0.42)</skinColor>
+        </look>
       </li>
       <li>
         <label>Pioneer</label>
@@ -286,6 +335,15 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Male</gender>
+          <body>Hulk</body>
+          <head>Male_AverageWide</head>
+          <hair>Shaved</hair>
+          <beard>Full</beard>
+          <hairColor>(0.55,0.28,0.14)</hairColor>
+          <skinColor>(0.93,0.74,0.60)</skinColor>
+        </look>
       </li>
     </founders>
     <supplies>
@@ -365,7 +423,7 @@
     </research>
     <ideology>
       <name>Trail Riders</name>
-      <effects>Taming chance, animal gathering yield and butchery efficiency rise 20%. Plant work drops to 70%. Meat is mildly required and sowing staples hurts mood.</effects>
+      <effects>Taming chance, animal gathering and butchery rise 20%. Plant work drops to 70%. Meat is mildly required and sowing staples hurts mood.</effects>
       <structure>Structure_TheistAbstract</structure>
       <meme>Rancher</meme>
       <style>Animalist</style>
@@ -380,18 +438,18 @@
       <path>
         <li>
           <title>Animals specialist</title>
-          <text>Assign the rancher. Let the surveyor cook and another crew sow food. Use the livestock reward to build a herd.</text>
+          <text>Assign the rancher. Let the surveyor cook and another crew sow food. Build a herd from the reward.</text>
         </li>
         <li>
           <title>Shipborn</title>
-          <text>Add it when most of the crew lives aboard, since believers prefer indoor space habitats. Keep Rancher alone for a home ranch.</text>
+          <text>Add it when most of the crew lives aboard. For a home ranch, keep Rancher alone.</text>
         </li>
       </path>
     </ideology>
     <milestones>
       <li>
         <title>Long-range scanning</title>
-        <text>With Machining and Microelectronics, research the long-range mineral scanner. The pioneer builds it and the surveyor finds components or plasteel worth a caravan trip.</text>
+        <text>With Machining and Microelectronics, research the long-range mineral scanner. It finds components or plasteel worth a caravan trip.</text>
       </li>
       <li>
         <title>First gravship flight</title>
@@ -399,11 +457,11 @@
       </li>
       <li>
         <title>Orbit</title>
-        <text>Research Orbital tech and build a sealed habitat with proper vacuum gear. The surveyor now works faster. Vacuum resistant alone is insufficient protection.</text>
+        <text>Research Orbital tech and build a sealed habitat with proper vacuum gear. Vacuum resistant alone is not enough protection.</text>
       </li>
       <li>
         <title>Joint project</title>
-        <text>Ask the Breakers how much plasteel the home anchor still needs. Scan for a deposit, take the pioneer to mine it and use the pack animals to bring it back.</text>
+        <text>Ask the Breakers how much plasteel the home anchor still needs. Scan for a deposit, mine it and let the pack animals bring it back.</text>
       </li>
     </milestones>
   </Multiplayer.Client.Factions.ColonyKitDef>
@@ -411,25 +469,29 @@
   <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
     <defName>VersusKit_Breakers</defName>
     <label>Breakers</label>
-    <description>Build the power grid, dig out the base and supply weapons, armor and replacement parts. The same workshop can support a mechanitor from any colony.</description>
+    <description>Build the power grid, dig out the base and supply weapons, armor and parts to the crews and any mechanitor.</description>
     <order>30</order>
-    <focus>Mining &amp; manufacturing</focus>
+    <focus>Mining &amp; industry</focus>
     <quote>The salvage contract paid by the tonne. Nobody thought to ask whether the machine was dead.</quote>
-    <opening>The salvaged cell generates 400 W without fuel. Damage can trigger a large explosion, so protect it away from the workshop. Bring the EMP grenades to the mechlink fight.</opening>
+    <opening>The salvaged power cell gives 400 W without fuel. Damage can make it explode, so protect it away from the workshop. Bring the EMP grenades to the mechlink fight.</opening>
     <weaknessShort>No cooling research</weaknessShort>
     <signatureItem>UnstablePowerCell</signatureItem>
     <signature>Unstable power cell</signature>
     <accent>83BDE1</accent>
-    <portraitGender>Male</portraitGender>
-    <portraitHair>Bald</portraitHair>
-    <portraitBody>Male</portraitBody>
-    <weakness>No cooling research of either kind. Ask the Weavers for cold storage or research it yourself. A mine, an armory and a mech workshop can easily exhaust one crew’s steel and labor.</weakness>
+    <dye>(0.27,0.40,0.54)</dye>
+    <sun>(-0.55,0.35)</sun>
+    <scene>
+      <li terrain="Granite_Rough" tile="80" color="(0.9,0.93,1)" bright="1.45" />
+      <li walls="#####|##..#|#...#|#...#|#...#|#####" thing="Granite" y="146" size="32" />
+      <li light="dark" x="22" y="84" size="215" color="(0.02,0.04,0.09)" alpha="0.92" />
+      <li thing="UnstablePowerCell" x="29" y="88" size="40" />
+      <li light="glow" x="29" y="92" size="120" color="(0.85,0.95,0.55)" alpha="0.5" />
+      <li pawn="0" gear="Apparel_AdvancedHelmet,Apparel_FlakVest" x="-13" y="76" size="130" foot="0.22" color="(0.95,0.98,1)" />
+      <li thing="SubcoreBasic" x="33" y="46" size="26" />
+      <li thing="Weapon_GrenadeEMP" x="-34" y="38" size="30" />
+    </scene>
+    <weakness>No cooling research of either kind, so ask the Weavers for cold storage. A mine, an armory and a mech workshop can exhaust one crew’s steel and labor.</weakness>
     <goodForNewPlayers>true</goodForNewPlayers>
-    <showcase>
-      <li>UnstablePowerCell</li>
-      <li>Weapon_GrenadeEMP</li>
-      <li>SubcoreBasic</li>
-    </showcase>
     <founders>
       <li>
         <label>Miner</label>
@@ -450,6 +512,13 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Male</gender>
+          <body>Male</body>
+          <hair>Bald</hair>
+          <beard>Braided</beard>
+          <hairColor>(0.45,0.42,0.40)</hairColor>
+        </look>
       </li>
       <li>
         <label>Machinist</label>
@@ -475,6 +544,14 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Female</gender>
+          <body>Female</body>
+          <head>Female_NarrowNormal</head>
+          <hair>Scrapper</hair>
+          <hairColor>(0.75,0.62,0.36)</hairColor>
+          <skinColor>(0.94,0.78,0.65)</skinColor>
+        </look>
       </li>
       <li>
         <label>Builder</label>
@@ -498,6 +575,15 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Male</gender>
+          <body>Fat</body>
+          <head>Male_AverageWide</head>
+          <hair>Rookie</hair>
+          <beard>Moustache</beard>
+          <hairColor>(0.18,0.13,0.10)</hairColor>
+          <skinColor>(0.62,0.42,0.29)</skinColor>
+        </look>
       </li>
     </founders>
     <supplies>
@@ -567,7 +653,7 @@
     </research>
     <ideology>
       <name>Workshop Union</name>
-      <effects>Work Drive gives another pawn +50% global work speed for nine days instead of three. Charity is Worthwhile. Put the boost on the miner or machinist.</effects>
+      <effects>Work Drive gives another pawn +50% global work speed for nine days instead of three. Use it on the miner or machinist. Charity is Worthwhile.</effects>
       <structure>Structure_TheistAbstract</structure>
       <meme>Collectivist</meme>
       <style>Techist</style>
@@ -582,18 +668,18 @@
       <path>
         <li>
           <title>Human primacy</title>
-          <text>Give the machinist the Production role. The quality bonus applies to eligible items such as rifles and armor.</text>
+          <text>Give the machinist the Production role. The quality bonus applies to items such as rifles and armor.</text>
         </li>
         <li>
           <title>Tunneler</title>
-          <text>If ore is scarce, reverse the order. The miner can take Mining for +70% speed. Plan indoor quarters and a supply of fungus.</text>
+          <text>If ore is scarce, add this first. The miner can take Mining for +70% speed. Plan indoor quarters.</text>
         </li>
       </path>
     </ideology>
     <milestones>
       <li>
         <title>Industrial armory</title>
-        <text>Research Machining. Add Gunsmithing for firearms or Plate armor and Flak armor to protect the crews that leave home. Supply anyone pursuing robotics.</text>
+        <text>Research Machining, then Gunsmithing for firearms or Plate armor and Flak armor to protect the crews that leave home.</text>
       </li>
       <li>
         <title>Deep drilling</title>
@@ -601,11 +687,11 @@
       </li>
       <li>
         <title>Fabrication</title>
-        <text>Finish Machining, Microelectronics and Multi-analyzer on the way to Fabrication. Make components locally, then branch into advanced components, bionics or weapons.</text>
+        <text>Finish Machining, Microelectronics and Multi-analyzer on the way to Fabrication. Make components locally, then branch into bionics or weapons.</text>
       </li>
       <li>
         <title>Joint project</title>
-        <text>Agree on a freezer site with the Weavers. They place the coolers, you connect solar panels and batteries. Check the grid again when the first sun lamp switches on.</text>
+        <text>Agree on a freezer site with the Weavers. They place the coolers, you connect solar panels and batteries.</text>
       </li>
     </milestones>
   </Multiplayer.Client.Factions.ColonyKitDef>
@@ -613,28 +699,35 @@
   <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
     <defName>VersusKit_Shamans</defName>
     <label>Shamans</label>
-    <description>Run the alliance clinic, train rescue animals and grow a small medicinal garden. Send a psycaster to bring casualties back from the fighting. All three founders have Natural meditation.</description>
+    <description>Run the alliance clinic, grow medicinal plants and train rescue animals. A psycaster brings the wounded back.</description>
     <order>40</order>
-    <focus>Psychic rescue &amp; medicine</focus>
+    <focus>Psychic medicine</focus>
     <quote>They learned to set bones before they learned to read. The tree taught them what to do about the dreams.</quote>
-    <opening>Grow healroot and psychoid. Brew tea at a campfire. Have the Waster carry 3 of the 10 teas. Train a rescue animal for your own wounded. The lab turns 8 neutroamine into 4 penoxycyline doses.</opening>
+    <opening>Grow healroot and psychoid, and brew tea at a campfire. Have the Waster carry 3 of the 10 teas. The drug lab turns 8 neutroamine into 4 penoxycyline doses.</opening>
     <weaknessShort>No electricity</weaknessShort>
     <signatureItem>Psytrainer_Skip</signatureItem>
     <signature>Skip psytrainer</signature>
     <accent>82D3B0</accent>
-    <portraitGender>Female</portraitGender>
-    <portraitHair>BraidedKnot</portraitHair>
-    <portraitBody>Female</portraitBody>
-    <weakness>No starting Electricity. Meditation competes with surgery, and the doctor should stay out of the melee. Ask every ally to disable recreational tea until the crop comes in and leave the reserve off trade lists.</weakness>
-    <showcase>
-      <li>Plant_TreeAnima</li>
-      <li>Apparel_EltexSkullcap</li>
-      <li>Psytrainer_Skip</li>
-    </showcase>
+    <dye>(0.44,0.60,0.44)</dye>
+    <sun>(-0.5,0.3)</sun>
+    <scene>
+      <li terrain="Soil" tile="80" color="(0.7,0.85,0.8)" />
+      <li thing="Plant_TreeAnima" count="1" x="12" y="112" size="112" standing="true" foot="0.02" />
+      <li light="dark" x="12" y="110" size="230" color="(0.01,0.05,0.09)" alpha="0.9" />
+      <li light="glow" x="14" y="126" size="150" color="(0.45,1,0.85)" alpha="0.45" />
+      <li thing="Plant_GrassAnima" x="41" y="84" size="17" shadow="0.5" />
+      <li thing="Plant_GrassAnima" count="1" x="-41" y="88" size="19" shadow="0.5" />
+      <li thing="Plant_Healroot" x="-38" y="58" size="23" />
+      <li pawn="0" x="-8" y="76" size="130" foot="0.20" color="(0.92,1,0.98)" />
+      <li thing="Bow_Great" x="15" y="70" size="64" angle="16" />
+      <li thing="Psytrainer_Skip" x="36" y="47" size="25" />
+      <li thing="MedicineUltratech" count="3" x="23" y="38" size="20" />
+    </scene>
+    <weakness>No starting Electricity. Meditation competes with surgery, and the doctor should stay out of the melee. Ask allies to leave the tea alone until the crop comes in.</weakness>
     <founders>
       <li>
         <label>Herbalist</label>
-        <note>Super immunity and total antitoxic lungs help in contaminated areas. The Waster needs psychite and has poor Cooking and awful Animals. Put the handler in charge of brewing.</note>
+        <note>The Waster suits contaminated areas but needs psychite, cooks poorly and is awful with animals.</note>
         <xenotype>Waster</xenotype>
         <skills>
           <Plants>8</Plants>
@@ -648,6 +741,12 @@
           </li>
         </wear>
         <tribalChildhood>true</tribalChildhood>
+        <look>
+          <gender>Female</gender>
+          <body>Female</body>
+          <hair>BraidedKnot</hair>
+          <hairColor>(0.20,0.24,0.18)</hairColor>
+        </look>
       </li>
       <li>
         <label>Seer</label>
@@ -671,6 +770,14 @@
           </li>
         </wear>
         <tribalChildhood>true</tribalChildhood>
+        <look>
+          <gender>Female</gender>
+          <body>Thin</body>
+          <head>Female_NarrowNormal</head>
+          <hair>Long</hair>
+          <hairColor>(0.72,0.72,0.70)</hairColor>
+          <skinColor>(0.86,0.66,0.50)</skinColor>
+        </look>
       </li>
       <li>
         <label>Handler</label>
@@ -690,6 +797,15 @@
           </li>
         </wear>
         <tribalChildhood>true</tribalChildhood>
+        <look>
+          <gender>Male</gender>
+          <body>Male</body>
+          <head>Male_AverageNormal</head>
+          <hair>Locks</hair>
+          <beard>Stubble</beard>
+          <hairColor>(0.14,0.10,0.08)</hairColor>
+          <skinColor>(0.45,0.30,0.20)</skinColor>
+        </look>
       </li>
     </founders>
     <supplies>
@@ -767,7 +883,7 @@
     </research>
     <ideology>
       <name>Keepers of the Spring</name>
-      <effects>Pain lifts mood but still impairs the patient. With charity Important, helping gives +2 mood and refusing costs 4 for eight days. Social drugs are allowed.</effects>
+      <effects>Pain lifts mood but still impairs the patient. Helping gives +2 mood and refusing costs 4 for eight days. Social drugs are allowed.</effects>
       <structure>Structure_TheistAbstract</structure>
       <meme>Guilty</meme>
       <style>Totemic</style>
@@ -783,18 +899,18 @@
       <path>
         <li>
           <title>Tree connection</title>
-          <text>Wait for several seeds, then train a second gardener. Have them tend Medicinemakers while the seer treats patients.</text>
+          <text>Wait for several seeds, then train a second gardener to tend Medicinemakers while the seer treats patients.</text>
         </li>
         <li>
           <title>High life</title>
-          <text>If the drug lab can supply everyone, develop the pharmacy. If you have little labor or no steady drug crop, keep Guilty instead.</text>
+          <text>Choose it if the drug lab can supply everyone. With little labor or no steady drug crop, keep Guilty instead.</text>
         </li>
       </path>
     </ideology>
     <milestones>
       <li>
         <title>Psychic rescue</title>
-        <text>Give the seer the first link at 20 grass. Wait for the random level 4 power. If it is not Skip, use the trainer now. Learning it early replaces that roll and still requires level 4 to cast.</text>
+        <text>Give the seer the first link at 20 grass. The level 4 power is random. If it is not Skip, use the psytrainer then. Using it earlier replaces that roll and still requires level 4 to cast.</text>
       </li>
       <li>
         <title>Hospital and pharmacy</title>
@@ -806,7 +922,7 @@
       </li>
       <li>
         <title>Joint project</title>
-        <text>Treat casualties at the clinic. Before Skip, the Outriders can jump wounded allies back to cover or lend the pack to a rescuer.</text>
+        <text>Treat casualties at the clinic. Before Skip, the Outriders can jump wounded allies back to cover or lend you the pack.</text>
       </li>
     </milestones>
   </Multiplayer.Client.Factions.ColonyKitDef>
@@ -814,28 +930,34 @@
   <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
     <defName>VersusKit_Courtiers</defName>
     <label>Courtiers</label>
-    <description>Turn sculptures and alliance surpluses into imports. Host visitors, recruit your prisoners, maintain a court and bring in aid when the other crews are away.</description>
+    <description>Turn art and the alliance’s surplus into imports. Host visitors, recruit prisoners and bring in aid when the other crews are away.</description>
     <order>50</order>
-    <focus>Trade, art &amp; Imperial support</focus>
+    <focus>Trade, art &amp; Empire</focus>
     <quote>The Empire has declared the tribute lost, the escort dead and the envoy personally liable for both.</quote>
-    <opening>The envoy starts as Freeholder with 5 lifetime Honor, including 1 spent. The reader improves trade and negotiation immediately. Make art for the hall or sell it to fund the clinic and ship.</opening>
+    <opening>The envoy starts as Freeholder with 5 lifetime Honor, including 1 spent. The psychic reader improves trade immediately. Make art for the hall or sell it to fund the clinic and ship.</opening>
     <weaknessShort>Two defenders</weaknessShort>
     <signatureItem>PsychicReader</signatureItem>
-    <signature>Psychic reader</signature>
+    <signature>Psychic reader implant</signature>
     <accent>C4ABEC</accent>
-    <portraitGender>Female</portraitGender>
-    <portraitHair>Flowy</portraitHair>
-    <portraitBody>Female</portraitBody>
-    <weakness>Two defenders cover a wealthy court. The envoy has to be present for titled trade, and the artist divides time between food and exports. Keep emergency support ready for overlapping raids.</weakness>
-    <showcase>
-      <li>PsychicReader</li>
-      <li>Apparel_Beret</li>
-      <li>TableSculpting</li>
-    </showcase>
+    <dye>(0.60,0.42,0.76)</dye>
+    <sun>(0.55,0.35)</sun>
+    <scene>
+      <li terrain="TileMarble" tile="60" color="(0.95,0.88,0.9)" />
+      <li terrain="WoodPlankFloor" tile="40" x="-14" y="62" size="50" height="134" color="(0.62,0.34,0.80)" />
+      <li walls="####" thing="Wall" stuff="BlocksMarble" y="146" size="34" />
+      <li tex="Things/Building/Furniture/Drape_south" x="-14" y="129" size="72" color="(0.60,0.34,0.80)" />
+      <li thing="TableSculpting" stuff="WoodLog" x="22" y="100" size="54" color="(1,1,1)" bright="1.2" />
+      <li light="dark" x="-4" y="98" size="215" color="(0.07,0.03,0.12)" alpha="0.85" />
+      <li light="glow" x="-10" y="140" size="130" color="(1,0.86,0.75)" alpha="0.3" />
+      <li pawn="0" x="-14" y="76" size="132" foot="0.20" />
+      <li thing="Silver" count="500" x="32" y="52" size="32" />
+      <li thing="Silver" count="100" x="22" y="39" size="24" />
+    </scene>
+    <weakness>Two defenders cover a wealthy court. The envoy has to be present for titled trade, and the artist divides time between food and exports.</weakness>
     <founders>
       <li>
         <label>Envoy</label>
-        <note>Great Social and Psy-sensitive complement the psychic reader. The envoy cannot fight. A psychic bond can also complicate caravan assignments if the pair travels separately.</note>
+        <note>The envoy cannot fight. A psychic bond complicates caravans if the pair travels separately.</note>
         <xenotype>Highmate</xenotype>
         <skills>
           <Social>12</Social>
@@ -859,6 +981,12 @@
         <implant>InstallPsychicReader</implant>
         <title>Freeholder</title>
         <unspentHonor>4</unspentHonor>
+        <look>
+          <gender>Female</gender>
+          <body>Female</body>
+          <hair>Flowy</hair>
+          <hairColor>(0.86,0.74,0.50)</hairColor>
+        </look>
       </li>
       <li>
         <label>Guard</label>
@@ -882,6 +1010,15 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Male</gender>
+          <body>Hulk</body>
+          <head>Male_AverageWide</head>
+          <hair>Recruit</hair>
+          <beard>Goatee</beard>
+          <hairColor>(0.24,0.17,0.12)</hairColor>
+          <skinColor>(0.80,0.58,0.42)</skinColor>
+        </look>
       </li>
       <li>
         <label>Artist</label>
@@ -907,6 +1044,14 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Female</gender>
+          <body>Thin</body>
+          <head>Female_NarrowNormal</head>
+          <hair>Artist</hair>
+          <hairColor>(0.52,0.18,0.14)</hairColor>
+          <skinColor>(0.95,0.80,0.68)</skinColor>
+        </look>
       </li>
     </founders>
     <supplies>
@@ -968,7 +1113,7 @@
     </research>
     <ideology>
       <name>Open Court</name>
-      <effects>With diversity Appreciated, other beliefs in your colony give +1 to +3 mood and unfamiliar decor can give +2. Charity is Important, so refusing aid costs mood.</effects>
+      <effects>Other beliefs in your colony give +1 to +3 mood and unfamiliar decor can give +2. Charity is Important, so refusing aid costs mood.</effects>
       <structure>Structure_TheistAbstract</structure>
       <meme>Individualist</meme>
       <style>Rustic</style>
@@ -984,30 +1129,30 @@
       <path>
         <li>
           <title>Highly appreciated diversity</title>
-          <text>Keep Individualist. If you recruit people of several beliefs, this precept raises the possible diversity mood bonus to +6.</text>
+          <text>Keep Individualist. If you recruit people of several beliefs, this raises the possible diversity bonus to +6.</text>
         </li>
         <li>
           <title>Human primacy</title>
-          <text>Use a crafter or builder with skill 6 or higher for Production. Artistic skill alone does not qualify. Keep the envoy free to lead.</text>
+          <text>Give Production to a crafter or builder with skill 6 or higher. Artistic skill alone does not qualify.</text>
         </li>
       </path>
     </ideology>
     <milestones>
       <li>
         <title>Acolyte</title>
-        <text>Give the envoy the rescue’s 8 Honor to reach 13 lifetime. Complete Novice and Acolyte bestowals for psylink levels 1 and 2. Prepare the required rooms and spend the first permit on labor or defense.</text>
+        <text>Give the envoy the rescue’s 8 Honor to reach 13 lifetime. Prepare the required rooms and complete the Novice and Acolyte bestowals for psylink levels 1 and 2.</text>
       </li>
       <li>
         <title>Imperial trading rights</title>
-        <text>At 21 total Honor, promote to Knight or Dame and take the envoy to Imperial traders or settlements. Buy neutroamine, advanced components and psytrainers. Baron or Baroness opens Imperial orbital trade.</text>
+        <text>At 21 total Honor, promote to Knight or Dame and visit Imperial traders for neutroamine, advanced components and psytrainers. Baron or Baroness opens orbital trade.</text>
       </li>
       <li>
         <title>Optional Royal Ascent</title>
-        <text>Build a court capable of hosting the Stellarch if the group wants an ending. Agree on who intends to leave before accepting it.</text>
+        <text>Build a court fit to host the Stellarch if the group wants an ending. Agree on who intends to leave before accepting it.</text>
       </li>
       <li>
         <title>Joint project</title>
-        <text>Agree on a reserve of tea, medicine and fuel before trading. Sell surplus clothing and art to buy the advanced components needed for the home anchor.</text>
+        <text>Agree on a reserve of tea, medicine and fuel before trading. Sell surplus clothing and art to buy advanced components for the home anchor.</text>
       </li>
     </milestones>
   </Multiplayer.Client.Factions.ColonyKitDef>
@@ -1015,28 +1160,34 @@
   <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
     <defName>VersusKit_Wardens</defName>
     <label>Wardens</label>
-    <description>Respond to raids across the map, escort caravans and capture wounded raiders. The warden starts with fangs, a hemogen reserve and emergency wound care. A full Sanguophage is a later choice.</description>
+    <description>Answer raids across the map, escort caravans and capture wounded raiders. The warden feeds on blood and can seal wounds.</description>
     <order>60</order>
     <focus>Defense &amp; live capture</focus>
     <quote>Their first law guarantees free treatment for any wound. The second specifies who owns the blood.</quote>
-    <opening>Prepare a prison room and a covered approach. The lance can drop a valuable recruit but risks brain injury. Use Coagulate on a bleeding survivor and capture them with your own crew.</opening>
+    <opening>Prepare a prison room and a covered approach. The shock lance can drop a valuable recruit but risks brain injury. Use Coagulate on a bleeding survivor and capture them.</opening>
     <weaknessShort>Hemogen costs</weaknessShort>
     <signatureItem>Apparel_PsychicShockLance</signatureItem>
     <signature>Psychic shock lance</signature>
     <accent>ED9381</accent>
-    <portraitGender>Male</portraitGender>
-    <portraitHair>Topdog</portraitHair>
-    <portraitBody>Hulk</portraitBody>
-    <weakness>The warden can bleed out and die. Coagulate spends hemogen. A full Sanguophage gains new weaknesses to fire and daylight, and must periodically deathrest. Keep the sentinel available.</weakness>
-    <showcase>
-      <li>Apparel_PsychicShockLance</li>
-      <li>HemogenPack</li>
-      <li>MeleeWeapon_Mace</li>
-    </showcase>
+    <dye>(0.44,0.14,0.13)</dye>
+    <sun>(-0.35,0.3)</sun>
+    <scene>
+      <li terrain="TileSlate" tile="60" color="(1,0.85,0.85)" />
+      <li walls="#.#|#.#" thing="Wall" stuff="BlocksSlate" x="6" y="146" size="40" color="(1,0.83,0.83)" bright="1.2" />
+      <li light="dark" x="4" y="104" size="200" color="(0.09,0.01,0.02)" alpha="0.92" />
+      <li light="glow" x="6" y="140" size="110" color="(1,0.22,0.12)" alpha="0.65" />
+      <li pawn="1" x="18" y="118" size="86" foot="0.20" color="(0.75,0.5,0.5)" />
+      <li tex="Things/Filth/Spatter/SpatterA" x="24" y="66" size="42" shadow="0" color="(0.5,0.04,0.04)" />
+      <li pawn="0" gear="Apparel_FlakVest" x="-8" y="74" size="122" foot="0.12" color="(1,0.94,0.92)" />
+      <li thing="MeleeWeapon_Mace" stuff="Steel" x="-31" y="66" size="54" angle="62" flip="true" />
+      <li thing="HemogenPack" count="4" x="36" y="59" size="30" />
+      <li thing="Apparel_PsychicShockLance" x="21" y="34" size="35" angle="14" />
+    </scene>
+    <weakness>The warden can bleed out and die, and Coagulate spends hemogen. A full Sanguophage is weak to fire and daylight and must periodically deathrest.</weakness>
     <founders>
       <li>
         <label>Sentinel</label>
-        <note>The Neanderthal holds a doorway with strong melee damage and reduced pain. Slow study, slow movement and aggression are real costs. Keep a second escape route.</note>
+        <note>The Neanderthal holds a doorway with strong melee damage and reduced pain. Slow study, slow movement and aggression are real costs.</note>
         <xenotype>Neanderthal</xenotype>
         <skills>
           <Melee>8</Melee>
@@ -1053,6 +1204,14 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Male</gender>
+          <body>Hulk</body>
+          <hair>Savage</hair>
+          <beard>Norse</beard>
+          <hairColor>(0.42,0.22,0.12)</hairColor>
+          <skinColor>(0.86,0.64,0.48)</skinColor>
+        </look>
       </li>
       <li>
         <label>Warden</label>
@@ -1078,6 +1237,14 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Female</gender>
+          <body>Female</body>
+          <head>Female_NarrowPointy</head>
+          <hair>Warden</hair>
+          <hairColor>(0.12,0.09,0.10)</hairColor>
+          <skinColor>(0.93,0.80,0.72)</skinColor>
+        </look>
       </li>
       <li>
         <label>Lookout</label>
@@ -1102,6 +1269,14 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Female</gender>
+          <body>Thin</body>
+          <head>Female_AveragePointy</head>
+          <hair>ShaveTopBraid</hair>
+          <hairColor>(0.66,0.50,0.28)</hairColor>
+          <skinColor>(0.62,0.42,0.29)</skinColor>
+        </look>
       </li>
     </founders>
     <supplies>
@@ -1168,7 +1343,7 @@
     </research>
     <ideology>
       <name>Red Oath</name>
-      <effects>A bloodfeeder leader gives +2 mood. Believers accept feeding but still lose blood. Organ use and cannibalism are acceptable. Execution is neutral.</effects>
+      <effects>A bloodfeeder leader gives +2 mood. Believers accept feeding but still lose blood. Organ use and cannibalism are acceptable.</effects>
       <structure>Structure_TheistAbstract</structure>
       <meme>Bloodfeeding</meme>
       <style>Morbid</style>
@@ -1186,26 +1361,26 @@
       <path>
         <li>
           <title>Supremacist for Shooting</title>
-          <text>The lookout can specialize once another cook takes over. Slavery must be Acceptable or Honorable. You never have to take slaves.</text>
+          <text>Find another cook to free the lookout. Slavery must be allowed, but you never have to take slaves.</text>
         </li>
         <li>
           <title>Darkness or Bloodfeeding alone</title>
-          <text>Darkness favors night defense and unlocks Mining. For daylight escorts, keep Bloodfeeding alone if you want to avoid Supremacist.</text>
+          <text>Darkness favors night defense and unlocks Mining. For daylight escorts, keep Bloodfeeding alone.</text>
         </li>
       </path>
     </ideology>
     <milestones>
       <li>
         <title>Full transformation</title>
-        <text>In Bloodthirsty Parley, protect the guests and choose gene implantation. Alternatively use Absorb xenogerm on an eligible downed Sanguophage. The warden works without either event.</text>
+        <text>In Bloodthirsty Parley, protect the guests and choose gene implantation, or use Absorb xenogerm on an eligible downed Sanguophage. The warden works without either.</text>
       </li>
       <li>
         <title>Deathrest network</title>
-        <text>Build a protected chamber and obtain capacity serums and upgrades. Rotate your defenders. A new vampire adds combat power, a demand for blood and one more person who has to disappear for days.</text>
+        <text>Build a protected chamber and obtain capacity serums. A new vampire adds combat power, a demand for blood and one more person who disappears for days.</text>
       </li>
       <li>
         <title>Joint project</title>
-        <text>Agree on which player will capture a survivor before hauling them away. Allied doctors can help, but each colony recruits its own prisoners.</text>
+        <text>Agree on which player captures a survivor before hauling them away. Allied doctors can help, but each colony recruits its own prisoners.</text>
       </li>
     </milestones>
   </Multiplayer.Client.Factions.ColonyKitDef>
@@ -1213,28 +1388,34 @@
   <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
     <defName>VersusKit_Splicers</defName>
     <label>Splicers</label>
-    <description>Design new xenogerms, restore lost limbs and upgrade the crews. Start with a genetic library small enough to fit on one shelf and a Hussar whose drug supply depends on trade.</description>
+    <description>Design new xenogerms, restore lost limbs and upgrade the crews. Start with a small gene library and a Hussar who needs go-juice.</description>
     <order>70</order>
-    <focus>Research &amp; augmentation</focus>
+    <focus>Genes &amp; research</focus>
     <quote>The escape pod listed two employees and one piece of military equipment. The equipment prefers to be called Len.</quote>
-    <opening>Power the bank before the genepack deteriorates. Build your extractor and assembler. Buy more go-juice or arrange drug production. Save the first implant for a pawn whose existing xenogenes you can afford to replace.</opening>
+    <opening>Power the bank before the genepack deteriorates. Build an extractor and an assembler. Buy more go-juice. Save the first implant for a pawn whose xenogenes you can afford to replace.</opening>
     <weaknessShort>Go-juice dependence</weaknessShort>
     <signatureItem>GeneBank</signatureItem>
     <signature>Gene bank</signature>
     <accent>72D1D8</accent>
-    <portraitGender>Female</portraitGender>
-    <portraitHair>Mohawk</portraitHair>
-    <portraitBody>Hulk</portraitBody>
-    <weakness>Long blackouts threaten the library. One guard consumes an imported drug and a biosculpter can take a specialist off duty. The scientist is your only skilled grower.</weakness>
-    <showcase>
-      <li>GeneBank</li>
-      <li>Genepack</li>
-      <li>GoJuice</li>
-    </showcase>
+    <dye>(0.20,0.44,0.48)</dye>
+    <sun>(0.5,0.35)</sun>
+    <scene>
+      <li terrain="SterileTile" tile="60" />
+      <li walls="####" thing="Wall" stuff="Steel" y="148" size="34" />
+      <li thing="GeneBank" x="0" y="116" size="88" />
+      <li light="dark" x="0" y="100" size="205" color="(0.01,0.06,0.09)" alpha="0.88" />
+      <li light="glow" x="0" y="118" size="140" color="(0.35,0.95,1)" alpha="0.4" />
+      <li pawn="0" gear="Apparel_FlakVest" x="-4" y="74" size="122" foot="0.12" color="(0.95,1,1)" />
+      <li thing="Gun_BoltActionRifle" x="3" y="60" size="74" angle="-24" />
+      <li thing="Genepack" count="1" x="36" y="44" size="28" />
+      <li thing="GoJuice" x="-39" y="46" size="23" />
+      <li thing="GoJuice" x="-33" y="39" size="23" />
+    </scene>
+    <weakness>Long blackouts threaten the library. The guard consumes an imported drug, and the scientist is your only skilled grower.</weakness>
     <founders>
       <li>
         <label>Guard</label>
-        <note>Great Shooting and Great Melee protect the laboratory. The guard is psychically deaf, hyper-aggressive and dependent on go-juice. Reserve the starting stock before anyone trades it.</note>
+        <note>Great Shooting and Great Melee protect the laboratory. The guard is psychically deaf, hyper-aggressive and dependent on go-juice, so never trade the starting stock.</note>
         <xenotype>Hussar</xenotype>
         <skills>
           <Shooting>12</Shooting>
@@ -1251,6 +1432,13 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Female</gender>
+          <body>Hulk</body>
+          <hair>ShaveTopBraid</hair>
+          <hairColor>(0.80,0.22,0.20)</hairColor>
+          <skinColor>(0.86,0.66,0.52)</skinColor>
+        </look>
       </li>
       <li>
         <label>Scientist</label>
@@ -1276,6 +1464,15 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Male</gender>
+          <body>Thin</body>
+          <head>Male_NarrowNormal</head>
+          <hair>William</hair>
+          <beard>VanDyke</beard>
+          <hairColor>(0.60,0.58,0.55)</hairColor>
+          <skinColor>(0.92,0.74,0.60)</skinColor>
+        </look>
       </li>
       <li>
         <label>Technician</label>
@@ -1300,6 +1497,14 @@
             <stuff>Synthread</stuff>
           </li>
         </wear>
+        <look>
+          <gender>Female</gender>
+          <body>Female</body>
+          <head>Female_AverageNormal</head>
+          <hair>Bob</hair>
+          <hairColor>(0.10,0.08,0.08)</hairColor>
+          <skinColor>(0.88,0.68,0.50)</skinColor>
+        </look>
       </li>
     </founders>
     <supplies>
@@ -1380,26 +1585,26 @@
       <path>
         <li>
           <title>Research specialist</title>
-          <text>Let the scientist focus on research and hacking once another pawn can sow food. Keep the gene bank powered.</text>
+          <text>Let the scientist focus on research and hacking once another pawn can sow food.</text>
         </li>
         <li>
           <title>Human primacy or Shipborn</title>
-          <text>Choose Production for a workshop on the ground, or Shipborn for a permanent orbital lab. Never rely on a Production specialist as your only cook.</text>
+          <text>Choose Production on the ground or Shipborn in orbit. Never give Production to your only cook.</text>
         </li>
       </path>
     </ideology>
     <milestones>
       <li>
         <title>Gene library</title>
-        <text>Combine your starter pack with discoveries from trade, recruits and allies. A first custom xenogerm can help a new recruit survive bleeding. Gene processors expand later designs.</text>
+        <text>Combine your starter pack with discoveries from trade, recruits and allies. A first custom xenogerm can help a new recruit survive bleeding.</text>
       </li>
       <li>
         <title>Augmentation</title>
-        <text>After Microelectronics, choose Biosculpting to repair and rejuvenate people or Neural supercharger to boost daily performance. Work with the Breakers on prosthetics and bionic replacements.</text>
+        <text>After Microelectronics, choose Biosculpting to repair and rejuvenate people or Neural supercharger to boost daily performance. Work with the Breakers on bionics.</text>
       </li>
       <li>
         <title>Joint project</title>
-        <text>Each ally handles their own donors. Trade for genepacks and share new combinations. The Breakers supply power and parts while the Shamans can supply pharmaceuticals.</text>
+        <text>Each ally handles their own donors. Trade genepacks and share new combinations. The Breakers supply power and parts, the Shamans pharmaceuticals.</text>
       </li>
     </milestones>
   </Multiplayer.Client.Factions.ColonyKitDef>
@@ -1410,6 +1615,19 @@
     <description>Pick any three colonists and your own beliefs. You get the usual Crashlanded supplies and research.</description>
     <order>1000</order>
     <focus>No kit</focus>
+    <accent>C3CAD0</accent>
+    <sun>(0.5,0.35)</sun>
+    <scene>
+      <li terrain="Soil" tile="80" />
+      <li tex="Things/Filth/Spatter/SpatterA" x="-1" y="80" size="80" shadow="0" color="(0.03,0.02,0.02)" alpha="0.55" />
+      <li thing="ShipChunk" x="1" y="124" size="50" />
+      <li light="shadow" x="1" y="66" size="66" height="30" color="(0.03,0.02,0.02)" alpha="0.9" />
+      <li thing="ActiveDropPod" x="0" y="78" size="42" bright="1.2" />
+      <li light="dark" x="0" y="96" size="200" color="(0.03,0.04,0.05)" alpha="0.85" />
+      <li light="glow" x="2" y="104" size="80" color="(1,0.55,0.25)" alpha="0.35" />
+      <li thing="MealSurvivalPack" x="-13" y="48" size="17" />
+      <li thing="ComponentIndustrial" x="13" y="47" size="17" />
+    </scene>
     <goodForNewPlayers>true</goodForNewPlayers>
     <supplies>
       <li>
