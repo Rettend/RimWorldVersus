@@ -28,6 +28,7 @@ public static class ReplayTimeline
 
     private static void DrawTimelineWindow()
     {
+        if (!Multiplayer.IsReplay) return;
         Rect rect = new Rect(0, 30f, UI.screenWidth - TimelineMargin * 2, TimelineHeight);
 
         Widgets.DrawBoxSolid(rect, new Color(0.6f, 0.6f, 0.6f, 0.8f));
