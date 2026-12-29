@@ -161,6 +161,7 @@ namespace Multiplayer.Client
 
             SyncMethod.Register(typeof(Quest), nameof(Quest.Accept));
             SyncMethod.Register(typeof(Factions.QuestOwnership), nameof(Factions.QuestOwnership.SetDismissed)).SetVersion(4);
+            SyncMethod.Register(typeof(Factions.TravelGroups), nameof(Factions.TravelGroups.Follow)).SetVersion(5);
             SyncMethod.Register(typeof(PatchQuestChoices), nameof(PatchQuestChoices.Choose));
 
             {
