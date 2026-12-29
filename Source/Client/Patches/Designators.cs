@@ -35,6 +35,7 @@ namespace Multiplayer.Client
 
             WriteData(writer, DesignatorMode.SingleCell, designator);
             SyncSerialization.WriteSync(writer, __0);
+            WriteAppearance(writer, designator);
 
             SendSyncCommand(map.uniqueID, writer);
             Multiplayer.WriterLog.AddCurrentNode(writer);
@@ -58,6 +59,7 @@ namespace Multiplayer.Client
 
             WriteData(writer, DesignatorMode.MultiCell, designator);
             SyncSerialization.WriteSync(writer, cellArray);
+            WriteAppearance(writer, designator);
 
             if (__instance is Designator_Plan_Add addDesignator)
                 SyncSerialization.WriteSync(writer, addDesignator.colorDef);
@@ -87,6 +89,24 @@ namespace Multiplayer.Client
             FleckMaker.ThrowMetaPuffs(__0);
 
             return false;
+        }
+
+        // Append optional copy settings after the cells so older saved orders still decode.
+        private static void WriteAppearance(ByteWriter data, Designator designator)
+        {
+            if (designator is not Designator_Build build || !build.styleOverridden && build.glowerColorOverride == null) return;
+            data.WriteBool(build.styleOverridden);
+            if (build.styleOverridden) SyncSerialization.WriteSync(data, build.styleDef);
+            data.WriteBool(build.glowerColorOverride.HasValue);
+            if (build.glowerColorOverride is { } color) SyncSerialization.WriteSync(data, color);
+        }
+
+        internal static void ReadAppearance(ByteReader data, Designator designator)
+        {
+            if (designator is not Designator_Build build || data.Left == 0) return;
+            build.styleOverridden = data.ReadBool();
+            if (build.styleOverridden) build.styleDef = SyncSerialization.ReadSync<ThingStyleDef>(data);
+            if (data.ReadBool()) build.glowerColorOverride = SyncSerialization.ReadSync<ColorInt>(data);
         }
 
         private static void SendSyncCommand(int mapId, ByteWriter data)

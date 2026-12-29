@@ -475,6 +475,9 @@ namespace Multiplayer.Client
                 if (mode == DesignatorMode.SingleCell)
                 {
                     IntVec3 cell = SyncSerialization.ReadSync<IntVec3>(data);
+                    DesignatorPatches.ReadAppearance(data, designator);
+                    if (PlayerRelations.Active && designator is Designator_Build or Designator_Install &&
+                        !designator.CanDesignateCell(cell)) return;
 
                     if (designator is Designator_MoveGravship move)
                     {
@@ -487,6 +490,7 @@ namespace Multiplayer.Client
                 else if (mode == DesignatorMode.MultiCell)
                 {
                     IntVec3[] cells = SyncSerialization.ReadSync<IntVec3[]>(data);
+                    DesignatorPatches.ReadAppearance(data, designator);
 
                     designator.DesignateMultiCell(cells);
                 }

@@ -1,4 +1,5 @@
-﻿using HarmonyLib;
+using HarmonyLib;
+using Multiplayer.Client.Factions;
 using RimWorld;
 using System;
 using System.Collections.Generic;
@@ -9,155 +10,105 @@ using Verse;
 
 namespace Multiplayer.Client
 {
-    // Allow different factions' blueprints in the same cell
-    // Ignore other factions' blueprints when building
-    // Remove all blueprints when something solid is built over them
-    // Show every faction's blueprints, but don't link different factions' blueprint graphics
-
     [HarmonyPatch(typeof(GenConstruct), nameof(GenConstruct.CanPlaceBlueprintAt_NewTemp))]
     static class CanPlaceBlueprintAtPatch
     {
-        static MethodInfo CanPlaceBlueprintOver = AccessTools.Method(typeof(GenConstruct), nameof(GenConstruct.CanPlaceBlueprintOver));
-        public static MethodInfo ShouldIgnore1Method = AccessTools.Method(typeof(CanPlaceBlueprintAtPatch), nameof(ShouldIgnore1));
-        public static MethodInfo ShouldIgnore2Method = AccessTools.Method(typeof(CanPlaceBlueprintAtPatch), nameof(ShouldIgnore2));
+        public static readonly MethodInfo HiddenPlanMethod = AccessTools.Method(typeof(CanPlaceBlueprintAtPatch), nameof(HiddenPlan));
+        public static readonly MethodInfo PreservePlanMethod = AccessTools.Method(typeof(CanPlaceBlueprintAtPatch), nameof(PreservePlan));
 
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> e, MethodBase method)
+        // The native predicate covers both the identical-plan check and the full rotated footprint.
+        static void Prefix(ref Predicate<Thing> skipBlockingThing)
         {
-            List <CodeInstruction> insts = e.ToList();
-            for (int i = 0; i < insts.Count; i++) {
-                var cur = insts[i];
-
-                yield return cur;
-
-                if (cur.opcode == OpCodes.Call && cur.operand as MethodInfo == CanPlaceBlueprintOver)
-                {
-                    var thingToIgnoreIndex = insts[i - 2].operand;
-
-                    insts[i + 1].opcode = OpCodes.Brtrue;
-
-                    yield return new CodeInstruction(OpCodes.Ldloc_S, thingToIgnoreIndex);
-                    yield return new CodeInstruction(OpCodes.Call, ShouldIgnore1Method);
-                    yield return new CodeInstruction(OpCodes.Or);
-                }
-            }
+            if (Multiplayer.Client == null) return;
+            if (skipBlockingThing == null) skipBlockingThing = HiddenPlan;
+            else skipBlockingThing = Combine(skipBlockingThing);
         }
 
-        static bool ShouldIgnore2(ThingDef newThing, Thing oldThing) => newThing.IsBlueprint && ShouldIgnore1(oldThing);
+        static Predicate<Thing> Combine(Predicate<Thing> skip) => thing => HiddenPlan(thing) || skip(thing);
 
-        static bool ShouldIgnore1(Thing oldThing) => oldThing.def.IsBlueprint && oldThing.Faction != Faction.OfPlayer;
-    }
+        internal static bool HiddenPlan(Thing oldThing) => oldThing.def.IsBlueprint && Multiplayer.Client != null &&
+            Hidden(oldThing.Faction, Faction.OfPlayer);
 
-    [HarmonyPatch(typeof(GenConstruct), nameof(GenConstruct.CanPlaceBlueprintAt_NewTemp))]
-    static class CanPlaceBlueprintAtPatch2
-    {
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> e, MethodBase original)
+        static bool Hidden(Faction owner, Faction actor, bool loading = false) =>
+            ColonyViewRules.IgnoreBlueprint(owner == actor, !loading && PlayerRelations.Allied(actor, owner), loading);
+
+        static bool PreservePlan(BuildableDef newThing, Thing oldThing)
         {
-            byte thingToIgnore_Ldarg_S = (byte) original.GetParameters().FirstIndexOf(p => p.Name == "thingToIgnore");
-
-            if (thingToIgnore_Ldarg_S < 1) {
-                Log.Error($"FAIL: {nameof(CanPlaceBlueprintAtPatch2)} can't find thingToIgnore");
-                return e;
-            }
-
-            List<CodeInstruction> insts = e.ToList();
-
-            int loop = new CodeFinder(original, insts).
-                Forward(OpCodes.Ldstr, "IdenticalThingExists").
-                Backward(OpCodes.Ldarg_S, thingToIgnore_Ldarg_S);
-
-            insts.Insert(
-                loop - 1,
-                new CodeInstruction(OpCodes.Ldloc_S, insts[loop - 1].operand),
-                new CodeInstruction(OpCodes.Call, CanPlaceBlueprintAtPatch.ShouldIgnore1Method),
-                new CodeInstruction(OpCodes.Brtrue, insts[loop + 1].operand)
-            );
-
-            return insts;
+            // A frame is solid even though a floor frame also reports IsBlueprint.
+            if (newThing is not ThingDef { IsBlueprint: true, IsFrame: false } || !oldThing.def.IsBlueprint ||
+                Multiplayer.Client == null) return false;
+            var (plan, loading) = SpawningBlueprint.current;
+            if (plan == null || plan.def != newThing) return HiddenPlan(oldThing);
+            return Hidden(oldThing.Faction, plan.Faction, loading);
         }
     }
 
-    [HarmonyPatch(typeof(GenConstruct), nameof(GenConstruct.InteractionCellStandable))]
-    static class InteractionCellStandablePatch
+    // Explicit wipes run under the designator's faction. Spawn can run under a worker or during load.
+    [HarmonyPatch(typeof(GenSpawn), nameof(GenSpawn.Spawn), typeof(Thing), typeof(IntVec3), typeof(Map),
+        typeof(Rot4), typeof(WipeMode), typeof(bool), typeof(bool))]
+    static class SpawningBlueprint
     {
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> e, MethodBase original)
+        [ThreadStatic] internal static (Blueprint plan, bool loading) current;
+
+        static void Prefix(Thing newThing, bool respawningAfterLoad, out (Blueprint, bool) __state)
         {
-            byte thingToIgnore_Ldarg_S = (byte) original.GetParameters().FirstIndexOf(p => p.Name == "thingToIgnore");
-
-            if (thingToIgnore_Ldarg_S < 1) {
-                Log.Error($"FAIL: {nameof(InteractionCellStandablePatch)} can't find thingToIgnore");
-                return e;
-            }
-
-            List<CodeInstruction> insts = e.ToList();
-
-            int loop = new CodeFinder(original, insts).
-                Forward(OpCodes.Ldstr, "InteractionSpotBlocked").
-                Backward(OpCodes.Ldarg_S, thingToIgnore_Ldarg_S);
-
-            insts.Insert(
-                loop - 3,
-                new CodeInstruction(insts[loop - 3].opcode, insts[loop - 3].operand),
-                new CodeInstruction(insts[loop - 2].opcode, insts[loop - 2].operand),
-                new CodeInstruction(OpCodes.Callvirt, SpawnBuildingAsPossiblePatch.ThingListGet),
-                new CodeInstruction(OpCodes.Call, CanPlaceBlueprintAtPatch.ShouldIgnore1Method),
-                new CodeInstruction(OpCodes.Brtrue, insts[loop + 1].operand)
-            );
-
-            return insts;
+            __state = current;
+            current = (newThing as Blueprint, respawningAfterLoad);
         }
+
+        static void Finalizer((Blueprint, bool) __state) => current = __state;
     }
 
-    [HarmonyPatch(typeof(GenConstruct), nameof(GenConstruct.NotBlockingAnyInteractionCells))]
-    static class NotBlockingAnyInteractionCellsPatch
+    // Interaction cells and place workers read the grid separately from the main placement predicate.
+    [HarmonyPatch]
+    static class PlacementThings
     {
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> e, MethodBase original)
+        static IEnumerable<MethodBase> TargetMethods()
         {
-            byte thingToIgnore_Ldarg_S = (byte) original.GetParameters().FirstIndexOf(p => p.Name == "thingToIgnore");
-
-            if (thingToIgnore_Ldarg_S < 1) {
-                Log.Error($"FAIL: {nameof(NotBlockingAnyInteractionCellsPatch)} can't find thingToIgnore");
-                return e;
-            }
-
-            List<CodeInstruction> insts = e.ToList();
-
-            int loop = new CodeFinder(original, insts).
-                Forward(OpCodes.Ldstr, "WouldBlockInteractionSpot").
-                Backward(OpCodes.Ldarg_S, thingToIgnore_Ldarg_S);
-
-            insts.Insert(
-                loop - 1,
-                new CodeInstruction(insts[loop - 1].opcode, insts[loop - 1].operand),
-                new CodeInstruction(OpCodes.Call, CanPlaceBlueprintAtPatch.ShouldIgnore1Method),
-                new CodeInstruction(OpCodes.Brtrue, insts[loop + 1].operand)
-            );
-
-            return insts;
+            yield return AccessTools.Method(typeof(GenConstruct), nameof(GenConstruct.CanBuildOnTerrain));
+            yield return AccessTools.Method(typeof(GenConstruct), nameof(GenConstruct.InteractionCellStandable));
+            yield return AccessTools.Method(typeof(GenConstruct), nameof(GenConstruct.NotBlockingAnyInteractionCells));
+            yield return AccessTools.Method(typeof(Designator_Build), nameof(Designator.DesignateSingleCell));
+            yield return AccessTools.Method(typeof(PlaceWorker_DoorLearnOpeningSpeed), nameof(PlaceWorker.PostPlace));
+            yield return AccessTools.Method(typeof(PlaceWorker_WatermillGenerator), nameof(PlaceWorker.DrawGhost));
+            foreach (var type in new[] { typeof(PlaceWorker_NeverAdjacentTrap), typeof(PlaceWorker_NeverAdjacentSameDef),
+                         typeof(PlaceWorker_PreventInteractionSpotOverlap), typeof(PlaceWorker_Conduit),
+                         typeof(PlaceWorker_BandNode), typeof(PlaceWorker_NextToHopperAccepter),
+                         typeof(PlaceWorker_BuildingsValidOverSubstructure), typeof(PlaceWorker_InvalidOverSubstructure),
+                         typeof(PlaceWorker_Cooler) })
+                yield return AccessTools.DeclaredMethod(type, nameof(PlaceWorker.AllowsPlacing));
         }
-    }
 
-    [HarmonyPatch(typeof(PlaceWorker_NeverAdjacentTrap), nameof(PlaceWorker_NeverAdjacentTrap.AllowsPlacing))]
-    static class PlaceWorkerTrapPatch
-    {
-        static IEnumerable<CodeInstruction> Transpiler(ILGenerator gen, IEnumerable<CodeInstruction> e, MethodBase original)
+        internal static List<Thing> Visible(List<Thing> things)
         {
-            List<CodeInstruction> insts = e.ToList();
-            Label label = gen.DefineLabel();
+            if (Multiplayer.Client == null) return things;
+            for (int i = 0; i < things.Count; ++i)
+                if (CanPlaceBlueprintAtPatch.HiddenPlan(things[i]))
+                    return things.FindAll(t => !CanPlaceBlueprintAtPatch.HiddenPlan(t));
+            return things;
+        }
 
-            var finder = new CodeFinder(original, insts);
-            int pos = finder.Forward(OpCodes.Stloc_S, 5);
+        static T First<T>(IntVec3 cell, Map map) where T : Thing
+        {
+            foreach (var thing in cell.GetThingList(map))
+                if (thing is T match && !CanPlaceBlueprintAtPatch.HiddenPlan(match)) return match;
+            return null;
+        }
 
-            insts.Insert(
-                pos + 1,
-                new CodeInstruction(OpCodes.Ldloc_S, 5),
-                new CodeInstruction(OpCodes.Call, CanPlaceBlueprintAtPatch.ShouldIgnore1Method),
-                new CodeInstruction(OpCodes.Brtrue, label)
-            );
-
-            int ret = finder.Start().Forward(OpCodes.Ret);
-            insts[ret + 1].labels.Add(label);
-
-            return insts;
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var visible = AccessTools.Method(typeof(PlacementThings), nameof(Visible));
+            foreach (var instruction in instructions)
+            {
+                if (instruction.operand is MethodInfo { Name: nameof(GridsUtility.GetFirstThing), IsGenericMethod: true } first &&
+                    first.DeclaringType == typeof(GridsUtility))
+                    instruction.operand = AccessTools.Method(typeof(PlacementThings), nameof(First)).MakeGenericMethod(first.GetGenericArguments());
+                yield return instruction;
+                if (instruction.operand is MethodInfo read && read.ReturnType == typeof(List<Thing>) &&
+                    (read.DeclaringType == typeof(ThingGrid) || read.DeclaringType == typeof(GridsUtility) ||
+                     read.DeclaringType == typeof(ListerThings)))
+                    yield return new CodeInstruction(OpCodes.Call, visible);
+            }
         }
     }
 
@@ -176,7 +127,7 @@ namespace Multiplayer.Client
                 {
                     yield return new CodeInstruction(OpCodes.Ldarg_2);
                     yield return new CodeInstruction(OpCodes.Ldloc_3);
-                    yield return new CodeInstruction(OpCodes.Call, CanPlaceBlueprintAtPatch.ShouldIgnore2Method);
+                    yield return new CodeInstruction(OpCodes.Call, CanPlaceBlueprintAtPatch.PreservePlanMethod);
                     yield return new CodeInstruction(OpCodes.Not);
                     yield return new CodeInstruction(OpCodes.And);
                 }
@@ -199,35 +150,7 @@ namespace Multiplayer.Client
                 {
                     yield return new CodeInstruction(OpCodes.Ldarg_2);
                     yield return new CodeInstruction(OpCodes.Ldloc_S, 4);
-                    yield return new CodeInstruction(OpCodes.Call, CanPlaceBlueprintAtPatch.ShouldIgnore2Method);
-                    yield return new CodeInstruction(OpCodes.Not);
-                    yield return new CodeInstruction(OpCodes.And);
-                }
-            }
-        }
-    }
-
-    [HarmonyPatch(typeof(GenSpawn), nameof(GenSpawn.SpawnBuildingAsPossible))]
-    static class SpawnBuildingAsPossiblePatch
-    {
-        static MethodInfo SpawningWipes = AccessTools.Method(typeof(GenSpawn), nameof(GenSpawn.SpawningWipes));
-        public static MethodInfo ThingListGet = AccessTools.IndexerGetter(typeof(List<Thing>), [typeof(int)]);
-        static FieldInfo ThingDefField = AccessTools.Field(typeof(Thing), nameof(Thing.def));
-
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> insts)
-        {
-            foreach (CodeInstruction inst in insts)
-            {
-                yield return inst;
-
-                if (inst.opcode == OpCodes.Call && inst.operand as MethodInfo == SpawningWipes)
-                {
-                    yield return new CodeInstruction(OpCodes.Ldarg_0);
-                    yield return new CodeInstruction(OpCodes.Ldfld, ThingDefField);
-                    yield return new CodeInstruction(OpCodes.Ldloc_3);
-                    yield return new CodeInstruction(OpCodes.Ldloc_S, 4);
-                    yield return new CodeInstruction(OpCodes.Callvirt, ThingListGet);
-                    yield return new CodeInstruction(OpCodes.Call, CanPlaceBlueprintAtPatch.ShouldIgnore2Method);
+                    yield return new CodeInstruction(OpCodes.Call, CanPlaceBlueprintAtPatch.PreservePlanMethod);
                     yield return new CodeInstruction(OpCodes.Not);
                     yield return new CodeInstruction(OpCodes.And);
                 }
@@ -249,7 +172,7 @@ namespace Multiplayer.Client
             insts.Insert(
                 pos + 1,
                 new CodeInstruction(OpCodes.Ldloc_2),
-                new CodeInstruction(OpCodes.Call, CanPlaceBlueprintAtPatch.ShouldIgnore1Method),
+                new CodeInstruction(OpCodes.Call, CanPlaceBlueprintAtPatch.HiddenPlanMethod),
                 new CodeInstruction(OpCodes.Brtrue, label)
             );
 
@@ -269,9 +192,14 @@ namespace Multiplayer.Client
             ThingDef oldDef = oldEntDef as ThingDef;
             if (newDef == null || oldDef == null) return;
 
-            if (!newDef.IsBlueprint && oldDef.IsBlueprint &&
-                !GenConstruct.CanPlaceBlueprintOver(GenConstruct.BuiltDefOf(oldDef), newDef))
-                __result = true;
+            if (__result || !oldDef.IsBlueprint || newDef.IsBlueprint && !newDef.IsFrame) return;
+
+            // Older saves can have conflicting plans. A completed replacement must also clear the old plan.
+            var built = GenConstruct.BuiltDefOf(newDef);
+            var planned = GenConstruct.BuiltDefOf(oldDef);
+            __result = planned == built || !GenConstruct.CanPlaceBlueprintOver(planned, newDef) ||
+                built.blueprintDef is { IsBlueprint: true, IsFrame: false } replacement &&
+                GenSpawn.SpawningWipes(replacement, oldDef);
         }
     }
 
