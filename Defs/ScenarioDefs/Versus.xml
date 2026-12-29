@@ -3,7 +3,9 @@
   <ScenPartDef>
     <defName>VersusColonyKit</defName>
     <label>colony kit</label>
-    <category>StartingItem</category>
+    <category>Fixed</category>
+    <pageClass>Page_ConfigureStartingPawns</pageClass>
+    <summaryPriority>500</summaryPriority>
     <scenPartClass>Multiplayer.Client.Factions.ScenPart_ColonyKit</scenPartClass>
     <canBeRandomlyAdded>false</canBeRandomlyAdded>
     <canBePlayerAddedRemoved>false</canBePlayerAddedRemoved>
@@ -32,8 +34,8 @@
           </connections>
         </li>
 
-        <li Class="ScenPart_ConfigPage_ConfigureStartingPawns">
-          <def>ConfigPage_ConfigureStartingPawns</def>
+        <li Class="Multiplayer.Client.Factions.ScenPart_ColonyKit">
+          <def>VersusColonyKit</def>
           <pawnCount>3</pawnCount>
           <pawnChoiceCount>8</pawnChoiceCount>
         </li>
@@ -46,9 +48,6 @@
           <def>NoPossessions</def>
         </li>
 
-        <li Class="Multiplayer.Client.Factions.ScenPart_ColonyKit">
-          <def>VersusColonyKit</def>
-        </li>
       </parts>
     </scenario>
   </ScenarioDef>

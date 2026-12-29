@@ -80,8 +80,31 @@ public static partial class ColonyKits
     }
 }
 
-public class ScenPart_ColonyKit : ScenPart
+public class ScenPart_ColonyKit : ScenPart_ConfigPage_ConfigureStartingPawns
 {
+    public override void PostIdeoChosen()
+    {
+        int choices = pawnChoiceCount;
+        if (KitPawns.CurrentKit != null) pawnChoiceCount = pawnCount;
+        try { base.PostIdeoChosen(); }
+        finally { pawnChoiceCount = choices; }
+    }
+
+    public override void GenerateStartingPawns()
+    {
+        if (KitPawns.CurrentKit is not { } kit)
+        {
+            base.GenerateStartingPawns();
+            return;
+        }
+        StartingPawnUtility.ClearAllStartingPawns();
+        for (int i = 0; i < kit.founders.Count; i++)
+        {
+            StartingPawnUtility.SetGenerationRequest(i, KitPawns.Request(kit.founders[i]));
+            StartingPawnUtility.AddNewPawn(i);
+        }
+    }
+
     public override IEnumerable<Thing> PlayerStartingThings()
     {
         var faction = Faction.OfPlayer;
