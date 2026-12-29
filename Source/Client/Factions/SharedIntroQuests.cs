@@ -49,6 +49,10 @@ internal static class SharedIntroQuests
             using var scope = QuestOwnership.Scope.Enter(quest);
             if (quest.EverAccepted || quest.State != QuestState.NotYetAccepted) continue;
 
+            var stack = Find.LetterStack;
+            foreach (var letter in stack.LettersListForReading.FindAll(l => l is ChoiceLetter choice && choice.quest == quest))
+                stack.RemoveLetter(letter);
+
             quest.hiddenInUI = true;
             quest.End(QuestEndOutcome.InvalidPreAcceptance, false, false);
         }

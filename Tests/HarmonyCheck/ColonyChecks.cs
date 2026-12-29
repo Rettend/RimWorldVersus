@@ -325,12 +325,21 @@ internal static class ColonyChecks
 
                 var competing = Intro(deserter, a, 103);
                 var otherQuest = Intro(wimp, b, 104);
+                var letters = (IList)Init(Init(context, "letterStack"), "letters");
+                var withdrawn = New("Verse.StandardLetter");
+                var unrelated = New("Verse.StandardLetter");
+                Set(withdrawn, "quest", competing);
+                Set(unrelated, "quest", otherQuest);
+                letters.Add(withdrawn);
+                letters.Add(unrelated);
                 Set(introB, "acceptanceTick", 123);
                 Call("SharedIntroQuests", "WithdrawOthers", introB);
                 string StateOf(object offer) => AccessTools.PropertyGetter(offer.GetType(), "State").Invoke(offer, null).ToString();
                 if (StateOf(competing) != "EndedInvalid" || StateOf(otherQuest) != "NotYetAccepted" ||
                     StateOf(introB) != "Ongoing" || AccessTools.Field(manager.GetType(), "ofPlayer").GetValue(manager) != b)
                     throw new Exception("Competing intro withdrawal changed the wrong offer or faction");
+                if (letters.Count != 1 || letters[0] != unrelated)
+                    throw new Exception("Withdrawing an introduction must dismiss only its offer letter");
                 history.Remove(competing);
                 history.Remove(otherQuest);
                 if (!Taken(deserter) || Taken(wimp))
