@@ -130,13 +130,18 @@ static class CommandOwnership
             (source.Caster == null || !CommandTarget.Allowed(source.Caster, actor))) return false;
         if (target is CompAssignableToPawn assignment && args.FirstOrDefault() is Pawn candidate)
         {
-            if (assignment.parent?.Faction != actor || !PlayerRelations.Player(actor)) return false;
+            if (!PlayerRelations.Player(actor)) return false;
+            if (assignment.parent?.Faction != actor && !(assignment is CompAssignableToPawn_Bed &&
+                assignment.parent is Building_Bed shared && AlliedBeds.Guest(shared, candidate))) return false;
             if (method.Name == nameof(CompAssignableToPawn.TryUnassignPawn))
                 return assignment.assignedPawns.Contains(candidate) &&
                     (ModCompat.PersonalDoors.IsDoorList(assignment) || CommandTarget.Owner(candidate) == actor);
             if (CommandTarget.Owner(candidate) != actor) return false;
             if (assignment is CompAssignableToPawn_Bed bed && method.Name == nameof(CompAssignableToPawn.TryAssignPawn))
-                return bed.parent.Spawned && candidate.Spawned && candidate.Map == bed.parent.Map && bed.CanAssignTo(candidate);
+                return bed.parent is Building_Bed { Spawned: true, Medical: false, ForPrisoners: false } targetBed &&
+                    candidate.Spawned && candidate.Map == targetBed.Map &&
+                    (bed.assignedPawns.Contains(candidate) || AlliedBeds.CanClaim(targetBed, candidate)) &&
+                    bed.CanAssignTo(candidate);
         }
         if (target is CompForbiddable toggle && method.Name == "set_Forbidden")
             return PlayerRelations.Player(actor) && NeutralItems.Owner(toggle.parent, actor) == null;

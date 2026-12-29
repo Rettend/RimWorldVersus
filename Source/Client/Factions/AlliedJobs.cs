@@ -8,6 +8,13 @@ namespace Multiplayer.Client.Factions;
 
 static class AlliedJobs
 {
+    internal static bool LivingAllies(Faction actor, Faction owner)
+    {
+        if (!PlayerRelations.Allied(actor, owner)) return false;
+        var eliminated = Multiplayer.game?.worldComp?.eliminatedOwners;
+        return eliminated == null || !eliminated.Contains(actor.loadID) && !eliminated.Contains(owner.loadID);
+    }
+
     internal static bool CanUse(Faction actor, Faction owner) =>
         !PlayerRelations.Pair(actor, owner) || PlayerRelations.Allied(actor, owner);
 
@@ -26,10 +33,14 @@ static class AlliedJobs
 
     static bool Allowed(Map map, Faction actor, Job job)
     {
-        if (job?.def == null || NeutralItems.Blocked(job, actor)) return false;
+        if (job?.def == null || NeutralItems.Blocked(job, actor) || !BuildingWork.Allowed(map, actor, job)) return false;
         var def = job.def;
         var target = job.targetA;
         bool Accessible(LocalTargetInfo spot) => CanUse(actor, spot.Thing?.Faction);
+        if (def == JobDefOf.LayDown || def == JobDefOf.LayDownAwake || def == JobDefOf.LayDownResting)
+            return Accessible(target);
+        if (def == JobDefOf.TakeToBedToOperate || def == JobDefOf.TakeDownedPawnToBedDrafted)
+            return Accessible(job.targetB);
         if (def == JobDefOf.DoBill || def == JobDefOf.Research || def == JobDefOf.Refuel || def == JobDefOf.RefuelAtomic)
             return target.Thing is not Building || Accessible(target);
         if (def == JobDefOf.FeedPatient || def == JobDefOf.TendPatient || def == JobDefOf.Rescue)
@@ -91,6 +102,8 @@ static class AlliedJobs
                 !map.MpComp().factionData.ContainsKey(actor.loadID)) return;
             using var scope = new FactionMapScope(map, actor);
             AlliedLoading.Separate(map, actor);
+            AlliedBeds.Separate(map, actor, former);
+            BuildingWork.Separate(map, actor, former);
             foreach (var table in map.listerBuildings.allBuildingsColonist.OfType<Building_WorkTable>())
                 if (table.Faction == actor)
                     foreach (var bill in table.BillStack.Bills.OfType<Bill_Production>())
@@ -112,6 +125,8 @@ static class AlliedJobs
                 {
                     var cell = priority.Cell;
                     if (cell.GetThingList(map).Exists(t => t.Faction == former) ||
+                        BuildingWork.Order(priority.WorkGiver?.Worker) is { } order && BuildingWork.FloorOrder(order) &&
+                        BuildingWork.FloorOwner(map, cell, order == DesignationDefOf.RemoveFoundation) == former.loadID ||
                         other.zoneManager.ZoneAt(cell) is Zone_Growing or Zone_Fishing or Zone_Stockpile ||
                         priority.WorkGiver?.Worker is WorkGiver_FightFires && other.areaManager.Home[cell])
                         priority.Clear();
