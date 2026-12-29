@@ -1,0 +1,1412 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
+    <defName>VersusKit_Weavers</defName>
+    <label>Weavers</label>
+    <description>Run the kitchens and the tailor shop. Decide how much land goes to meals, cloth for the clinic and a long devilstrand crop for the whole settlement.</description>
+    <order>10</order>
+    <focus>Food &amp; textiles</focus>
+    <quote>The landlord died three centuries ago. His orbital collection system still expects half the harvest.</quote>
+    <opening>Plant devilstrand on the first good growing day. The field hand gives +160% Plant Work Speed and costs 8% Moving. Keep this pawn close to the fields. Foam spray protects the harvest from fire.</opening>
+    <weakness>Only the grower can sow devilstrand at first. Losing the harvest to illness or splitting the grower’s day between fields and trees can cost a season.</weakness>
+    <goodForNewPlayers>true</goodForNewPlayers>
+    <showcase>
+      <li>FieldHand</li>
+      <li>HandTailoringBench</li>
+      <li>Cloth</li>
+    </showcase>
+    <founders>
+      <li>
+        <label>Tailor</label>
+        <note>The Genie can switch between tailoring and research while crops grow. Delicate and Extra pain make the tailor a risky front-line fighter.</note>
+        <xenotype>Genie</xenotype>
+        <skills>
+          <Crafting>12</Crafting>
+          <Intellectual>12</Intellectual>
+          <Shooting>5</Shooting>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+      <li>
+        <label>Grower</label>
+        <xenogenes>
+          <li>AptitudeStrong_Plants</li>
+          <li>FoamSpray</li>
+          <li>Nearsighted</li>
+        </xenogenes>
+        <skills>
+          <Plants>12</Plants>
+          <Construction>6</Construction>
+          <Medicine>5</Medicine>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+        <implant>InstallFieldHand</implant>
+      </li>
+      <li>
+        <label>Cook</label>
+        <xenogenes>
+          <li>AptitudeStrong_Cooking</li>
+          <li>StrongStomach</li>
+          <li>Tail_Smooth</li>
+          <li>MeleeDamage_Weak</li>
+          <li>MaxTemp_SmallDecrease</li>
+        </xenogenes>
+        <skills>
+          <Cooking>12</Cooking>
+          <Shooting>6</Shooting>
+          <Plants>5</Plants>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+    </founders>
+    <supplies>
+      <li>
+        <thing>Silver</thing>
+        <count>800</count>
+      </li>
+      <li>
+        <thing>Steel</thing>
+        <count>450</count>
+      </li>
+      <li>
+        <thing>WoodLog</thing>
+        <count>300</count>
+      </li>
+      <li>
+        <thing>ComponentIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>MealSurvivalPack</thing>
+        <count>50</count>
+      </li>
+      <li>
+        <thing>MedicineIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>Gun_BoltActionRifle</thing>
+      </li>
+      <li>
+        <thing>Gun_Revolver</thing>
+      </li>
+      <li>
+        <thing>MeleeWeapon_Knife</thing>
+        <stuff>Plasteel</stuff>
+      </li>
+      <li>
+        <thing>Apparel_AdvancedHelmet</thing>
+        <stuff>Plasteel</stuff>
+      </li>
+      <li>
+        <thing>Apparel_FlakVest</thing>
+      </li>
+      <li>
+        <thing>Apparel_FlakPants</thing>
+      </li>
+      <li>
+        <thing>HandTailoringBench</thing>
+        <stuff>WoodLog</stuff>
+      </li>
+      <li>
+        <thing>Cloth</thing>
+        <count>80</count>
+      </li>
+    </supplies>
+    <research>
+      <li>PassiveCooler</li>
+      <li>ComplexClothing</li>
+      <li>ComplexFurniture</li>
+      <li>Electricity</li>
+      <li>AirConditioning</li>
+      <li>Devilstrand</li>
+      <li>Brewing</li>
+    </research>
+    <ideology>
+      <name>Harvest Circle</name>
+      <effects>Unlocks the Plants role and the pod reward. This crew disapproves of felling trees. A wood shortage makes Woodmaker dryads valuable.</effects>
+      <structure>Structure_TheistAbstract</structure>
+      <meme>NaturePrimacy</meme>
+      <style>Rustic</style>
+      <precepts>
+        <li>TreeCutting_Disapproved</li>
+      </precepts>
+      <ritual>Festival</ritual>
+      <ritualName>First Harvest</ritualName>
+      <reward>GauranlenTreePod</reward>
+      <relic>RelicInertCup</relic>
+      <relicName>The First Cup</relicName>
+      <path>
+        <li>
+          <title>Plants specialist</title>
+          <text>Keep Nature primacy. Train a backup builder first. The grower loses construction when assigned the role.</text>
+        </li>
+        <li>
+          <title>Tree connection</title>
+          <text>Add it once extra seeds and a gardener are available. For a single grove, keep your current beliefs and spare everyone the pressure to bond.</text>
+        </li>
+      </path>
+    </ideology>
+    <milestones>
+      <li>
+        <title>Hydroponics</title>
+        <text>Bring rice, cotton and healroot indoors. Ask the Breakers to size the grid for the lights and basins. Keep devilstrand on soil, with a heated greenhouse in cold climates. Pair your dusters with the Breakers’ flak vests.</text>
+      </li>
+      <li>
+        <title>Optional medicine production</title>
+        <text>If nobody picked the Shamans, research Drug production, Microelectronics and Medicine production. Buy neutroamine and use your own cloth and herbal medicine.</text>
+      </li>
+      <li>
+        <title>Joint project</title>
+        <text>Supply 30 cloth to the clinic. With 10 herbal medicine and 10 neutroamine, the Shamans can turn it into 10 industrial medicine. Save the tougher fabric for outerwear.</text>
+      </li>
+    </milestones>
+  </Multiplayer.Client.Factions.ColonyKitDef>
+
+  <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
+    <defName>VersusKit_Outriders</defName>
+    <label>Outriders</label>
+    <description>Raise pack animals, tame boomalopes, refine chemfuel and pick the next world-map objective. Once the ship flies, the ranch becomes a fuel depot.</description>
+    <order>20</order>
+    <focus>Ranching &amp; expeditions</focus>
+    <quote>The mare walked out of the wreck. The colt arrived six hours later in a pod marked “spare parts”.</quote>
+    <opening>Read the Map for a quest. Take the mare. Use the jump pack to cross obstacles or carry a downed ally. Tame a wild boomalope for fuel or use Biofuel refining. Either sex produces fuel when adult.</opening>
+    <weakness>One rider at first. The colt matures in about 20 days and can then breed with the mare. Pen boomalopes away from horses and stores. They explode on death.</weakness>
+    <showcase>
+      <li>Horse</li>
+      <li>Apparel_PackJump</li>
+      <li>Map</li>
+    </showcase>
+    <founders>
+      <li>
+        <label>Rancher</label>
+        <note>Great Animals, strong melee and Animal warcall suit a field handler. The rancher sleeps more, heals slowly and makes a poor expedition miner.</note>
+        <xenotype>Yttakin</xenotype>
+        <skills>
+          <Animals>12</Animals>
+          <Melee>6</Melee>
+          <Plants>5</Plants>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+      <li>
+        <label>Surveyor</label>
+        <xenogenes>
+          <li>AptitudeStrong_Intellectual</li>
+          <li>VacuumResistance_Partial</li>
+          <li>MinTemp_SmallDecrease</li>
+          <li>MoveSpeed_Space</li>
+          <li>MeleeDamage_Weak</li>
+        </xenogenes>
+        <skills>
+          <Intellectual>12</Intellectual>
+          <Cooking>6</Cooking>
+          <Medicine>5</Medicine>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+      <li>
+        <label>Pioneer</label>
+        <xenogenes>
+          <li>RobustDigestion</li>
+          <li>StrongStomach</li>
+          <li>Immunity_Weak</li>
+        </xenogenes>
+        <skills>
+          <Construction>8</Construction>
+          <Mining>6</Mining>
+          <Shooting>5</Shooting>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+    </founders>
+    <supplies>
+      <li>
+        <thing>Silver</thing>
+        <count>80</count>
+      </li>
+      <li>
+        <thing>Steel</thing>
+        <count>450</count>
+      </li>
+      <li>
+        <thing>WoodLog</thing>
+        <count>300</count>
+      </li>
+      <li>
+        <thing>ComponentIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>MealSurvivalPack</thing>
+        <count>50</count>
+      </li>
+      <li>
+        <thing>MedicineIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>Gun_BoltActionRifle</thing>
+      </li>
+      <li>
+        <thing>Gun_Revolver</thing>
+      </li>
+      <li>
+        <thing>MeleeWeapon_Knife</thing>
+        <stuff>Plasteel</stuff>
+      </li>
+      <li>
+        <thing>Apparel_AdvancedHelmet</thing>
+        <stuff>Plasteel</stuff>
+      </li>
+      <li>
+        <thing>Apparel_FlakVest</thing>
+      </li>
+      <li>
+        <thing>Bedroll</thing>
+        <stuff>Cloth</stuff>
+        <count>2</count>
+      </li>
+      <li>
+        <thing>Map</thing>
+      </li>
+      <li>
+        <thing>Apparel_PackJump</thing>
+      </li>
+    </supplies>
+    <animals>
+      <li>
+        <kind>Horse</kind>
+        <gender>Female</gender>
+      </li>
+      <li>
+        <kind>Horse</kind>
+        <gender>Male</gender>
+        <newborn>true</newborn>
+      </li>
+    </animals>
+    <research>
+      <li>PassiveCooler</li>
+      <li>Stonecutting</li>
+      <li>ComplexFurniture</li>
+      <li>Electricity</li>
+      <li>NutrientPaste</li>
+      <li>BiofuelRefining</li>
+      <li>PackagedSurvivalMeal</li>
+      <li>Batteries</li>
+    </research>
+    <ideology>
+      <name>Trail Riders</name>
+      <effects>Taming chance, animal gathering yield and butchery efficiency rise 20%. Plant work drops to 70%. Meat is mildly required and sowing staples hurts mood.</effects>
+      <structure>Structure_TheistAbstract</structure>
+      <meme>Rancher</meme>
+      <style>Animalist</style>
+      <precepts>
+        <li>MeatEating_NonMeat_Disapproved</li>
+      </precepts>
+      <ritual>Festival</ritual>
+      <ritualName>Spring Roundup</ritualName>
+      <reward>FarmAnimalsWanderIn</reward>
+      <relic>RelicInertCup</relic>
+      <relicName>North Star</relicName>
+      <path>
+        <li>
+          <title>Animals specialist</title>
+          <text>Assign the rancher. Let the surveyor cook and another crew sow food. Use the livestock reward to build a herd.</text>
+        </li>
+        <li>
+          <title>Shipborn</title>
+          <text>Add it when most of the crew lives aboard, since believers prefer indoor space habitats. Keep Rancher alone for a home ranch.</text>
+        </li>
+      </path>
+    </ideology>
+    <milestones>
+      <li>
+        <title>Long-range scanning</title>
+        <text>With Machining and Microelectronics, research the long-range mineral scanner. The pioneer builds it and the surveyor finds components or plasteel worth a caravan trip.</text>
+      </li>
+      <li>
+        <title>First gravship flight</title>
+        <text>Supply fuel and plan the first trip. The chosen owner builds the ship. Leave a grav anchor at home.</text>
+      </li>
+      <li>
+        <title>Orbit</title>
+        <text>Research Orbital tech and build a sealed habitat with proper vacuum gear. The surveyor now works faster. Vacuum resistant alone is insufficient protection.</text>
+      </li>
+      <li>
+        <title>Joint project</title>
+        <text>Ask the Breakers how much plasteel the home anchor still needs. Scan for a deposit, take the pioneer to mine it and use the pack animals to bring it back.</text>
+      </li>
+    </milestones>
+  </Multiplayer.Client.Factions.ColonyKitDef>
+
+  <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
+    <defName>VersusKit_Breakers</defName>
+    <label>Breakers</label>
+    <description>Build the power grid, dig out the base and supply weapons, armor and replacement parts. The same workshop can support a mechanitor from any colony.</description>
+    <order>30</order>
+    <focus>Mining &amp; manufacturing</focus>
+    <quote>The salvage contract paid by the tonne. Nobody thought to ask whether the machine was dead.</quote>
+    <opening>The salvaged cell generates 400 W without fuel. Damage can trigger a large explosion, so protect it away from the workshop. Bring the EMP grenades to the mechlink fight.</opening>
+    <weakness>No cooling research of either kind. Ask the Weavers for cold storage or research it yourself. A mine, an armory and a mech workshop can easily exhaust one crew’s steel and labor.</weakness>
+    <goodForNewPlayers>true</goodForNewPlayers>
+    <showcase>
+      <li>UnstablePowerCell</li>
+      <li>Weapon_GrenadeEMP</li>
+      <li>SubcoreBasic</li>
+    </showcase>
+    <founders>
+      <li>
+        <label>Miner</label>
+        <note>Great Mining, Dark vision and strong melee suit tunnels. Slow runner, Nearsighted and Intense UV sensitivity make the miner a poor outdoor marksman.</note>
+        <xenotype>Dirtmole</xenotype>
+        <skills>
+          <Mining>12</Mining>
+          <Melee>6</Melee>
+          <Medicine>5</Medicine>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+      <li>
+        <label>Machinist</label>
+        <xenogenes>
+          <li>AptitudeStrong_Crafting</li>
+          <li>ElongatedFingers</li>
+          <li>ToxicEnvironmentResistance_Partial</li>
+          <li>PsychicAbility_Dull</li>
+          <li>MeleeDamage_Weak</li>
+        </xenogenes>
+        <skills>
+          <Crafting>12</Crafting>
+          <Intellectual>6</Intellectual>
+          <Shooting>5</Shooting>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+      <li>
+        <label>Builder</label>
+        <xenogenes>
+          <li>AptitudeStrong_Construction</li>
+          <li>FireResistant</li>
+          <li>WoundHealing_Slow</li>
+        </xenogenes>
+        <skills>
+          <Construction>12</Construction>
+          <Plants>6</Plants>
+          <Cooking>5</Cooking>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+    </founders>
+    <supplies>
+      <li>
+        <thing>Silver</thing>
+        <count>600</count>
+      </li>
+      <li>
+        <thing>Steel</thing>
+        <count>450</count>
+      </li>
+      <li>
+        <thing>WoodLog</thing>
+        <count>300</count>
+      </li>
+      <li>
+        <thing>ComponentIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>MealSurvivalPack</thing>
+        <count>50</count>
+      </li>
+      <li>
+        <thing>MedicineIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>Gun_BoltActionRifle</thing>
+      </li>
+      <li>
+        <thing>Gun_Revolver</thing>
+      </li>
+      <li>
+        <thing>MeleeWeapon_Knife</thing>
+        <stuff>Plasteel</stuff>
+      </li>
+      <li>
+        <thing>Apparel_AdvancedHelmet</thing>
+        <stuff>Plasteel</stuff>
+      </li>
+      <li>
+        <thing>Apparel_FlakVest</thing>
+      </li>
+      <li>
+        <thing>Apparel_FlakPants</thing>
+      </li>
+      <li>
+        <thing>UnstablePowerCell</thing>
+      </li>
+      <li>
+        <thing>Weapon_GrenadeEMP</thing>
+      </li>
+      <li>
+        <thing>SubcoreBasic</thing>
+      </li>
+    </supplies>
+    <research>
+      <li>Stonecutting</li>
+      <li>ComplexFurniture</li>
+      <li>Electricity</li>
+      <li>NutrientPaste</li>
+      <li>Smithing</li>
+      <li>Batteries</li>
+      <li>SolarPanels</li>
+      <li>ColoredLights</li>
+    </research>
+    <ideology>
+      <name>Workshop Union</name>
+      <effects>Work Drive gives another pawn +50% global work speed for nine days instead of three. Charity is Worthwhile. Put the boost on the miner or machinist.</effects>
+      <structure>Structure_TheistAbstract</structure>
+      <meme>Collectivist</meme>
+      <style>Techist</style>
+      <precepts>
+        <li>Charity_Worthwhile</li>
+      </precepts>
+      <ritual>Festival</ritual>
+      <ritualName>Shift Change</ritualName>
+      <reward>DiscoverAncientComplex</reward>
+      <relic>RelicInertCup</relic>
+      <relicName>Foundry Cup</relicName>
+      <path>
+        <li>
+          <title>Human primacy</title>
+          <text>Give the machinist the Production role. The quality bonus applies to eligible items such as rifles and armor.</text>
+        </li>
+        <li>
+          <title>Tunneler</title>
+          <text>If ore is scarce, reverse the order. The miner can take Mining for +70% speed. Plan indoor quarters and a supply of fungus.</text>
+        </li>
+      </path>
+    </ideology>
+    <milestones>
+      <li>
+        <title>Industrial armory</title>
+        <text>Research Machining. Add Gunsmithing for firearms or Plate armor and Flak armor to protect the crews that leave home. Supply anyone pursuing robotics.</text>
+      </li>
+      <li>
+        <title>Deep drilling</title>
+        <text>Use Microelectronics, Deep drilling and the ground-penetrating scanner to work buried deposits. Buy a drill arm later or research Specialized limbs.</text>
+      </li>
+      <li>
+        <title>Fabrication</title>
+        <text>Finish Machining, Microelectronics and Multi-analyzer on the way to Fabrication. Make components locally, then branch into advanced components, bionics or weapons.</text>
+      </li>
+      <li>
+        <title>Joint project</title>
+        <text>Agree on a freezer site with the Weavers. They place the coolers, you connect solar panels and batteries. Check the grid again when the first sun lamp switches on.</text>
+      </li>
+    </milestones>
+  </Multiplayer.Client.Factions.ColonyKitDef>
+
+  <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
+    <defName>VersusKit_Shamans</defName>
+    <label>Shamans</label>
+    <description>Run the alliance clinic, train rescue animals and grow a small medicinal garden. Send a psycaster to bring casualties back from the fighting. All three founders have Natural meditation.</description>
+    <order>40</order>
+    <focus>Psychic rescue &amp; medicine</focus>
+    <quote>They learned to set bones before they learned to read. The tree taught them what to do about the dreams.</quote>
+    <opening>Grow healroot and psychoid. Brew tea at a campfire. Have the Waster carry 3 of the 10 teas. Train a rescue animal for your own wounded. The lab turns 8 neutroamine into 4 penoxycyline doses.</opening>
+    <weakness>No starting Electricity. Meditation competes with surgery, and the doctor should stay out of the melee. Ask every ally to disable recreational tea until the crop comes in and leave the reserve off trade lists.</weakness>
+    <showcase>
+      <li>Plant_TreeAnima</li>
+      <li>Apparel_EltexSkullcap</li>
+      <li>Psytrainer_Skip</li>
+    </showcase>
+    <founders>
+      <li>
+        <label>Herbalist</label>
+        <note>Super immunity and total antitoxic lungs help in contaminated areas. The Waster needs psychite and has poor Cooking and awful Animals. Put the handler in charge of brewing.</note>
+        <xenotype>Waster</xenotype>
+        <skills>
+          <Plants>8</Plants>
+          <Intellectual>6</Intellectual>
+          <Crafting>5</Crafting>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_TribalA</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+        <tribalChildhood>true</tribalChildhood>
+      </li>
+      <li>
+        <label>Seer</label>
+        <xenogenes>
+          <li>AptitudeStrong_Medicine</li>
+          <li>PsychicAbility_Enhanced</li>
+          <li>Nearsighted</li>
+        </xenogenes>
+        <skills>
+          <Medicine>12</Medicine>
+          <Construction>6</Construction>
+          <Melee>5</Melee>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_TribalA</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_EltexSkullcap</thing>
+          </li>
+        </wear>
+        <tribalChildhood>true</tribalChildhood>
+      </li>
+      <li>
+        <label>Handler</label>
+        <xenogenes>
+          <li>AnimalWarcall</li>
+          <li>WoundHealing_Slow</li>
+        </xenogenes>
+        <skills>
+          <Animals>8</Animals>
+          <Cooking>6</Cooking>
+          <Shooting>5</Shooting>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_TribalA</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+        <tribalChildhood>true</tribalChildhood>
+      </li>
+    </founders>
+    <supplies>
+      <li>
+        <thing>Silver</thing>
+        <count>500</count>
+      </li>
+      <li>
+        <thing>Steel</thing>
+        <count>450</count>
+      </li>
+      <li>
+        <thing>WoodLog</thing>
+        <count>300</count>
+      </li>
+      <li>
+        <thing>ComponentIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>MealSurvivalPack</thing>
+        <count>50</count>
+      </li>
+      <li>
+        <thing>MedicineIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>Bow_Great</thing>
+      </li>
+      <li>
+        <thing>Gun_Revolver</thing>
+      </li>
+      <li>
+        <thing>MeleeWeapon_Knife</thing>
+        <stuff>Plasteel</stuff>
+      </li>
+      <li>
+        <thing>Apparel_FlakVest</thing>
+      </li>
+      <li>
+        <thing>Apparel_FlakPants</thing>
+      </li>
+      <li>
+        <thing>Psytrainer_Skip</thing>
+      </li>
+      <li>
+        <thing>DrugLab</thing>
+        <stuff>WoodLog</stuff>
+      </li>
+      <li>
+        <thing>PsychiteTea</thing>
+        <count>10</count>
+      </li>
+      <li>
+        <thing>Neutroamine</thing>
+        <count>8</count>
+      </li>
+      <li>
+        <thing>MedicineUltratech</thing>
+        <count>3</count>
+      </li>
+    </supplies>
+    <research>
+      <li>PassiveCooler</li>
+      <li>Stonecutting</li>
+      <li>ComplexClothing</li>
+      <li>ComplexFurniture</li>
+      <li>Fishing</li>
+      <li>RecurveBow</li>
+      <li>Pemmican</li>
+      <li>PsychoidBrewing</li>
+      <li>DrugProduction</li>
+      <li>PenoxycylineProduction</li>
+    </research>
+    <ideology>
+      <name>Keepers of the Spring</name>
+      <effects>Pain lifts mood but still impairs the patient. With charity Important, helping gives +2 mood and refusing costs 4 for eight days. Social drugs are allowed.</effects>
+      <structure>Structure_TheistAbstract</structure>
+      <meme>Guilty</meme>
+      <style>Totemic</style>
+      <precepts>
+        <li>Charity_Important</li>
+        <li>DrugUse_MedicalOrSocial</li>
+      </precepts>
+      <ritual>Festival</ritual>
+      <ritualName>Night of Voices</ritualName>
+      <reward>RechargePsyfocus</reward>
+      <relic>RelicInertCup</relic>
+      <relicName>Rainwater</relicName>
+      <path>
+        <li>
+          <title>Tree connection</title>
+          <text>Wait for several seeds, then train a second gardener. Have them tend Medicinemakers while the seer treats patients.</text>
+        </li>
+        <li>
+          <title>High life</title>
+          <text>If the drug lab can supply everyone, develop the pharmacy. If you have little labor or no steady drug crop, keep Guilty instead.</text>
+        </li>
+      </path>
+    </ideology>
+    <milestones>
+      <li>
+        <title>Psychic rescue</title>
+        <text>Give the seer the first link at 20 grass. Wait for the random level 4 power. If it is not Skip, use the trainer now. Learning it early replaces that roll and still requires level 4 to cast.</text>
+      </li>
+      <li>
+        <title>Hospital and pharmacy</title>
+        <text>Research Electricity and Microelectronics. Add Sterile materials and Hospital bed for surgery, plus Medicine production for the drug lab.</text>
+      </li>
+      <li>
+        <title>Optional grove</title>
+        <text>Ask for a Gauranlen seed and assign another gardener. Medicinemakers can supply herbal medicine while the seer meditates.</text>
+      </li>
+      <li>
+        <title>Joint project</title>
+        <text>Treat casualties at the clinic. Before Skip, the Outriders can jump wounded allies back to cover or lend the pack to a rescuer.</text>
+      </li>
+    </milestones>
+  </Multiplayer.Client.Factions.ColonyKitDef>
+
+  <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
+    <defName>VersusKit_Courtiers</defName>
+    <label>Courtiers</label>
+    <description>Turn sculptures and alliance surpluses into imports. Host visitors, recruit your prisoners, maintain a court and bring in aid when the other crews are away.</description>
+    <order>50</order>
+    <focus>Trade, art &amp; Imperial support</focus>
+    <quote>The Empire has declared the tribute lost, the escort dead and the envoy personally liable for both.</quote>
+    <opening>The envoy starts as Freeholder with 5 lifetime Honor, including 1 spent. The reader improves trade and negotiation immediately. Make art for the hall or sell it to fund the clinic and ship.</opening>
+    <weakness>Two defenders cover a wealthy court. The envoy has to be present for titled trade, and the artist divides time between food and exports. Keep emergency support ready for overlapping raids.</weakness>
+    <showcase>
+      <li>PsychicReader</li>
+      <li>Apparel_Beret</li>
+      <li>TableSculpting</li>
+    </showcase>
+    <founders>
+      <li>
+        <label>Envoy</label>
+        <note>Great Social and Psy-sensitive complement the psychic reader. The envoy cannot fight. A psychic bond can also complicate caravan assignments if the pair travels separately.</note>
+        <xenotype>Highmate</xenotype>
+        <skills>
+          <Social>12</Social>
+          <Medicine>6</Medicine>
+          <Intellectual>5</Intellectual>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Beret</thing>
+            <stuff>Cloth</stuff>
+          </li>
+        </wear>
+        <implant>InstallPsychicReader</implant>
+        <title>Freeholder</title>
+        <unspentHonor>4</unspentHonor>
+      </li>
+      <li>
+        <label>Guard</label>
+        <xenogenes>
+          <li>AptitudeStrong_Melee</li>
+          <li>Robust</li>
+          <li>Nearsighted</li>
+        </xenogenes>
+        <skills>
+          <Melee>12</Melee>
+          <Construction>6</Construction>
+          <Plants>5</Plants>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+      <li>
+        <label>Artist</label>
+        <xenogenes>
+          <li>AptitudeStrong_Artistic</li>
+          <li>Aggression_DeadCalm</li>
+          <li>CaveDweller</li>
+          <li>MinTemp_SmallIncrease</li>
+          <li>MeleeDamage_Weak</li>
+        </xenogenes>
+        <skills>
+          <Artistic>12</Artistic>
+          <Shooting>6</Shooting>
+          <Cooking>5</Cooking>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+    </founders>
+    <supplies>
+      <li>
+        <thing>Silver</thing>
+        <count>600</count>
+      </li>
+      <li>
+        <thing>Steel</thing>
+        <count>450</count>
+      </li>
+      <li>
+        <thing>WoodLog</thing>
+        <count>300</count>
+      </li>
+      <li>
+        <thing>ComponentIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>MealSurvivalPack</thing>
+        <count>50</count>
+      </li>
+      <li>
+        <thing>MedicineIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>Gun_BoltActionRifle</thing>
+      </li>
+      <li>
+        <thing>MeleeWeapon_Knife</thing>
+        <stuff>Plasteel</stuff>
+      </li>
+      <li>
+        <thing>Apparel_AdvancedHelmet</thing>
+        <stuff>Plasteel</stuff>
+      </li>
+      <li>
+        <thing>Apparel_FlakVest</thing>
+      </li>
+      <li>
+        <thing>Apparel_FlakPants</thing>
+      </li>
+      <li>
+        <thing>TableSculpting</thing>
+        <stuff>WoodLog</stuff>
+      </li>
+    </supplies>
+    <research>
+      <li>PassiveCooler</li>
+      <li>Stonecutting</li>
+      <li>ComplexClothing</li>
+      <li>ComplexFurniture</li>
+      <li>Electricity</li>
+      <li>AirConditioning</li>
+      <li>NobleApparel</li>
+      <li>Harp</li>
+    </research>
+    <ideology>
+      <name>Open Court</name>
+      <effects>With diversity Appreciated, other beliefs in your colony give +1 to +3 mood and unfamiliar decor can give +2. Charity is Important, so refusing aid costs mood.</effects>
+      <structure>Structure_TheistAbstract</structure>
+      <meme>Individualist</meme>
+      <style>Rustic</style>
+      <precepts>
+        <li>IdeoDiversity_Approved</li>
+        <li>Charity_Important</li>
+      </precepts>
+      <ritual>Festival</ritual>
+      <ritualName>Embassy Reception</ritualName>
+      <reward>NearbyFactionGoodwill</reward>
+      <relic>RelicInertCup</relic>
+      <relicName>The Treaty Cup</relicName>
+      <path>
+        <li>
+          <title>Highly appreciated diversity</title>
+          <text>Keep Individualist. If you recruit people of several beliefs, this precept raises the possible diversity mood bonus to +6.</text>
+        </li>
+        <li>
+          <title>Human primacy</title>
+          <text>Use a crafter or builder with skill 6 or higher for Production. Artistic skill alone does not qualify. Keep the envoy free to lead.</text>
+        </li>
+      </path>
+    </ideology>
+    <milestones>
+      <li>
+        <title>Acolyte</title>
+        <text>Give the envoy the rescue’s 8 Honor to reach 13 lifetime. Complete Novice and Acolyte bestowals for psylink levels 1 and 2. Prepare the required rooms and spend the first permit on labor or defense.</text>
+      </li>
+      <li>
+        <title>Imperial trading rights</title>
+        <text>At 21 total Honor, promote to Knight or Dame and take the envoy to Imperial traders or settlements. Buy neutroamine, advanced components and psytrainers. Baron or Baroness opens Imperial orbital trade.</text>
+      </li>
+      <li>
+        <title>Optional Royal Ascent</title>
+        <text>Build a court capable of hosting the Stellarch if the group wants an ending. Agree on who intends to leave before accepting it.</text>
+      </li>
+      <li>
+        <title>Joint project</title>
+        <text>Agree on a reserve of tea, medicine and fuel before trading. Sell surplus clothing and art to buy the advanced components needed for the home anchor.</text>
+      </li>
+    </milestones>
+  </Multiplayer.Client.Factions.ColonyKitDef>
+
+  <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
+    <defName>VersusKit_Wardens</defName>
+    <label>Wardens</label>
+    <description>Respond to raids across the map, escort caravans and capture wounded raiders. The warden starts with fangs, a hemogen reserve and emergency wound care. A full Sanguophage is a later choice.</description>
+    <order>60</order>
+    <focus>Defense &amp; live capture</focus>
+    <quote>Their first law guarantees free treatment for any wound. The second specifies who owns the blood.</quote>
+    <opening>Prepare a prison room and a covered approach. The lance can drop a valuable recruit but risks brain injury. Use Coagulate on a bleeding survivor and capture them with your own crew.</opening>
+    <weakness>The warden can bleed out and die. Coagulate spends hemogen. A full Sanguophage gains new weaknesses to fire and daylight, and must periodically deathrest. Keep the sentinel available.</weakness>
+    <showcase>
+      <li>Apparel_PsychicShockLance</li>
+      <li>HemogenPack</li>
+      <li>MeleeWeapon_Mace</li>
+    </showcase>
+    <founders>
+      <li>
+        <label>Sentinel</label>
+        <note>The Neanderthal holds a doorway with strong melee damage and reduced pain. Slow study, slow movement and aggression are real costs. Keep a second escape route.</note>
+        <xenotype>Neanderthal</xenotype>
+        <skills>
+          <Melee>8</Melee>
+          <Construction>6</Construction>
+          <Plants>5</Plants>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+      <li>
+        <label>Warden</label>
+        <xenogenes>
+          <li>Hemogenic</li>
+          <li>Bloodfeeder</li>
+          <li>Coagulate</li>
+          <li>AptitudeStrong_Social</li>
+          <li>MaxTemp_SmallDecrease</li>
+        </xenogenes>
+        <skills>
+          <Social>12</Social>
+          <Medicine>6</Medicine>
+          <Melee>5</Melee>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+      <li>
+        <label>Lookout</label>
+        <xenogenes>
+          <li>AptitudeStrong_Shooting</li>
+          <li>DarkVision</li>
+          <li>Superclotting</li>
+          <li>WoundHealing_Slow</li>
+        </xenogenes>
+        <skills>
+          <Shooting>12</Shooting>
+          <Cooking>6</Cooking>
+          <Plants>5</Plants>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+    </founders>
+    <supplies>
+      <li>
+        <thing>Silver</thing>
+        <count>450</count>
+      </li>
+      <li>
+        <thing>Steel</thing>
+        <count>450</count>
+      </li>
+      <li>
+        <thing>WoodLog</thing>
+        <count>300</count>
+      </li>
+      <li>
+        <thing>ComponentIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>MealSurvivalPack</thing>
+        <count>50</count>
+      </li>
+      <li>
+        <thing>MedicineIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>Gun_BoltActionRifle</thing>
+      </li>
+      <li>
+        <thing>Gun_Revolver</thing>
+      </li>
+      <li>
+        <thing>MeleeWeapon_Mace</thing>
+        <stuff>Steel</stuff>
+      </li>
+      <li>
+        <thing>Apparel_AdvancedHelmet</thing>
+        <stuff>Plasteel</stuff>
+      </li>
+      <li>
+        <thing>Apparel_FlakVest</thing>
+      </li>
+      <li>
+        <thing>Apparel_FlakPants</thing>
+      </li>
+      <li>
+        <thing>Apparel_PsychicShockLance</thing>
+      </li>
+      <li>
+        <thing>HemogenPack</thing>
+        <count>4</count>
+      </li>
+    </supplies>
+    <research>
+      <li>PassiveCooler</li>
+      <li>Stonecutting</li>
+      <li>ComplexFurniture</li>
+      <li>Electricity</li>
+      <li>Deathrest</li>
+      <li>Smithing</li>
+      <li>ColoredLights</li>
+    </research>
+    <ideology>
+      <name>Red Oath</name>
+      <effects>A bloodfeeder leader gives +2 mood. Believers accept feeding but still lose blood. Organ use and cannibalism are acceptable. Execution is neutral.</effects>
+      <structure>Structure_TheistAbstract</structure>
+      <meme>Bloodfeeding</meme>
+      <style>Morbid</style>
+      <precepts>
+        <li>Bloodfeeders_Revered</li>
+        <li>OrganUse_Acceptable</li>
+        <li>Cannibalism_Acceptable</li>
+        <li>Execution_DontCare</li>
+      </precepts>
+      <ritual>Festival</ritual>
+      <ritualName>The Vigil</ritualName>
+      <reward>RandomRecruit</reward>
+      <relic>RelicInertCup</relic>
+      <relicName>Last Watch</relicName>
+      <path>
+        <li>
+          <title>Supremacist for Shooting</title>
+          <text>The lookout can specialize once another cook takes over. Slavery must be Acceptable or Honorable. You never have to take slaves.</text>
+        </li>
+        <li>
+          <title>Darkness or Bloodfeeding alone</title>
+          <text>Darkness favors night defense and unlocks Mining. For daylight escorts, keep Bloodfeeding alone if you want to avoid Supremacist.</text>
+        </li>
+      </path>
+    </ideology>
+    <milestones>
+      <li>
+        <title>Full transformation</title>
+        <text>In Bloodthirsty Parley, protect the guests and choose gene implantation. Alternatively use Absorb xenogerm on an eligible downed Sanguophage. The warden works without either event.</text>
+      </li>
+      <li>
+        <title>Deathrest network</title>
+        <text>Build a protected chamber and obtain capacity serums and upgrades. Rotate your defenders. A new vampire adds combat power, a demand for blood and one more person who has to disappear for days.</text>
+      </li>
+      <li>
+        <title>Joint project</title>
+        <text>Agree on which player will capture a survivor before hauling them away. Allied doctors can help, but each colony recruits its own prisoners.</text>
+      </li>
+    </milestones>
+  </Multiplayer.Client.Factions.ColonyKitDef>
+
+  <Multiplayer.Client.Factions.ColonyKitDef MayRequire="Ludeon.RimWorld.Royalty,Ludeon.RimWorld.Ideology,Ludeon.RimWorld.Biotech,Ludeon.RimWorld.Odyssey">
+    <defName>VersusKit_Splicers</defName>
+    <label>Splicers</label>
+    <description>Design new xenogerms, restore lost limbs and upgrade the crews. Start with a genetic library small enough to fit on one shelf and a Hussar whose drug supply depends on trade.</description>
+    <order>70</order>
+    <focus>Research &amp; augmentation</focus>
+    <quote>The escape pod listed two employees and one piece of military equipment. The equipment prefers to be called Len.</quote>
+    <opening>Power the bank before the genepack deteriorates. Build your extractor and assembler. Buy more go-juice or arrange drug production. Save the first implant for a pawn whose existing xenogenes you can afford to replace.</opening>
+    <weakness>Long blackouts threaten the library. One guard consumes an imported drug and a biosculpter can take a specialist off duty. The scientist is your only skilled grower.</weakness>
+    <showcase>
+      <li>GeneBank</li>
+      <li>Genepack</li>
+      <li>GoJuice</li>
+    </showcase>
+    <founders>
+      <li>
+        <label>Guard</label>
+        <note>Great Shooting and Great Melee protect the laboratory. The guard is psychically deaf, hyper-aggressive and dependent on go-juice. Reserve the starting stock before anyone trades it.</note>
+        <xenotype>Hussar</xenotype>
+        <skills>
+          <Shooting>12</Shooting>
+          <Melee>12</Melee>
+          <Construction>5</Construction>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+      <li>
+        <label>Scientist</label>
+        <xenogenes>
+          <li>AptitudeStrong_Intellectual</li>
+          <li>CaveDweller</li>
+          <li>DarkVision</li>
+          <li>MeleeDamage_Weak</li>
+          <li>AptitudePoor_Animals</li>
+        </xenogenes>
+        <skills>
+          <Intellectual>12</Intellectual>
+          <Plants>6</Plants>
+          <Construction>5</Construction>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+      <li>
+        <label>Technician</label>
+        <xenogenes>
+          <li>AptitudeStrong_Crafting</li>
+          <li>AptitudeStrong_Medicine</li>
+          <li>ElongatedFingers</li>
+          <li>Nearsighted</li>
+        </xenogenes>
+        <skills>
+          <Crafting>12</Crafting>
+          <Medicine>10</Medicine>
+          <Cooking>5</Cooking>
+        </skills>
+        <wear>
+          <li>
+            <thing>Apparel_CollarShirt</thing>
+            <stuff>Synthread</stuff>
+          </li>
+          <li>
+            <thing>Apparel_Pants</thing>
+            <stuff>Synthread</stuff>
+          </li>
+        </wear>
+      </li>
+    </founders>
+    <supplies>
+      <li>
+        <thing>Silver</thing>
+        <count>300</count>
+      </li>
+      <li>
+        <thing>Steel</thing>
+        <count>450</count>
+      </li>
+      <li>
+        <thing>WoodLog</thing>
+        <count>300</count>
+      </li>
+      <li>
+        <thing>ComponentIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>MealSurvivalPack</thing>
+        <count>50</count>
+      </li>
+      <li>
+        <thing>MedicineIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>Gun_BoltActionRifle</thing>
+      </li>
+      <li>
+        <thing>Gun_Revolver</thing>
+      </li>
+      <li>
+        <thing>MeleeWeapon_Knife</thing>
+        <stuff>Plasteel</stuff>
+      </li>
+      <li>
+        <thing>Apparel_FlakVest</thing>
+      </li>
+      <li>
+        <thing>Apparel_FlakPants</thing>
+      </li>
+      <li>
+        <thing>GeneBank</thing>
+      </li>
+      <li>
+        <thing>Genepack</thing>
+        <genes>
+          <li>Superclotting</li>
+        </genes>
+      </li>
+      <li>
+        <thing>GoJuice</thing>
+        <count>8</count>
+      </li>
+    </supplies>
+    <research>
+      <li>PassiveCooler</li>
+      <li>Stonecutting</li>
+      <li>ComplexFurniture</li>
+      <li>Electricity</li>
+      <li>NutrientPaste</li>
+      <li>Xenogermination</li>
+      <li>SterileMaterials</li>
+    </research>
+    <ideology>
+      <name>Second Life</name>
+      <effects>Biosculpting takes half the usual time. Nutrient paste is fine. Believers want enhancements and, at high expectations from age 25, yearly age reversal.</effects>
+      <structure>Structure_TheistAbstract</structure>
+      <meme>Transhumanist</meme>
+      <style>Techist</style>
+      <ritual>Festival</ritual>
+      <ritualName>Founders’ Day</ritualName>
+      <reward>DiscoverAncientComplex</reward>
+      <relic>RelicInertCup</relic>
+      <relicName>The Prototype</relicName>
+      <path>
+        <li>
+          <title>Research specialist</title>
+          <text>Let the scientist focus on research and hacking once another pawn can sow food. Keep the gene bank powered.</text>
+        </li>
+        <li>
+          <title>Human primacy or Shipborn</title>
+          <text>Choose Production for a workshop on the ground, or Shipborn for a permanent orbital lab. Never rely on a Production specialist as your only cook.</text>
+        </li>
+      </path>
+    </ideology>
+    <milestones>
+      <li>
+        <title>Gene library</title>
+        <text>Combine your starter pack with discoveries from trade, recruits and allies. A first custom xenogerm can help a new recruit survive bleeding. Gene processors expand later designs.</text>
+      </li>
+      <li>
+        <title>Augmentation</title>
+        <text>After Microelectronics, choose Biosculpting to repair and rejuvenate people or Neural supercharger to boost daily performance. Work with the Breakers on prosthetics and bionic replacements.</text>
+      </li>
+      <li>
+        <title>Joint project</title>
+        <text>Each ally handles their own donors. Trade for genepacks and share new combinations. The Breakers supply power and parts while the Shamans can supply pharmaceuticals.</text>
+      </li>
+    </milestones>
+  </Multiplayer.Client.Factions.ColonyKitDef>
+
+  <Multiplayer.Client.Factions.ColonyKitDef>
+    <defName>VersusKit_Crashlanded</defName>
+    <label>Crashlanded</label>
+    <description>Pick any three colonists and your own beliefs. You get the usual Crashlanded supplies and research.</description>
+    <order>1000</order>
+    <focus>No kit</focus>
+    <goodForNewPlayers>true</goodForNewPlayers>
+    <supplies>
+      <li>
+        <thing>Silver</thing>
+        <count>800</count>
+      </li>
+      <li>
+        <thing>MealSurvivalPack</thing>
+        <count>50</count>
+      </li>
+      <li>
+        <thing>MedicineIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>ComponentIndustrial</thing>
+        <count>30</count>
+      </li>
+      <li>
+        <thing>Gun_BoltActionRifle</thing>
+      </li>
+      <li>
+        <thing>Gun_Revolver</thing>
+      </li>
+      <li>
+        <thing>MeleeWeapon_Knife</thing>
+        <stuff>Plasteel</stuff>
+      </li>
+      <li>
+        <thing>Apparel_FlakPants</thing>
+      </li>
+      <li>
+        <thing>Apparel_FlakVest</thing>
+      </li>
+      <li>
+        <thing>Apparel_AdvancedHelmet</thing>
+        <stuff>Plasteel</stuff>
+      </li>
+      <li>
+        <thing>Steel</thing>
+        <count>450</count>
+      </li>
+      <li>
+        <thing>WoodLog</thing>
+        <count>300</count>
+      </li>
+    </supplies>
+  </Multiplayer.Client.Factions.ColonyKitDef>
+</Defs>
