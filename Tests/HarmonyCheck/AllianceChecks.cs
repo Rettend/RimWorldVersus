@@ -583,12 +583,22 @@ internal static class AllianceChecks
         Expect(c, 50, 2);
         Console.WriteLine("ALLIES two- and three-member research floors, rejoin, techprint maximum");
 
+        void Help(object member, float progress, int prints) =>
+            AccessTools.Method(research, "Help").Invoke(null, [member, project, Activator.CreateInstance(type, [progress, prints])]);
         Values(b)[project] = 80f;
         Join(a, b, c);
         Expect(b, 80, 2);
-        if ((float)AccessTools.Field(research, "AllyShare").GetRawConstantValue() is not (> 0 and < 1))
-            throw new Exception("Ally research must never finish a project by itself");
-        Console.WriteLine("ALLIES research share keeps better own progress and never completes a project");
+        Help(b, 10, 3);
+        Help(c, 10, 0);
+        Help(c, 10, 0);
+        Help(a, 10, 0);
+        Expect(b, 85, 3);
+        Expect(c, 60, 2);
+        Expect(a, 100, 2);
+        Help(b, 100, 0);
+        Help(b, 100, 0);
+        Expect(b, MathF.BitDecrement(100f), 3);
+        Console.WriteLine("ALLIES research help adds up, never lowers and stops short of completion");
     }
 
     internal static void Items(Assembly game, Assembly mp)
