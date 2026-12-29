@@ -33,7 +33,7 @@ With the modpack, your moral guide can keep trying to convert your own colonists
 | **Storage and item counts** | Separate | Shared | Separate |
 | **Taking their items** | No | Yes | Yes, you can steal them |
 | **Workbenches** | Your own only | Shared | Your own only |
-| **Research** | Separate | Work counts for everyone | Separate |
+| **Research** | Separate | At least half of the best ally's progress | Separate |
 | **Zones on the map** | You can see theirs | You can see and work theirs | Hidden |
 | **Orders and areas** | Hidden | You can see theirs in their player color | Hidden |
 
@@ -87,9 +87,9 @@ You can change relations in **Factions**, which you open from the chat window, o
 
 ### Research
 
-- When you become allies, everyone is raised to at least half of the best progress in the group on every project. Nobody loses progress, and this never finishes a project by itself.
-- While you're allied, research work counts for everyone, and each colony can still pick its own project.
-- If a project is finished but you're missing something it needs, yours waits just short of done until you have it.
+- While you're allied, every project is always at least half as far as the best one in the group. This starts when you become allies and continues as anyone researches. Nobody loses progress.
+- Each colony picks its own projects and has to finish them itself. Researching different projects helps the group most.
+- Techprints count for everyone in the alliance.
 - You keep all research when you leave.
 
 ### When someone leaves
