@@ -163,6 +163,76 @@ internal static class ColonyChecks
 
             var gameComp = AccessTools.Field(state.GetType(), "gameComp").GetValue(state);
             Set(gameComp, "sharedFinds", true);
+            var history = (IList)AccessTools.Field(quests.GetType(), "allQuests").GetValue(quests);
+            var wimp = New("RimWorld.QuestScriptDef");
+            var deserter = New("RimWorld.QuestScriptDef");
+            Set(wimp, "defName", "Intro_Wimp");
+            Set(deserter, "defName", "Intro_Deserter");
+
+            bool Taken(object def) => (bool)Call("SharedIntroQuests", "Taken", def);
+            bool Blocked(object def) => (bool)Call("SharedIntroQuests", "BlocksOffer", def);
+
+            object Intro(object def, object owner, int id)
+            {
+                var intro = New("RimWorld.Quest");
+                Set(intro, "id", id);
+                Set(intro, "root", def);
+                Set(intro, "acceptanceTick", -1);
+                Set(intro, "acceptanceExpireTick", -1);
+                Init(intro, "parts");
+                Call("FactionExtensions", "RecordOwner", intro, owner);
+                history.Add(intro);
+                return intro;
+            }
+
+            var introA = Intro(wimp, a, 101);
+            var introB = Intro(deserter, b, 102);
+
+            if (Taken(wimp) || Taken(deserter))
+                throw new Exception("Unaccepted introduction claimed globally");
+
+            if (!Blocked(wimp) || Blocked(deserter))
+                throw new Exception("Introduction offer blocked the wrong colony");
+
+            Set(introA, "ended", true);
+            Set(introA, "endOutcome", Enum.Parse(game.GetType("RimWorld.QuestEndOutcome"), "InvalidPreAcceptance"));
+
+            if (Taken(wimp) || !Blocked(wimp))
+                throw new Exception("Lost introduction did not consume only its owner's opportunity");
+
+            Set(manager, "ofPlayer", b);
+            try
+            {
+                if (Blocked(wimp) || !Blocked(deserter))
+                    throw new Exception("Lost introduction blocked another colony");
+
+                Set(introB, "acceptanceTick", 123);
+                if (!Taken(deserter) || Taken(wimp))
+                    throw new Exception("Introduction claims are not independent");
+
+                Set(introB, "ended", true);
+                Set(introB, "endOutcome", Enum.Parse(game.GetType("RimWorld.QuestEndOutcome"), "Fail"));
+
+                if (!Taken(deserter))
+                    throw new Exception("Failed accepted introduction became available again");
+            }
+            finally
+            {
+                Set(manager, "ofPlayer", a);
+            }
+
+            if (!Blocked(deserter))
+                throw new Exception("Accepted introduction did not block another colony");
+
+            Set(gameComp, "sharedFinds", false);
+            if (Taken(deserter) || Blocked(deserter) || Blocked(wimp))
+                throw new Exception("Introduction restrictions remained active with sharing disabled");
+
+            Set(gameComp, "sharedFinds", true);
+            history.Remove(introA);
+            history.Remove(introB);
+
+            Console.WriteLine("COLONIES introduction ownership, independent claims, failure and option toggle");
             if ((bool)Call("ColonyGravEngine", "Foreign", engine) || !(bool)Call("ProtectBuildings", "Prefix", engine, a, null))
                 throw new Exception("Shared quest engine cannot be claimed by every colony");
             Set(engine, "factionInt", b);

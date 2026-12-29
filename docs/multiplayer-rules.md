@@ -99,6 +99,7 @@ Stored items go to whoever owns the storage. Other items stay with the colony th
 - The host chooses how many special finds there are, under Special finds in the host window:
   - **One per colony** (default): each colony gets its own quest for a grav engine. When someone joins, an extra anima tree and an ancient exostrider wreck appear on the map. They don't belong to anyone.
   - **One for everyone:** there's a single grav engine quest, and nothing extra appears when someone joins. The first colony to claim the engine owns it. If it's destroyed, a new quest can appear.
+  - With **One for everyone**, each colony can get an offer for Noble Wimp and The Deserter. Accepting either quest closes that offer for everyone else, including future arrivals. If an offer expires, only that colony loses its chance.
 - A gravship can't launch from a shared map unless there's a grav anchor, because launching would remove the map for everyone.
 - Each gravship uses only its own colony's fuel tanks, thrusters and other parts, even next to an ally's ship.
 - If there are several gravships, only one can travel at a time. The next one can launch after it has landed.

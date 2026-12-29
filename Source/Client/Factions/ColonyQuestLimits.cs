@@ -132,7 +132,7 @@ internal static class ColonyQuestLimits
         {
             var props = comp.Props;
             int now = Find.TickManager.TicksGame;
-            if (Age(now) / 1000 < props.fireAfterDaysPassed * 60) return false;
+            if (Age(now) / 1000 < props.fireAfterDaysPassed * 60 || SharedIntroQuests.Taken(quest)) return false;
             foreach (var existing in Find.QuestManager.QuestsListForReading)
                 if (Blocks(existing, quest, now, Find.Storyteller.storytellerComps) && Mine(existing)) return false;
 
