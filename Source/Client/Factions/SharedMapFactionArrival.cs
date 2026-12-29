@@ -16,7 +16,7 @@ public static class SharedMapFactionArrival
     static readonly HashSet<Type> SupportedParts = new()
     {
         typeof(ScenPart_PlayerFaction), typeof(ScenPart_PlanetLayer), typeof(ScenPart_PlanetLayerFixed),
-        typeof(ScenPart_ConfigPage_ConfigureStartingPawns), typeof(ScenPart_PlayerPawnsArriveMethod),
+        typeof(ScenPart_ConfigPage_ConfigureStartingPawns), typeof(ScenPart_ColonyKit), typeof(ScenPart_PlayerPawnsArriveMethod),
         typeof(ScenPart_ForcedHediff), typeof(ScenPart_NoPossessions), typeof(ScenPart_StartingThing_Defined),
         typeof(ScenPart_StartingAnimal), typeof(ScenPart_ScatterThingsNearPlayerStart),
         typeof(ScenPart_ScatterThingsAnywhere), typeof(ScenPart_StartingResearch), typeof(ScenPart_GameStartDialog)
@@ -77,12 +77,23 @@ public static class SharedMapFactionArrival
 
         var scenario = creation == null ? data?.scenarioDef?.scenario : Find.Scenario;
         var founder = creation?.Owner ?? new ColonyOwner(creatorName, 0);
-        if (data == null || scenario?.playerFaction?.factionDef == null || !ValidSettings(data, founder) ||
+        if (data == null || scenario?.playerFaction?.factionDef == null ||
             !PlayerRelations.ValidChoices(relations) ||
             data.generateMap != (map == null) || !data.startingTile.Valid ||
             data.startingTile.layerId >= 0 && !Find.WorldGrid.PlanetLayers.ContainsKey(data.startingTile.layerId) ||
             !Find.WorldGrid.InBounds(data.startingTile) || map != null && data.startingTile != map.Tile ||
             creation != null && (data.scenarioDef != null || data.startingPossessions?.Count > 0))
+        {
+            Reject("MpVersusFactionSetupFailed".Translate());
+            return;
+        }
+
+        var validated = ValidatePawns(pawnDraft, scenario);
+        if (validated == null) return;
+        var name = validated.SelectSingleNode("/root/root/@kit")?.Value;
+        var kit = name == null ? null : DefDatabase<ColonyKitDef>.GetNamedSilentFail(name);
+        if ((ColonyKits.Supported(scenario) ? kit == null : name != null) || !ValidSettings(data, founder, kit) ||
+            kit is { Open: false } && validated.SelectSingleNode("/root/root/xenotypes/li | /root/root/pawns/li/abilities/abilities/*") != null)
         {
             Reject("MpVersusFactionSetupFailed".Translate());
             return;
@@ -96,13 +107,12 @@ public static class SharedMapFactionArrival
                 Reject("MpVersusFactionSetupFailed".Translate());
                 return;
             }
-            if (ValidatePawns(pawnDraft, scenario) is { } xml)
-                FactionCreator.QueueNewMap(creation, data, xml, relations);
+            FactionCreator.QueueNewMap(creation, data, validated, relations, kit);
             return;
         }
 
         string reason = UnavailableReason(map, creatorName, creation?.Owner.SteamId ?? 0) ?? UnsupportedScenarioReason(scenario);
-        if (reason == null && !KitFits(scenario))
+        if (reason == null && !KitFits(scenario, kit))
             reason = "MpVersusUnsupportedStartingSupplies".Translate();
         if (reason != null)
         {
@@ -110,9 +120,6 @@ public static class SharedMapFactionArrival
             return;
         }
 
-        var validated = ValidatePawns(pawnDraft, scenario);
-        if (validated == null)
-            return;
         if (!TryFindArrival(map, out var center, out var cells))
         {
             Reject("MpVersusNoSafeColonySpace".Translate());
@@ -141,6 +148,7 @@ public static class SharedMapFactionArrival
             finally { map.PopFaction(); }
             foreach (var pawn in draft.pawns)
                 rollback.Track(pawn);
+            KitPawns.Validate(kit, draft.pawns);
             // The issuing spectator has no colony ideology. Use the same real
             // colony context as the draft import for the factory's fallback;
             // otherwise a Core-only start tries to convert the imported pawns
@@ -149,7 +157,7 @@ public static class SharedMapFactionArrival
             try
             {
                 faction = FactionCreator.NewFactionWithIdeo(data.factionName, data.factionColor,
-                    scenario.playerFaction.factionDef, data.chooseIdeoInfo ?? new IdeologyData());
+                    scenario.playerFaction.factionDef, data.chooseIdeoInfo ?? new IdeologyData(), kit);
             }
             finally
             {
@@ -323,8 +331,10 @@ public static class SharedMapFactionArrival
 
     internal static void PreparePawns(List<Pawn> pawns, Faction faction)
     {
-        foreach (var pawn in pawns)
+        var kit = ColonyKits.Of(faction);
+        for (int i = 0; i < pawns.Count; i++)
         {
+            var pawn = pawns[i];
             pawn.SetFactionDirect(faction);
             pawn.ideo.SetIdeo(faction.ideos.PrimaryIdeo);
             PawnComponentsUtility.AddAndRemoveDynamicComponents(pawn);
@@ -332,8 +342,18 @@ public static class SharedMapFactionArrival
             pawn.drugs.CurrentPolicy = Current.Game.drugPolicyDatabase.DefaultDrugPolicy();
             pawn.foodRestriction.CurrentFoodPolicy = Current.Game.foodRestrictionDatabase.DefaultFoodRestriction();
             pawn.needs.AddOrRemoveNeedsAsAppropriate();
-            PawnApparelGenerator.GenerateStartingApparelFor(pawn, new PawnGenerationRequest(
-                pawn.kindDef, faction, PawnGenerationContext.PlayerStarter, Find.GameInitData.startingTile));
+            if (kit is { Open: false })
+            {
+                KitPawns.Dress(pawn, kit.founders[i]);
+                // Generate fresh ability and verb IDs in simulation.
+                foreach (var gene in pawn.genes.GenesListForReading)
+                    if (gene.def.abilities != null)
+                        foreach (var ability in gene.def.abilities)
+                            pawn.abilities.GainAbility(ability);
+            }
+            else
+                PawnApparelGenerator.GenerateStartingApparelFor(pawn, new PawnGenerationRequest(
+                    pawn.kindDef, faction, PawnGenerationContext.PlayerStarter, Find.GameInitData.startingTile));
             pawn.workSettings.DisableAll();
         }
         // Same initial work policy as GameInitData.PrepForMapGen, without
@@ -377,7 +397,7 @@ public static class SharedMapFactionArrival
         return true;
     }
 
-    static bool ValidSettings(FactionCreationData data, ColonyOwner founder)
+    static bool ValidSettings(FactionCreationData data, ColonyOwner founder, ColonyKitDef kit)
     {
         if (string.IsNullOrWhiteSpace(data.factionName) || data.factionName.Length > 40 ||
             data.factionName.Any(char.IsControl) || ColonyOwnership.Instance.NameTaken(data.factionName, founder))
@@ -388,7 +408,7 @@ public static class SharedMapFactionArrival
         var info = data.chooseIdeoInfo;
         if (info == null)
             return false;
-        if (!ModsConfig.IdeologyActive || Find.IdeoManager.classicMode)
+        if (kit is { Open: false } || !ModsConfig.IdeologyActive || Find.IdeoManager.classicMode)
             return info.SelectedIdeo == null;
         return info.SelectedIdeo?.memes != null && info.SelectedStyles is { Count: > 0 and <= 3 } &&
             !info.SelectedStyles.Any(s => s?.fixedIdeoOnly == true) &&
@@ -397,12 +417,25 @@ public static class SharedMapFactionArrival
                 IdeoUtility.IsMemeAllowedFor(info.SelectedStructure, Find.Scenario.playerFaction.factionDef));
     }
 
-    static bool KitFits(Scenario scenario)
+    static bool KitFits(Scenario scenario, ColonyKitDef kit)
     {
         long count = 3;
         foreach (var part in scenario.AllParts)
         {
-            if (part is ScenPart_StartingThing_Defined || part is ScenPart_ScatterThingsNearPlayerStart)
+            if (part is ScenPart_ColonyKit)
+            {
+                if (kit == null || kit.animals.Any(a => a.kind == null)) return false;
+                count += kit.animals.Count;
+                foreach (var item in kit.supplies)
+                {
+                    if (item.thing == null || item.count <= 0 || item.thing.stackLimit <= 0 ||
+                        item.thing.MadeFromStuff && item.stuff?.stuffProps?.CanMake(item.thing) != true ||
+                        item.thing.category == ThingCategory.Building && !item.thing.Minifiable)
+                        return false;
+                    count += ((long)item.count + item.thing.stackLimit - 1) / item.thing.stackLimit;
+                }
+            }
+            else if (part is ScenPart_StartingThing_Defined || part is ScenPart_ScatterThingsNearPlayerStart)
             {
                 var things = (ScenPart_ThingCount)part;
                 if (things.thingDef == null || things.count <= 0 || things.thingDef.stackLimit <= 0 ||

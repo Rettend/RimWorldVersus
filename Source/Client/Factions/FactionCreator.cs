@@ -91,7 +91,7 @@ public static class FactionCreator
         }, "GeneratingMap", doAsynchronously: true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
     }
 
-    internal static void QueueNewMap(ColonyCreation creation, FactionCreationData data, System.Xml.XmlDocument xml, int[] relations)
+    internal static void QueueNewMap(ColonyCreation creation, FactionCreationData data, System.Xml.XmlDocument xml, int[] relations, ColonyKitDef kit)
     {
         bool issuer = TickPatch.currentExecutingCmdIssuedBySelf;
         var session = Multiplayer.session;
@@ -118,7 +118,8 @@ public static class FactionCreator
                     draft = SharedMapPawnDraft.Import(xml);
                     pawns = draft.pawns;
                     foreach (var pawn in pawns) rollback.Track(pawn);
-                    faction = NewFactionWithIdeo(data.factionName, data.factionColor, scenario.playerFaction.factionDef, data.chooseIdeoInfo);
+                    KitPawns.Validate(kit, pawns);
+                    faction = NewFactionWithIdeo(data.factionName, data.factionColor, scenario.playerFaction.factionDef, data.chooseIdeoInfo, kit);
                 }
                 finally { FactionExtensions.PopFaction(); }
 
@@ -278,7 +279,7 @@ public static class FactionCreator
 
         // TODO #587: There may be other only visual ScenParts (e.g., ScenPart_GameStartDialog) that only need to
         // be executed by the local client (the issuer/creator of the new faction).
-        PostGameStart(scenario, new HashSet<Type>() { typeof(ScenPart_StartingResearch) });
+        PostGameStart(scenario, new HashSet<Type>() { typeof(ScenPart_StartingResearch), typeof(ScenPart_ColonyKit) });
 
         // Initialize anomaly. Since the Anomaly comp is currently shared by all players,
         // we need to ensure that any new factions have access to anomaly research if
@@ -327,7 +328,7 @@ public static class FactionCreator
         }
     }
 
-    internal static Faction NewFactionWithIdeo(string name, Color color, FactionDef def, IdeologyData chooseIdeoInfo)
+    internal static Faction NewFactionWithIdeo(string name, Color color, FactionDef def, IdeologyData chooseIdeoInfo, ColonyKitDef kit = null)
     {
         var faction = new Faction
         {
@@ -340,7 +341,9 @@ public static class FactionCreator
 
         faction.ideos = new FactionIdeosTracker(faction);
 
-        if (!ModsConfig.IdeologyActive || Find.IdeoManager.classicMode || chooseIdeoInfo.SelectedIdeo == null)
+        if (kit is { Open: false })
+            ColonyKits.AssignIdeology(faction, kit);
+        else if (!ModsConfig.IdeologyActive || Find.IdeoManager.classicMode || chooseIdeoInfo.SelectedIdeo == null)
         {
             faction.ideos.SetPrimary(Faction.OfPlayer.ideos.PrimaryIdeo);
         }
@@ -355,6 +358,7 @@ public static class FactionCreator
             faction.TryMakeInitialRelationsWith(other);
 
         Find.FactionManager.Add(faction);
+        ColonyKits.Set(faction, kit);
 
         var newWorldFactionData = FactionWorldData.New(faction.loadID);
         Multiplayer.WorldComp.factionData[faction.loadID] = newWorldFactionData;

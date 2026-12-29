@@ -15,6 +15,12 @@ static class PawnDraftXml
                 list.RemoveAll();
     }
 
+    internal static void RemovePreviewAbilities(XmlDocument doc)
+    {
+        foreach (XmlNode list in doc.SelectNodes("/root/root/pawns/li/abilities/abilities")!)
+            list.RemoveAll();
+    }
+
     internal static void ValidateSkills(XmlNode pawn, IEnumerable<string> definitions)
     {
         var missing = new HashSet<string>(definitions, StringComparer.Ordinal);

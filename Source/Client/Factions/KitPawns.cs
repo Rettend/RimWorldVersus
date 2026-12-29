@@ -89,6 +89,21 @@ static class KitPawns
         }
     }
 
+    static bool Healthy(Pawn pawn, KitFounder role)
+    {
+        var conditions = pawn.health.hediffSet.hediffs;
+        Hediff implant = null;
+        if (role.implant is { } recipe)
+        {
+            implant = conditions.Find(h => h.def == recipe.addsHediff &&
+                MedicalRecipesUtility.GetFixedPartsToApplyOn(recipe, pawn).Contains(h.Part));
+            if (implant == null) return false;
+        }
+        // Added hands replace the fingers on that hand.
+        return conditions.All(h => h == implant || h is Hediff_ChemicalDependency { LinkedGene: not null } ||
+            implant is Hediff_AddedPart && h is Hediff_MissingPart && h.Part?.parent == implant.Part);
+    }
+
     internal static void Validate(ColonyKitDef kit, List<Pawn> pawns)
     {
         if (kit is not { Open: false }) return;
@@ -107,8 +122,7 @@ static class KitPawns
                 !KitRules.SameGenes(endogenes, inherited) || !pawn.DevelopmentalStage.Adult() ||
                 !role.skills.All(s => s.PawnSatisfies(pawn)) || pawn.skills.GetSkill(role.skills[0].skill).passion == Passion.None ||
                 MeditationFocusTypeAvailabilityCache.PawnCanUse(pawn, MeditationFocusDefOf.Natural) != role.tribalChildhood ||
-                role.implant is { } recipe && !pawn.health.hediffSet.hediffs.Any(h => h.def == recipe.addsHediff &&
-                    MedicalRecipesUtility.GetFixedPartsToApplyOn(recipe, pawn).Contains(h.Part)))
+                !Healthy(pawn, role))
                 throw new InvalidOperationException($"Starting pawn does not match {role.label}.");
         }
     }

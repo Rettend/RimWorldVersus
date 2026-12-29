@@ -49,7 +49,7 @@ public class SharedMapPawnDraft : IExposable
             }
     }
 
-    public static byte[] Export(List<Pawn> selectedPawns)
+    public static byte[] Export(List<Pawn> selectedPawns, ColonyKitDef kit = null)
     {
         if (selectedPawns.Count is < 1 or > 10 || selectedPawns.Any(p => p == null || p.Spawned || p.thingIDNumber >= 0))
             throw new InvalidOperationException("Select the starting colonists.");
@@ -70,8 +70,11 @@ public class SharedMapPawnDraft : IExposable
             root.Attributes.Append((XmlAttribute)doc.ImportNode(attribute, true));
         foreach (XmlNode child in fragment.DocumentElement.ChildNodes)
             root.AppendChild(doc.ImportNode(child, true));
+        if (kit != null) ((XmlElement)root).SetAttribute("kit", kit.defName);
         var faction = Find.FactionManager.AllFactions.First(f => f.IsPlayer && f != Multiplayer.WorldComp.spectatorFaction);
         PawnDraftXml.RemoveGear(doc);
+        if (kit is { Open: false })
+            PawnDraftXml.RemovePreviewAbilities(doc);
         NormalizeTemporaryReferences(doc, faction.GetUniqueLoadID(), faction.ideos.PrimaryIdeo.GetUniqueLoadID());
         return Compress(ScribeUtil.XmlToByteArray(doc.DocumentElement));
     }

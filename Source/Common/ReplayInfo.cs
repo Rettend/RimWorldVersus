@@ -49,7 +49,7 @@ public class ReplayInfo
     {
         if (xml == null) throw new InvalidDataException(Incompatible);
         var info = Read(xml);
-        // 17010 adds RenameOwner without changing any existing saved commands.
+        // 17010 added RenameOwner. 17011 adds an optional kit name inside the pawn draft.
         if (info.protocol is < 17009 or > MpVersion.Protocol) throw new InvalidDataException(Incompatible);
         return info;
     }

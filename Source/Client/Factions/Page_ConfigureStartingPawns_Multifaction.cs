@@ -102,7 +102,12 @@ namespace Multiplayer.Client.Factions
             var originalPolicies = policies.ToArray();
             var xenotypes = game.customXenotypeDatabase?.customXenotypes;
             var originalXenotypes = xenotypes?.ToArray();
-            try { _scenario.PostIdeoChosen(); }
+            try
+            {
+                if (KitPawns.CurrentKit is { } kit)
+                    ColonyKits.AssignIdeology(_temporaryFactionForPawnCreation, kit);
+                _scenario.PostIdeoChosen();
+            }
             finally
             {
                 policies.Clear();

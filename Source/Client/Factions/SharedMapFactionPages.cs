@@ -67,11 +67,12 @@ static class SharedMapFactionPages
         bool restored = false;
         bool restorePending = false;
         int drawDepth = 0;
-        var init = Current.Game.InitData = new GameInitData
+        var init = new ColonyPreview
         {
             startedFromEntry = true,
             gameToLoad = FactionCreator.preventSpecialCalculationPathInGenTicksTicksAbs
         };
+        Current.Game.InitData = init;
         SharedMapPawnPage pawnPage = null;
         var pages = new List<Page>();
         void Restore()
@@ -138,12 +139,27 @@ static class SharedMapFactionPages
         }
         SharedMapSetupLock.cleanup = Restore;
 
+        SharedMapKitPage picker = null;
+        if (ColonyKits.Supported(Find.Scenario))
+        {
+            picker = new SharedMapKitPage
+            {
+                draw = Draw, cancel = Restore, pickedBy = ColonyOwnership.Instance.PickedBy
+            };
+            pages.Add(picker);
+        }
         SharedMapIdeoPage ideo = null;
         if (ModsConfig.IdeologyActive && !Find.IdeoManager.classicMode)
         {
             ideo = new SharedMapIdeoPage { cancel = Restore, draw = Draw };
             pages.Add(ideo);
         }
+        if (picker != null)
+            picker.chosen = kit =>
+            {
+                init.kit = kit;
+                ColonyKitPages.Link(picker, ideo, pawnPage, kit);
+            };
         pages.Add(pawnPage = new SharedMapPawnPage
         {
             cancel = Restore,
@@ -160,7 +176,7 @@ static class SharedMapFactionPages
                         factionColor = color,
                         startingTile = tile,
                         setupNextMapFromTickZero = fromTickZero,
-                        chooseIdeoInfo = ideo?.GetIdeologyData() ?? new IdeologyData(),
+                        chooseIdeoInfo = init.kit is { Open: false } ? new IdeologyData() : ideo?.GetIdeologyData() ?? new IdeologyData(),
                         generateMap = map == null,
                         startingPossessions = new List<ThingDefCount>()
                     };
@@ -186,6 +202,34 @@ static class SharedMapFactionPages
         {
             Restore();
             throw;
+        }
+    }
+
+    sealed class SharedMapKitPage : Page_ColonyKit
+    {
+        public Action cancel;
+        public Action<Action> draw;
+        bool navigating;
+
+        public override void DoWindowContents(Rect rect) => draw(() => base.DoWindowContents(rect));
+
+        public override void DoNext()
+        {
+            navigating = true;
+            try { base.DoNext(); }
+            catch (Exception exception)
+            {
+                cancel();
+                Log.Error($"Could not open colony setup: {exception}");
+                Messages.Message("MpVersusColonistSetupCancelled".Translate(), MessageTypeDefOf.RejectInput, false);
+            }
+        }
+
+        public override void PostClose()
+        {
+            base.PostClose();
+            if (!navigating) cancel();
+            navigating = false;
         }
     }
 
@@ -261,7 +305,7 @@ static class SharedMapFactionPages
             {
                 var init = Current.Game.InitData;
                 var selected = init.startingAndOptionalPawns.Take(init.startingPawnCount).ToList();
-                draft = SharedMapPawnDraft.Export(selected);
+                draft = SharedMapPawnDraft.Export(selected, (init as ColonyPreview)?.kit);
             }
             catch (Exception exception)
             {
