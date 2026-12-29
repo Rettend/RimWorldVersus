@@ -9,12 +9,19 @@ $config = "$root\Profile\Config"
 $steam = "$root\Steam"
 $cache = "$steam\steamapps\workshop\content\294100"
 $mark = "$root\.versus-install"
+function Test-Ideology($dir) {
+    $dlc = "$dir\Data\Ideology"
+    return [IO.File]::Exists("$dlc\About\About.xml") -and [IO.File]::Exists("$dlc\Assets.zip") -and [IO.Directory]::Exists("$dlc\Defs")
+}
 function Check-Game($dir) {
     if (![IO.File]::Exists("$dir\Version.txt")) { throw "No Version.txt in $dir. Choose the folder containing RimWorld.exe." }
     $version = [IO.File]::ReadAllText("$dir\Version.txt").Trim()
     if ($version -notmatch '^1\.7\.5028(?:\.1140)?(?:\s|$)') { throw "Found $version. You need RimWorld 1.7.5028." }
     foreach ($item in 'RimWorld.exe','RimWorld.dll','Assembly-CSharp.dll','Assets.zip') {
         if (![IO.File]::Exists("$dir\$item")) { throw "Missing $item in $dir. Repair or reinstall RimWorld 1.7.5028 for 64-bit Windows." }
+    }
+    if (!(Test-Ideology $dir)) {
+        throw "Ideology is missing from $dir. Install Ideology in the original RimWorld game through GOG or Steam first, then run Setup again."
     }
     foreach ($dlc in 'Core','Royalty','Biotech','Odyssey') {
         if (![IO.File]::Exists("$dir\Data\$dlc\About\About.xml")) { throw "Missing $dlc. Install it in $dir\Data and try again." }
@@ -35,10 +42,13 @@ function Find-Game {
             }
         }
     }
+    $missing = $null
     foreach ($folder in $folders) {
         if (!$folder) { continue }
-        try { Check-Game $folder; return (Get-Item -LiteralPath $folder).FullName } catch { }
+        try { Check-Game $folder; return (Get-Item -LiteralPath $folder).FullName }
+        catch { if ([IO.File]::Exists("$folder\RimWorld.exe") -and !(Test-Ideology $folder)) { $missing = $_ } }
     }
+    if ($missing) { throw $missing }
 }
 function Copy-Tree($from,$to,$options) {
     & robocopy.exe $from $to /E /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP @options
@@ -57,7 +67,9 @@ if (Test-Path -LiteralPath $root) {
     if (![IO.File]::Exists($mark) -or [IO.File]::ReadAllText($mark) -ne $root) { throw "This folder already exists: $root. Choose another folder with -HomeFolder." }
     Check-Links $root
 }
-if (![IO.File]::Exists("$root\game.ready")) {
+$ready = [IO.File]::Exists("$root\game.ready")
+$copyGame = !$ready -or !(Test-Ideology $game) -or [IO.File]::ReadAllText("$root\game.ready") -eq 'adding-ideology'
+if ($copyGame) {
     if (!$GameFolder) {
         $GameFolder = Find-Game
         if ($GameFolder) { Write-Host "Found RimWorld in $GameFolder" }
@@ -69,19 +81,26 @@ if (![IO.File]::Exists("$root\game.ready")) {
         Check-Game $GameFolder
     }
     if ($root.StartsWith($GameFolder,[StringComparison]::OrdinalIgnoreCase)) { throw 'Choose the original game folder.' }
+    if ($ready) {
+        Write-Host 'Adding Ideology to the Versus game copy...'
+        [IO.File]::WriteAllText("$root\game.ready",'adding-ideology')
+        Copy-Tree "$GameFolder\Data\Ideology" "$game\Data\Ideology" @()
+    }
+}
+if (!$ready) {
     Make $root
     [IO.File]::WriteAllText($mark,$root)
-    Write-Host 'Copying RimWorld and the three expansions...'
+    Write-Host 'Copying RimWorld and the four expansions...'
     Make $game
     Get-ChildItem -LiteralPath $GameFolder -File | Where-Object { $_.Name -notmatch '^(unins|goggame|RimBridge)|\.(lnk|cmd|bat|ps1)$' } |
         Copy-Item -Destination $game -Force
-    foreach ($part in 'vulkan','Data\Core','Data\Royalty','Data\Biotech','Data\Odyssey') {
+    foreach ($part in 'vulkan','Data\Core','Data\Royalty','Data\Ideology','Data\Biotech','Data\Odyssey') {
         if ([IO.Directory]::Exists("$GameFolder\$part")) { Copy-Tree "$GameFolder\$part" "$game\$part" @() }
     }
     Check-Game $game
-    [IO.File]::WriteAllText("$root\game.ready",'ok')
 }
 Check-Game $game
+if ($copyGame) { [IO.File]::WriteAllText("$root\game.ready",'ok') }
 if (![IO.File]::Exists("$config\Mod_Versus_Multiplayer.xml")) {
     while ($true) {
         if (!$PSBoundParameters.ContainsKey('HostAddress')) {

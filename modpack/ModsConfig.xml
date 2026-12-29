@@ -5,6 +5,7 @@
     <li>brrainz.harmony</li>
     <li>ludeon.rimworld</li>
     <li>ludeon.rimworld.royalty</li>
+    <li>ludeon.rimworld.ideology</li>
     <li>ludeon.rimworld.biotech</li>
     <li>ludeon.rimworld.odyssey</li>
     <li>m00nl1ght.geologicallandforms</li>
@@ -134,6 +135,7 @@
   </activeMods>
   <knownExpansions>
     <li>ludeon.rimworld.royalty</li>
+    <li>ludeon.rimworld.ideology</li>
     <li>ludeon.rimworld.biotech</li>
     <li>ludeon.rimworld.odyssey</li>
   </knownExpansions>
