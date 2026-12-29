@@ -19,7 +19,7 @@ internal sealed class KitPortrait(ColonyKitDef kit) : IDisposable
         var pawn = new Pawn
         {
             def = ThingDefOf.Human, kindDef = PawnKindDefOf.Colonist, gender = kit.portraitGender,
-            thingIDNumber = -1000000 - kit.order, Name = new NameSingle(founder.label)
+            thingIDNumber = -1000000 - kit.order, nameInt = new NameSingle(founder.label)
         };
         pawn.ageTracker = new Pawn_AgeTracker(pawn)
         {
