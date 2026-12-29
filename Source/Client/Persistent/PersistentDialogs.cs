@@ -183,6 +183,7 @@ namespace Multiplayer.Client
                 ThingOwnerUtility.GetAnyParent<Caravan>(d.Thing) == caravan)));
 
         internal bool Meeting => trader != null;
+        internal Caravan MeetingTrader => trader;
         internal bool Trading => trader != null && Multiplayer.WorldComp.trading.Any(t => t.trader == trader);
 
         internal void Expire()
