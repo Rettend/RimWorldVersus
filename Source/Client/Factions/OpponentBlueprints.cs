@@ -13,7 +13,8 @@ namespace Multiplayer.Client;
 static class OpponentBlueprints
 {
     internal static bool IsOpponent(Thing thing, Faction faction) =>
-        thing is Blueprint && thing.Faction != null && thing.Faction != faction;
+        thing is Blueprint or Frame && thing.Faction != null && thing.Faction != faction &&
+        !Factions.BuildingAccess.Shared(thing, faction);
 
     internal static bool IsReadOnlyInInterface(Thing thing) =>
         Multiplayer.InInterface && IsOpponent(thing, Multiplayer.RealPlayerFaction);
@@ -30,6 +31,7 @@ static class OpponentBlueprints
 
         var source = designator.MiniToInstallOrBuildingToReinstall;
         return source != null && (Factions.ColonyGravEngine.Foreign(source) ||
+            source is Building && Factions.ColonyProperty.BuildingProtected(source, Faction.OfPlayer) ||
             IsReadOnlyForCurrentFaction(InstallBlueprintUtility.ExistingBlueprintFor(source)));
     }
 
@@ -65,7 +67,6 @@ static class OpponentBlueprintDesignatorAcceptancePatch
     static IEnumerable<MethodBase> TargetMethods()
     {
         yield return AccessTools.Method(typeof(Designator_Cancel), nameof(Designator.CanDesignateThing));
-        yield return AccessTools.Method(typeof(Designator_Claim), nameof(Designator.CanDesignateThing));
         yield return AccessTools.Method(typeof(Designator_Forbid), nameof(Designator.CanDesignateThing));
         yield return AccessTools.Method(typeof(Designator_Unforbid), nameof(Designator.CanDesignateThing));
     }
@@ -73,6 +74,16 @@ static class OpponentBlueprintDesignatorAcceptancePatch
     static void Postfix(Thing t, ref AcceptanceReport __result)
     {
         if (OpponentBlueprints.IsReadOnlyForCurrentFaction(t))
+            __result = false;
+    }
+}
+
+[HarmonyPatch(typeof(Designator_Claim), nameof(Designator.CanDesignateThing))]
+static class OpponentBlueprintClaim
+{
+    static void Postfix(Thing t, ref AcceptanceReport __result)
+    {
+        if (Multiplayer.Client != null && t is Blueprint or Frame && t.Faction != null && t.Faction != Faction.OfPlayer)
             __result = false;
     }
 }
@@ -86,7 +97,6 @@ static class OpponentBlueprintDesignatorEditPatch
     static IEnumerable<MethodBase> TargetMethods()
     {
         yield return AccessTools.Method(typeof(Designator_Cancel), nameof(Designator.DesignateThing));
-        yield return AccessTools.Method(typeof(Designator_Claim), nameof(Designator.DesignateThing));
         yield return AccessTools.Method(typeof(Designator_Forbid), nameof(Designator.DesignateThing));
         yield return AccessTools.Method(typeof(Designator_Unforbid), nameof(Designator.DesignateThing));
     }
@@ -152,29 +162,4 @@ static class OpponentBlueprintSelectedEditsPatch
         if (filtered != 1)
             throw new InvalidOperationException($"Expected one selected-object loop, found {filtered}.");
     }
-}
-
-// Only change the condition that draws the X. The faction's forbidden state and
-// all construction/hauling checks remain untouched, including the owner's X.
-[HarmonyPatch(typeof(CompForbiddable), nameof(CompForbiddable.UpdateOverlayHandle))]
-static class OpponentBlueprintForbiddenOverlayPatch
-{
-    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-    {
-        var forbidden = AccessTools.Field(typeof(CompForbiddable), nameof(CompForbiddable.forbiddenInt));
-        var showOverlay = AccessTools.Method(typeof(OpponentBlueprintForbiddenOverlayPatch), nameof(ShowOverlay));
-
-        foreach (var instruction in instructions)
-        {
-            yield return instruction;
-            if (instruction.LoadsField(forbidden))
-            {
-                yield return new CodeInstruction(OpCodes.Ldarg_0);
-                yield return new CodeInstruction(OpCodes.Call, showOverlay);
-            }
-        }
-    }
-
-    static bool ShowOverlay(bool forbidden, CompForbiddable comp) =>
-        forbidden && !(Multiplayer.Client != null && OpponentBlueprints.IsOpponent(comp.parent, Multiplayer.RealPlayerFaction));
 }

@@ -29,7 +29,7 @@ internal sealed class BuildingLayer
         {
             if (gizmo is Command_Toggle button)
             {
-                if (comp.parent.Faction != Multiplayer.RealPlayerFaction) continue;
+                if (!BuildingAccess.Editable(comp.parent, Multiplayer.RealPlayerFaction)) continue;
                 button.toggleAction = () => send(comp.parent, !button.isActive());
             }
             yield return gizmo;
@@ -39,7 +39,7 @@ internal sealed class BuildingLayer
     internal void Set(ThingWithComps building, bool value)
     {
         var actor = TickPatch.currentExecutingCmdFaction;
-        if (!PlayerRelations.Player(actor) || building?.Spawned != true || building.Faction != actor) return;
+        if (!PlayerRelations.Player(actor) || building?.Spawned != true || !BuildingAccess.Editable(building, actor)) return;
         foreach (var comp in building.AllComps)
             if (toggle.DeclaringType.IsInstanceOfType(comp))
             {

@@ -33,7 +33,7 @@ static class AlliedItems
     {
         var comp = map.MpComp();
         if (allowed && NeutralItems.Owner(thing, Faction.OfPlayer) != null) return false;
-        var actor = comp.GetCurrentCustomFactionData();
+        var actor = comp.GetCustomFactionData(GetForbidPatch.ForbidOwner(thing, Faction.OfPlayer));
         if (!PlayerRelations.Active || thing.def.category != ThingCategory.Item)
             return actor.SetAllowed(thing, allowed);
 

@@ -106,10 +106,10 @@ internal static partial class MintMenus
             or GearWindow or StockPicker;
 
     private static bool Table() => SinglePlayer() ||
-        Find.Selector.SingleSelectedThing is Building_WorkTable { Spawned: true } table && table.Faction == Faction.OfPlayer;
+        Find.Selector.SingleSelectedThing is Building_WorkTable { Spawned: true } table && NiceBills.Own(table, Faction.OfPlayer);
 
     private static bool OneTable(HashSet<Building> __1) => SinglePlayer() ||
-        __1 is { Count: 1 } && __1.First() is Building_WorkTable { Spawned: true } table && table.Faction == Faction.OfPlayer;
+        __1 is { Count: 1 } && __1.First() is Building_WorkTable { Spawned: true } table && NiceBills.Own(table, Faction.OfPlayer);
 
     private static bool SizeTab(InspectTabBase __0) => SinglePlayer() || __0 is not ITab_Pawn_Health tab ||
         tab.PawnForHealth is { Spawned: true, Dead: false } pawn && Patient(pawn, tab.SelThing) && tab.ShouldAllowOperations();
@@ -127,7 +127,7 @@ internal static partial class MintMenus
             Zone_Growing { zoneManager: { } zones } zone => zones.map?.MpComp() is { } comp &&
                 zones.AllZones.Contains(zone) && (comp.factionData.TryGetValue(actor.loadID, out var data) &&
                     data.zoneManager == zones || PlayerRelations.Active && PlayerRelations.Allied(actor, ColonyMapView.Owner(zone))),
-            Building { Spawned: true } building => building.Faction == actor,
+            Building { Spawned: true } building => BuildingAccess.Editable(building, actor),
             _ => false
         };
         return owned && PlantUtility.CanSowOnGrower(__1, __0) && Command_SetPlantToGrow.IsPlantAvailable(__1, __0.Map);

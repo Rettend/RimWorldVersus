@@ -25,7 +25,7 @@ static class OwnedDesignations
         if (thing.def.category == ThingCategory.Item) return NeutralItems.Owner(thing, actor) == null;
         var target = thing is Corpse corpse ? corpse.InnerPawn : thing.GetInnerIfMinified();
         var owner = CommandTarget.Owner(target);
-        return owner == actor || !PlayerRelations.Participating(owner);
+        return owner == actor || !PlayerRelations.Participating(owner) || BuildingAccess.Shared(target, actor);
     }
 
     static IEnumerable<MethodBase> TargetMethods()

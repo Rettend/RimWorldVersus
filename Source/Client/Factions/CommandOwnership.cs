@@ -20,7 +20,7 @@ static class CommandOwnership
         typeof(CaravanShuttleUtility), typeof(WorldSelector), typeof(SettlementUtility), typeof(SettleInEmptyTileUtility),
         typeof(CancelDialogSplitCaravanCtor), typeof(DialogFormCaravanCtorPatch), typeof(FoodUtility),
         typeof(PawnColumnWorker_Designator), typeof(PawnColumnWorker_FollowDrafted), typeof(PawnColumnWorker_FollowFieldwork),
-        typeof(PawnColumnWorker_Sterilize), typeof(MechanitorUtility), typeof(PawnBanishUtility), typeof(InstallBlueprintUtility)
+        typeof(PawnColumnWorker_Sterilize), typeof(MechanitorUtility), typeof(PawnBanishUtility)
     ];
 
     static bool OwnsCaptive(Pawn pawn, Faction actor) =>
@@ -28,7 +28,7 @@ static class CommandOwnership
 
     static bool OwnsStack(BillStack stack, Faction actor) => stack?.billGiver switch
     {
-        Building building => building.Spawned && building.Faction == actor && PlayerRelations.Player(actor),
+        Building building => BuildingAccess.Bills(building, actor),
         Pawn pawn => Captivity.CanOperate(pawn, actor),
         _ => true
     };
@@ -36,9 +36,9 @@ static class CommandOwnership
     static bool Allowed(object obj, Faction actor) => obj switch
     {
         TabStorageWrapper storage => CommandTarget.Shared(storage.Storage, actor),
-        PenAnimalsWrapper animals => CommandTarget.Allowed(animals.PenMarker, actor),
-        PenAutocutWrapper pen => CommandTarget.Allowed(pen.PenMarker, actor),
-        DefaultAutocutWrapper cut => CommandTarget.Allowed(cut.AutoCut, actor),
+        PenAnimalsWrapper animals => CommandTarget.Editable(animals.PenMarker, actor),
+        PenAutocutWrapper pen => CommandTarget.Editable(pen.PenMarker, actor),
+        DefaultAutocutWrapper cut => CommandTarget.Editable(cut.AutoCut, actor),
         BillStack stack => OwnsStack(stack, actor),
         Bill bill => OwnsStack(bill.billStack, actor),
         BillConfigWrapper config => config.Bill != null && OwnsStack(config.Bill.billStack, actor),
@@ -58,6 +58,16 @@ static class CommandOwnership
         _ => true
     };
 
+    internal static bool CanLinkStorage(Faction actor)
+    {
+        var members = StorageGroupUtility.tmpMembers;
+        if (members.Count == 0) return false;
+        var owner = AlliedStorage.Owner(members[0]);
+        foreach (var member in members)
+            if (AlliedStorage.Owner(member) != owner || !CommandTarget.Shared(member, actor)) return false;
+        return true;
+    }
+
     internal static bool Field(object target, string path)
     {
         if (!PlayerRelations.Active) return true;
@@ -69,7 +79,7 @@ static class CommandOwnership
         }
         if (target is Zone_Fishing && path[(path.LastIndexOf('/') + 1)..] is "targetCount" or "repeatCount" or "unpauseAtCount" or
             "pauseWhenSatisfied" or "repeatMode" or "targetPopulationPct") return CommandTarget.Shared(target, actor);
-        return Allowed(target, actor) && CommandTarget.Allowed(target, actor);
+        return Allowed(target, actor) && CommandTarget.Editable(target, actor);
     }
 
     internal static bool AchtungOrder(string method, object[] args, Faction actor)
@@ -115,10 +125,13 @@ static class CommandOwnership
             method.Name == "<GetPawnGizmos>b__0")
             return AccessTools.Field(target.GetType(), "p").GetValue(target) is Pawn participant &&
                    CommandTarget.Allowed(participant, actor);
+        if (method.DeclaringType == typeof(InstallBlueprintUtility))
+            return args is [Thing install] && CommandTarget.Editable(install, actor) &&
+                CommandTarget.Editable(InstallBlueprintUtility.ExistingBlueprintFor(install), actor);
         if (firstArgumentTargets.Contains(method.DeclaringType) || method.DeclaringType == typeof(MapPortalSession) && method.IsStatic)
             return args.Length > 0 && CommandTarget.Allowed(args[0], actor);
         if (method.IsStatic && args is [Patches.StylingData style, ..])
-            return CommandTarget.Allowed(style.pawn, actor) && CommandTarget.Allowed(style.stylingStation, actor) &&
+            return CommandTarget.Allowed(style.pawn, actor) && CommandTarget.Editable(style.stylingStation, actor) &&
                 (style.apparelColors == null || style.apparelColors.Keys.All(a => a?.Wearer == style.pawn));
         if (method.IsStatic && args is [Verse.AI.Pawn_JobTracker jobs, ..]) return CommandTarget.Allowed(jobs, actor);
         if (method.DeclaringType == typeof(CaravanFormingUtility))
@@ -127,7 +140,7 @@ static class CommandOwnership
             return Find.WorldSelector.selected.All(s => CommandTarget.Allowed(s, actor)) &&
                    args.All(arg => arg is not Pawn || CommandTarget.Allowed(arg, actor));
         if (target is ITargetingSource source && method.Name == nameof(ITargetingSource.OrderForceTarget) &&
-            (source.Caster == null || !CommandTarget.Allowed(source.Caster, actor))) return false;
+            (source.Caster == null || !CommandTarget.Editable(source.Caster, actor))) return false;
         if (target is CompAssignableToPawn assignment && args.FirstOrDefault() is Pawn candidate)
         {
             if (assignment.parent?.Faction != actor || !PlayerRelations.Player(actor)) return false;
@@ -138,20 +151,21 @@ static class CommandOwnership
             if (assignment is CompAssignableToPawn_Bed bed && method.Name == nameof(CompAssignableToPawn.TryAssignPawn))
                 return bed.parent.Spawned && candidate.Spawned && candidate.Map == bed.parent.Map && bed.CanAssignTo(candidate);
         }
+        if (target is Building_Bed bedTarget && method.Name == "set_Medical" && bedTarget.Faction != actor)
+            return BuildingAccess.Medical(bedTarget, actor);
         if (target is CompForbiddable toggle && method.Name == "set_Forbidden")
-            return PlayerRelations.Player(actor) && NeutralItems.Owner(toggle.parent, actor) == null;
+            return PlayerRelations.Player(actor) && NeutralItems.Owner(toggle.parent, actor) == null &&
+                (toggle.parent is not (Building or Blueprint) || CommandTarget.Editable(toggle.parent, actor));
         if (syncedSelection && target is Blueprint_Build && method.Name == nameof(Blueprint_Build.ChangeStyleOfAllSelected))
-            return Find.Selector.selected.Count > 0;
+            return CommandTarget.Editable(target, actor) && Find.Selector.selected.Count > 0;
         if (target is Zone_Growing && (method == MpMethodUtil.GetLambda(typeof(Zone_Growing), "GetGizmos", lambdaOrdinal: 1) ||
             method == MpMethodUtil.GetLambda(typeof(Zone_Growing), "GetGizmos", lambdaOrdinal: 3)) ||
             target is Zone_Fishing && method == MpMethodUtil.GetLambda(typeof(Zone_Fishing), "GetGizmos", lambdaOrdinal: 1))
             return CommandTarget.Shared(target, actor);
-        if (!CommandTarget.Allowed(target, actor)) return false;
+        if (!CommandTarget.Editable(target, actor)) return false;
         if (method.DeclaringType?.DeclaringType == typeof(StorageGroupUtility) &&
             method.Name == "<StorageGroupMemberGizmos>b__0")
-            return StorageGroupUtility.tmpMembers.Count > 0 &&
-                StorageGroupUtility.tmpMembers.TrueForAll(m => CommandTarget.Shared(m, actor) &&
-                    AlliedStorage.Owner(m) == AlliedStorage.Owner(StorageGroupUtility.tmpMembers[0]));
+            return CanLinkStorage(actor);
         if (method.DeclaringType == typeof(SyncMethods))
         {
             if (method.Name == "SyncedSetBabyFoodAllowed")
@@ -163,7 +177,7 @@ static class CommandOwnership
             if (method.Name == "SyncTargeterInterruptingSelfCast")
                 return CommandTarget.Allowed(args[0], actor) && CommandTarget.Allowed(args[1], actor);
             if (method.Name == "DoSyncBookcaseTryDrop")
-                return CommandTarget.Allowed(args[0], actor);
+                return CommandTarget.Editable(args[0], actor);
         }
         if (method.DeclaringType == typeof(SyncDelegates) && method.Name == "SyncedCreateImplantEmbryoBill")
             return CommandTarget.Allowed(args[0], actor) && CommandTarget.Allowed(args[1], actor);

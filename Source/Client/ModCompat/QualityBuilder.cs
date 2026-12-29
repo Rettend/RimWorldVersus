@@ -33,6 +33,7 @@ internal static partial class QualityBuilder
         attempts = Property("qualityRebuildAttempts", typeof(int));
         desired = Property("desiredMinQuality", typeof(QualityCategory));
         enabled = Property("isSkilled", typeof(bool));
+        plan.Add(utility, "GetFirstBuildingBuildingOrFrame", "static Thing(Map,IntVec3)", prefix: nameof(FirstEditable));
         plan.Add(utility, "checkAndDesignateForRebuild", "static Void(Building,CompQualityBuilder)", prefix: nameof(CheckQuality));
         plan.Native(typeof(DesignationManager), nameof(DesignationManager.RemoveDesignation), postfix: nameof(Cancelled));
         skilled = assembly.GetType(root + "_Designator_SkilledBuilder", true);
@@ -69,6 +70,18 @@ internal static partial class QualityBuilder
 
     private static bool SinglePlayer() => Multiplayer.Client == null;
 
+    private static bool FirstEditable(Map __0, IntVec3 __1, ref Thing __result)
+    {
+        if (!Multiplayer.InInterface) return true;
+        foreach (var target in __0.thingGrid.ThingsListAt(__1))
+            if (target is Blueprint or Frame && Eligible(target) && BuildingAccess.Editable(target, Faction.OfPlayer))
+            {
+                __result = target;
+                break;
+            }
+        return false;
+    }
+
     private static bool Best(Map __0, ref int __result)
     {
         if (SinglePlayer()) return true;
@@ -91,7 +104,7 @@ internal static partial class QualityBuilder
     private static bool Worker(Pawn __1, Thing __2, out FactionMapScope __state)
     {
         __state = null;
-        return SinglePlayer() || __1.Faction == __2.Faction && Scope(__1, out __state);
+        return SinglePlayer() || BuildingAccess.Editable(__2, __1.Faction) && Scope(__1, out __state);
     }
 
     private static bool Spawn(ThingComp __instance, bool __0, out FactionMapScope __state)
@@ -118,7 +131,7 @@ internal static partial class QualityBuilder
     {
         if (SinglePlayer() || !Multiplayer.ExecutingCmds || __0.def != DesignationDefOf.Deconstruct ||
             __0.target.Thing is not Building { Spawned: true } building ||
-            building.Faction != TickPatch.currentExecutingCmdFaction || building.Map.designationManager != __instance) return;
+            !BuildingAccess.Editable(building, TickPatch.currentExecutingCmdFaction) || building.Map.designationManager != __instance) return;
         var comp = building.AllComps.FirstOrDefault(component.IsInstanceOfType);
         if (comp != null && (bool)pending.GetValue(comp)) ResetPending(comp);
     }
@@ -158,10 +171,10 @@ internal static partial class QualityBuilder
         if (!Eligible(__0)) return false;
         if (Multiplayer.InInterface)
         {
-            if (__0.Faction == Multiplayer.RealPlayerFaction) Set(__0, __1 ?? QualityCategory.Awful, __2);
+            if (BuildingAccess.Editable(__0, Multiplayer.RealPlayerFaction)) Set(__0, __1 ?? QualityCategory.Awful, __2);
             return false;
         }
-        if (Multiplayer.ExecutingCmds && TickPatch.currentExecutingCmdFaction != __0.Faction) return false;
+        if (Multiplayer.ExecutingCmds && !BuildingAccess.Editable(__0, TickPatch.currentExecutingCmdFaction)) return false;
         return Scope(__0, out __state);
     }
 
@@ -182,7 +195,7 @@ internal static partial class QualityBuilder
         if (!Tool(__0)) return true;
         if (__1.InBounds(__0.Map) && !__1.Fogged(__0.Map))
             foreach (var thing in __1.GetThingList(__0.Map))
-                if (thing is Blueprint or Frame && thing.Faction == Multiplayer.RealPlayerFaction && Eligible(thing))
+                if (thing is Blueprint or Frame && BuildingAccess.Editable(thing, Multiplayer.RealPlayerFaction) && Eligible(thing))
                 {
                     Target(__0, thing, ref __result);
                     break;
@@ -195,7 +208,7 @@ internal static partial class QualityBuilder
     {
         if (!Tool(__0)) return true;
         bool enable = __0.GetType() == skilled;
-        if (__1 is Blueprint or Frame && Eligible(__1) && __1.Faction == Multiplayer.RealPlayerFaction && __0.CanDesignateThing(__1))
+        if (__1 is Blueprint or Frame && Eligible(__1) && BuildingAccess.Editable(__1, Multiplayer.RealPlayerFaction) && __0.CanDesignateThing(__1))
             Set(__1, enable ? (QualityCategory?)choice.GetValue(__0) ?? Minimum(__1.Map) : QualityCategory.Awful, enable);
         __result = false;
         return false;
@@ -205,7 +218,7 @@ internal static partial class QualityBuilder
     private static void Set(Thing target, QualityCategory quality, bool enable)
     {
         var actor = TickPatch.currentExecutingCmdFaction;
-        if (!PlayerRelations.Player(actor) || !Eligible(target) || target.Faction != actor || target.Fogged() ||
+        if (!PlayerRelations.Player(actor) || !Eligible(target) || !BuildingAccess.Editable(target, actor) || target.Fogged() ||
             quality > QualityCategory.Legendary) return;
         apply(target, quality, enable);
         if (!enable) ResetPending(((ThingWithComps)target).AllComps.First(component.IsInstanceOfType));

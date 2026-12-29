@@ -75,7 +75,7 @@ internal static class NiceBillExpansion
         var key = Key(bench, mode, recipe);
         if (hide) Recipes.Add(key);
         else Recipes.Remove(key);
-        if (bench.Faction != Multiplayer.RealPlayerFaction) return;
+        if (!NiceBills.Own(bench, Multiplayer.RealPlayerFaction)) return;
         changed.Invoke(null, [bench]);
         refresh.Invoke(null, null);
     }

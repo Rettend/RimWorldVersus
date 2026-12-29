@@ -111,7 +111,7 @@ internal static class NiceInventory
     {
         if (pawn?.Map == null || layer == null) return null;
         foreach (var table in pawn.Map.listerBuildings.AllBuildingsColonistOfClass<Building_WorkTable>())
-            if (table.Faction == pawn.Faction)
+            if (NiceBills.Own(table, pawn.Faction))
                 foreach (var bill in table.BillStack.Bills)
                     if (bill is Bill_ProductionWithUft production && requests.TryGetValue(bill, out var r) &&
                         r.owner == pawn.Faction.loadID && r.pawn == pawn.thingIDNumber && r.layer == layer &&
@@ -165,7 +165,8 @@ internal static class NiceInventory
         if (SinglePlayer() || __0.CurJob?.bill is not { } bill || !requests.TryGetValue(bill, out var request)) return;
         requests.Remove(bill);
         if (bill.loadID != request.bill || bill.billStack?.billGiver is not Building_WorkTable bench ||
-            bench.thingIDNumber != request.bench || bench.Faction?.loadID != request.owner || __0.Faction != bench.Faction) return;
+            bench.thingIDNumber != request.bench || !NiceBills.Own(bench, __0.Faction) ||
+            !NiceBills.Own(bench, Find.FactionManager.GetById(request.owner))) return;
         if (__1.Find(t => t is Apparel && t.def == bill.recipe.ProducedThingDef) is Apparel item)
             requests.Add(item, request);
     }
@@ -175,10 +176,12 @@ internal static class NiceInventory
         if (SinglePlayer() || __1 || __instance is not Apparel item || !requests.TryGetValue(item, out var request)) return;
         requests.Remove(item);
         var pawn = __0.mapPawns.FreeColonistsSpawned.FirstOrDefault(p => p.thingIDNumber == request.pawn);
-        if (pawn?.Faction?.loadID != request.owner || pawn.Faction != Faction.OfPlayer || pawn.Downed ||
-            !pawn.IsColonistPlayerControlled || !CanWear(pawn, item) || !ColonyStock.Usable(item) ||
+        if (pawn?.Faction?.loadID != request.owner || pawn.Downed ||
+            pawn.Faction != Faction.OfPlayer && !BuildingAccess.Allies(pawn.Faction, Faction.OfPlayer) ||
             !__0.listerBuildings.AllBuildingsColonistOfClass<Building_WorkTable>().Any(b =>
-                b.thingIDNumber == request.bench && b.Faction == pawn.Faction)) return;
+                b.thingIDNumber == request.bench && NiceBills.Own(b, pawn.Faction))) return;
+        using var scope = pawn.Faction == Faction.OfPlayer ? null : new FactionMapScope(__0, pawn.Faction);
+        if (!pawn.IsColonistPlayerControlled || !CanWear(pawn, item) || !ColonyStock.Usable(item)) return;
         var job = JobMaker.MakeJob(JobDefOf.Wear, item);
         job.playerForced = true;
         pawn.jobs.jobQueue.EnqueueLast(job, JobTag.Misc);

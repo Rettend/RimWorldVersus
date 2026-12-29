@@ -1,4 +1,7 @@
+using System.Collections.Generic;
 using System.Reflection;
+using System.Reflection.Emit;
+using HarmonyLib;
 using Multiplayer.Client.Factions;
 using RimWorld;
 using Verse;
@@ -15,9 +18,14 @@ internal static class OverWall
         foreach (var type in new[] { "Cooler", "Vent" })
             plan.Add(root + type + "_AllowsPlacing", "Prefix", "static Boolean(BuildableDef,IntVec3,Rot4,Map,AcceptanceReport&)",
                 prefix: nameof(Place));
+        plan.Add(root + "Cooler_AllowsPlacing", "SideIsFree", "static Boolean(CellRect,Rot4,Map)",
+            change: il => ModPatches.Replace(il, OpCodes.Call, "Verse.GridsUtility.GetThingList", 1,
+                AccessTools.Method(typeof(OverWall), nameof(VisibleThings))));
         plan.Native(typeof(Designator_Build), nameof(Designator_Build.DesignateSingleCell), prefix: nameof(Build));
         return plan;
     }
+
+    private static List<Thing> VisibleThings(IntVec3 cell, Map map) => PlacementThings.Visible(cell.GetThingList(map));
 
     private static bool Place(BuildableDef __0, IntVec3 __1, Rot4 __2, Map __3, ref AcceptanceReport __4, ref bool __result)
     {
@@ -40,7 +48,8 @@ internal static class OverWall
         {
             if (!cell.InBounds(map)) return false;
             foreach (var thing in cell.GetThingList(map))
-                if (thing is Building or Blueprint && PlayerRelations.Pair(thing.Faction, actor)) return false;
+                if (thing is Building && !CanPlaceBlueprintAtPatch.HiddenPlan(thing) && PlayerRelations.Pair(thing.Faction, actor) &&
+                    !BuildingAccess.Shared(thing, actor)) return false;
         }
         return true;
     }

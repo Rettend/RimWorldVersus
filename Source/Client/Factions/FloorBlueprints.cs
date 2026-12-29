@@ -13,7 +13,9 @@ static partial class ColonyProperty
         int index = map.cellIndices.CellToIndex(cell);
         int id = foundation ? ledger.Owner(index, TerrainLayer.Foundation, map.terrainGrid.FoundationAt(index))
             : ledger.Owner(index, TerrainLayer.Top, map.terrainGrid.TopTerrainAt(index));
-        return id > 0 && id != Faction.OfPlayer.loadID && Protected(Find.FactionManager.GetById(id), Faction.OfPlayer);
+        return id > 0 && id != Faction.OfPlayer.loadID &&
+            Find.FactionManager.GetById(id) is { } owner && Protected(owner, Faction.OfPlayer) &&
+            !BuildingAccess.Allies(Faction.OfPlayer, owner);
     }
 
     internal static bool BlocksFloor(BuildableDef def, IntVec3 cell, Map map) =>

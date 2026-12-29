@@ -274,12 +274,25 @@ static class AlliedStorage
         }
     }
 
+    [HarmonyPatch(typeof(StorageGroupUtility), nameof(StorageGroupUtility.StorageGroupMemberGizmos))]
+    static class StorageLinks
+    {
+        static IEnumerable<Gizmo> Postfix(IEnumerable<Gizmo> __result)
+        {
+            foreach (var gizmo in __result)
+            {
+                if (Multiplayer.InInterface && gizmo is Command command && command.icon == StorageGroupUtility.LinkTex &&
+                    !CommandOwnership.CanLinkStorage(Faction.OfPlayer)) continue;
+                yield return gizmo;
+            }
+        }
+    }
+
     [HarmonyPatch]
     static class Shelves
     {
         static IEnumerable<MethodBase> TargetMethods()
         {
-            yield return AccessTools.PropertyGetter(typeof(ITab_Storage), nameof(ITab_Storage.IsVisible));
             yield return AccessTools.Method(typeof(StoreUtility), nameof(StoreUtility.StoragePriorityAtFor),
                 [typeof(IHaulDestination), typeof(Thing), typeof(bool)]);
             yield return AccessTools.Method(typeof(StoreUtility), nameof(StoreUtility.IsInValidBestStorage));

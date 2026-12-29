@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using Multiplayer.Client.Factions;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -20,7 +21,7 @@ namespace RimWorldVersus
             MpClient.session != null && MpClient.InInterface && MpClient.GameComp?.multifaction == true;
 
         internal static bool IsReadOnly(Building building) =>
-            Active && building != null && building.Faction != MpClient.RealPlayerFaction;
+            Active && building != null && !BuildingAccess.Bills(building, MpClient.RealPlayerFaction);
 
         internal static void DrawReadOnly(Rect rect)
         {

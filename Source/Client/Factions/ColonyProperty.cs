@@ -15,11 +15,12 @@ static partial class ColonyProperty
     internal static bool Protected(Faction owner, Faction actor) =>
         PlayerRelations.Pair(owner, actor) && !FactionElimination.IsEliminated(owner);
 
-    internal static bool BuildingProtected(Thing thing, Faction actor)
+    internal static bool BuildingProtected(Thing thing, Faction actor, bool claim = false)
     {
         if (!PlayerRelations.Active) return false;
         var inner = thing.GetInnerIfMinified();
-        return Protected(inner is Building_GravEngine engine ? ColonyGravEngine.Owner(engine) : inner?.Faction, actor);
+        return Protected(inner is Building_GravEngine engine ? ColonyGravEngine.Owner(engine) : inner?.Faction, actor)
+            && (claim || !BuildingAccess.Shared(inner, actor));
     }
 
     internal static string LaunchBlock(Building_GravEngine engine)
@@ -46,21 +47,34 @@ static partial class ColonyProperty
     }
 }
 
-[HarmonyPatch]
+[HarmonyPatch(typeof(Building), nameof(Building.DeconstructibleBy))]
 static class ProtectBuildings
 {
-    static IEnumerable<MethodBase> TargetMethods()
+    static bool Prefix(Building __instance, ref Faction __0, ref AcceptanceReport __result)
     {
-        yield return AccessTools.Method(typeof(Building), nameof(Building.ClaimableBy));
-        yield return AccessTools.Method(typeof(Building), nameof(Building.DeconstructibleBy));
-    }
-
-    static bool Prefix(Building __instance, Faction __0, ref AcceptanceReport __result)
-    {
+        if (BuildingAccess.Shared(__instance, __0)) __0 = __instance.Faction;
         if (!ColonyProperty.BuildingProtected(__instance, __0)) return true;
         __result = false;
         return false;
     }
+}
+
+[HarmonyPatch(typeof(Building), nameof(Building.ClaimableBy))]
+static class ProtectClaims
+{
+    static bool Prefix(Building __instance, Faction __0, ref AcceptanceReport __result)
+    {
+        if (!ColonyProperty.BuildingProtected(__instance, __0, claim: true)) return true;
+        __result = false;
+        return false;
+    }
+}
+
+[HarmonyPatch(typeof(Designator_Claim), nameof(Designator.DesignateThing))]
+static class ProtectClaimOrders
+{
+    static bool Prefix(Thing t) => !PlayerRelations.Active || t != null &&
+        !ColonyProperty.BuildingProtected(t, TickPatch.currentExecutingCmdFaction ?? Faction.OfPlayer, claim: true);
 }
 
 [HarmonyPatch]
@@ -68,7 +82,6 @@ static class ProtectBuildingOrders
 {
     static IEnumerable<MethodBase> TargetMethods()
     {
-        yield return AccessTools.Method(typeof(Designator_Claim), nameof(Designator.DesignateThing));
         yield return AccessTools.Method(typeof(Designator_Deconstruct), nameof(Designator.DesignateThing));
         yield return AccessTools.Method(typeof(Designator_Uninstall), nameof(Designator.CanDesignateThing));
         yield return AccessTools.Method(typeof(Designator_Uninstall), nameof(Designator.DesignateThing));

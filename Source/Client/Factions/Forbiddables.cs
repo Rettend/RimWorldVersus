@@ -11,11 +11,8 @@ namespace Multiplayer.Client
     static class AlliedDoors
     {
         internal static bool Allowed(Building_Door door, Faction faction) =>
-            faction.RelationKindWith(door.Faction) == FactionRelationKind.Ally &&
-            (door.compForbiddable == null || door.Map.MpComp().GetCustomFactionData(door.Faction).unforbidden.Contains(door));
-
-        internal static bool ClosedToAlly(Building_Door door, Faction faction) =>
-            faction.RelationKindWith(door.Faction) == FactionRelationKind.Ally && !Allowed(door, faction);
+            PlayerRelations.Allied(faction, door.Faction) &&
+            (door.compForbiddable == null || !GetForbidPatch.Forbidden(door, door.Faction));
 
         sealed class Exit { internal int mapId = -1, hostId = -1; }
         static readonly ConditionalWeakTable<Pawn, Exit> exits = new();
@@ -119,10 +116,7 @@ namespace Multiplayer.Client
                 return false;
             }
 
-            if (t is Building && PlayerRelations.Allied(faction, t.Faction))
-                faction = t.Faction;
-            __result = !t.Map.MpComp().GetCustomFactionData(faction).unforbidden.Contains(t) ||
-                NeutralItems.Owner(t, faction) != null;
+            __result = GetForbidPatch.Forbidden(t, faction);
             return false;  // skip vanilla
         }
 
@@ -131,15 +125,17 @@ namespace Multiplayer.Client
     [HarmonyPatch(typeof(CompForbiddable), nameof(CompForbiddable.Forbidden), MethodType.Getter)]
     static class GetForbidPatch
     {
+        internal static Faction ForbidOwner(Thing thing, Faction viewer) =>
+            thing is Building or Blueprint && PlayerRelations.Allied(viewer, thing.Faction) ? thing.Faction : viewer;
+
+        // Older saves have no entry for the ally. The owner's flag is authoritative while allied.
+        internal static bool Forbidden(Thing thing, Faction viewer) =>
+            thing.Spawned && !thing.Map.MpComp().GetCustomFactionData(ForbidOwner(thing, viewer)).unforbidden.Contains(thing) ||
+            NeutralItems.Owner(thing, viewer) != null;
+
         static void Postfix(Thing ___parent, ref bool __result)
         {
-            if (Multiplayer.Client == null) return;
-
-            if (___parent.Spawned)
-                __result = !___parent.Map.MpComp().GetCurrentCustomFactionData().unforbidden.Contains(___parent) ||
-                    NeutralItems.Owner(___parent, Faction.OfPlayer) != null;
-            else
-                __result = NeutralItems.Owner(___parent, Faction.OfPlayer) != null;
+            if (Multiplayer.Client != null) __result = Forbidden(___parent, Faction.OfPlayer);
         }
     }
 
@@ -175,9 +171,10 @@ namespace Multiplayer.Client
             if (Multiplayer.Client != null && Multiplayer.RealPlayerFaction is { } viewer)
             {
                 var thing = __instance.parent;
-                __instance.forbiddenInt = thing.Spawned && (thing is Building && PlayerRelations.Pair(thing.Faction, viewer)
-                    ? thing is Building_Door door && AlliedDoors.ClosedToAlly(door, viewer)
-                    : !thing.Map.MpComp().GetCustomFactionData(viewer).unforbidden.Contains(thing));
+                bool foreign = thing is Blueprint or Frame && thing.Faction != null && thing.Faction != viewer ||
+                    thing is Building && PlayerRelations.Pair(thing.Faction, viewer);
+                __instance.forbiddenInt = thing.Spawned && (!foreign || PlayerRelations.Allied(viewer, thing.Faction)) &&
+                    !thing.Map.MpComp().GetCustomFactionData(GetForbidPatch.ForbidOwner(thing, viewer)).unforbidden.Contains(thing);
             }
         }
 

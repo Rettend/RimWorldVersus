@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using RimWorld;
@@ -11,6 +12,39 @@ namespace Multiplayer.Client.Factions;
 internal interface IColonyCommand
 {
     Faction Owner { get; }
+}
+
+internal static class BuildingAccess
+{
+    internal static bool Allies(Faction actor, Faction owner) =>
+        PlayerRelations.Allied(actor, owner) && PlayerRelations.Participating(actor) && PlayerRelations.Participating(owner);
+
+    internal static bool Editable(Thing thing, Faction actor) =>
+        thing != null && (thing.Faction == actor || Shared(thing, actor));
+
+    internal static bool Shared(Thing thing, Faction actor) =>
+        thing is Building or Blueprint && Allies(actor, thing.Faction) && Shareable(thing);
+
+    internal static bool Shareable(Thing thing)
+    {
+        if (thing is Blueprint or Frame) return true;
+        if (thing is IThingHolderWithDrawnPawn or Building_Casket { ContainedThing: Pawn }) return false;
+        if (thing is not Building building || building is Building_GravEngine or Building_ShipComputerCore or
+            Building_ShipReactor or Building_PodLauncher or Building_PassengerShuttle or Building_Throne or
+            Building_MechGestator or Building_MechCharger or Building_MechRelay or Building_Enterable or
+            Building_CryptosleepCasket or MapPortal) return false;
+        foreach (var comp in building.AllComps)
+            if (comp is CompTransporter or CompShuttle or CompLaunchable or CompPilotConsole or CompShipPart or
+                CompBandNode or CompMechRelay or CompBiosculpterPod or CompAssignableToPawn_DeathrestCasket ||
+                comp is IThingHolderWithDrawnPawn) return false;
+        return true;
+    }
+
+    internal static bool Medical(Building_Bed bed, Faction actor) =>
+        Shared(bed, actor) && bed.ForColonists && bed.OwnersForReading.All(p => p.Faction == actor);
+
+    internal static bool Bills(Building table, Faction actor) =>
+        PlayerRelations.Player(actor) && table is { Spawned: true } && Editable(table, actor);
 }
 
 internal static class CommandTarget
@@ -31,7 +65,7 @@ internal static class CommandTarget
     internal static void FilterSelection(List<object> selected, Faction actor)
     {
         selected.RemoveAll(item => item is Thing thing && Owner(thing) is { } owner &&
-            owner != actor && PlayerRelations.Player(owner) || !Allowed(item, actor));
+            owner != actor && PlayerRelations.Player(owner) && !BuildingAccess.Shared(thing, actor) || !Editable(item, actor));
     }
 
     internal static bool Shared(object target, Faction actor)
@@ -42,7 +76,10 @@ internal static class CommandTarget
         return owner == actor || PlayerRelations.Allied(actor, owner);
     }
 
-    internal static bool Allowed(object target, Faction actor)
+    internal static bool Allowed(object target, Faction actor) => Check(target, actor, false);
+    internal static bool Editable(object target, Faction actor) => Check(target, actor, true);
+
+    static bool Check(object target, Faction actor, bool buildings)
     {
         if (target == null) return true;
         if (target is Thing item && NeutralItems.Owner(item, actor) != null) return false;
@@ -61,7 +98,7 @@ internal static class CommandTarget
                     !portal.Map.lordManager.lords.Exists(l => l.LordJob is LordJob_LoadAndEnterPortal job &&
                         job.portal == portal && l.faction != actor);
             case Thing thing:
-                return Allowed(Owner(thing), actor);
+                return buildings && BuildingAccess.Shared(thing, actor) || Allowed(Owner(thing), actor);
             case IColonyCommand command: return command.Owner == actor;
             case Precept_Role role: return ColonyIdeology.Allowed(role, actor);
             case Dialog_BeginRitual ritual: return ColonyIdeology.Allowed(ritual.ritual, actor) && Allowed(ritual.assignments, actor);
@@ -69,30 +106,30 @@ internal static class CommandTarget
             case PriorityWork work: return Allowed(work.pawn, actor);
             case OutfitForcedHandler forced: return forced.forcedAps.TrueForAll(a => Allowed(a.Wearer, actor));
             case ShipJob job: return Allowed(ShipOwnership.Owner(job.transportShip) ?? job.transportShip?.shipThing?.Faction, actor);
-            case ActivityGizmo activity: return Allowed(activity.thing, actor);
-            case Dialog_RenameBuildingStorage_CreateNew rename: return Allowed(rename.building, actor);
+            case ActivityGizmo activity: return Check(activity.thing, actor, buildings);
+            case Dialog_RenameBuildingStorage_CreateNew rename: return Check(rename.building, actor, buildings);
             case RoyalTitlePermitWorker_Targeted permit: return Allowed(permit.CasterPawn, actor);
-            case ThingComp comp: return Allowed(comp.parent, actor);
+            case ThingComp comp: return Check(comp.parent, actor, buildings);
             case Gene gene: return Allowed(gene.pawn, actor);
             case GeneGizmo_Resource resource: return Allowed(resource.gene, actor);
             case Hediff hediff: return Allowed(hediff.pawn, actor);
             case Ability ability: return Allowed(ability.pawn, actor);
             case AbilityComp effect: return Allowed(effect.parent, actor);
-            case Verb verb: return Allowed(verb.caster, actor);
+            case Verb verb: return Check(verb.caster, actor, buildings);
             case MechanitorControlGroup group: return Allowed(group.Tracker?.Pawn, actor);
             case MechCarrierGizmo carrier: return Allowed(carrier.carrier, actor);
-            case Dialog_CreateXenogerm dialog: return Allowed(dialog.geneAssembler, actor);
+            case Dialog_CreateXenogerm dialog: return Check(dialog.geneAssembler, actor, buildings);
             case StorageSettings settings: return Shared(settings.owner, actor);
-            case StorageGroup storage: return storage.members.TrueForAll(member => Allowed(member, actor));
+            case StorageGroup storage: return storage.members.TrueForAll(member => Check(member, actor, buildings));
             case Command_LoadToTransporter load: return Allowed(load.transComp, actor) && Allowed(load.transporters, actor);
             case Command_SetPlantToGrow plant:
                 return Shared(plant.settable, actor) && (plant.settables == null ||
                     plant.settables.TrueForAll(s => Shared(s, actor)));
-            case Command_SetTargetFuelLevel fuel: return Allowed(fuel.refuelable, actor) && Allowed(fuel.refuelables, actor);
+            case Command_SetTargetFuelLevel fuel: return Check(fuel.refuelable, actor, buildings) && Check(fuel.refuelables, actor, buildings);
             case IEnumerable<object> receivers when target is IEnumerable<Thing> or IEnumerable<ThingComp> or
                 IEnumerable<IStorageGroupMember> or IEnumerable<IPlantToGrowSettable>:
                 foreach (var receiver in receivers)
-                    if (!Allowed(receiver, actor)) return false;
+                    if (!Check(receiver, actor, buildings)) return false;
                 return true;
             case LordJob_BestowingCeremony job: return Allowed(job.target, actor);
             case LordJob_Ritual ritual: return Allowed(ritual.lord?.faction ?? ritual.Organizer?.Faction, actor);
@@ -135,7 +172,7 @@ internal static class CommandTarget
             {
                 if (!Shared(member, actor)) return false;
             }
-            else if (!Allowed(link.GetValue(target), actor)) return false;
+            else if (!Check(link.GetValue(target), actor, buildings && link.Name != "bedsToAffect")) return false;
         return true;
     }
 }

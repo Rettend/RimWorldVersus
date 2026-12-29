@@ -76,7 +76,7 @@ internal static class NiceBills
 
     private static bool Warn(Building_WorkTable bench, RecipeDef def)
     {
-        var pawns = bench.Map.mapPawns.FreeColonists.Where(p => p.Faction == bench.Faction);
+        var pawns = bench.Map.mapPawns.FreeColonists.Where(p => p.Faction == bench.Faction || PlayerRelations.Allied(bench.Faction, p.Faction));
         if (ModsConfig.BiotechActive && def.mechanitorOnlyRecipe && !pawns.Any(MechanitorUtility.IsMechanitor))
             Find.WindowStack.Add(new Dialog_MessageBox("RecipeRequiresMechanitor".Translate(def.LabelCap)));
         else if (!pawns.Any(p => def.PawnSatisfiesSkillRequirements(p))) Bill.CreateNoPawnsWithSkillDialog(def);
@@ -97,7 +97,7 @@ internal static class NiceBills
     }
 
     internal static bool Own(Building_WorkTable bench, Faction actor) =>
-        PlayerRelations.Player(actor) && bench is { Spawned: true } && bench.Faction == actor;
+        BuildingAccess.Bills(bench, actor);
 
     internal static bool CanAdd(Building_WorkTable bench, RecipeDef def, Faction actor) =>
         Own(bench, actor) && bench.BillStack.Count < BillStack.MaxCount && def != null &&
