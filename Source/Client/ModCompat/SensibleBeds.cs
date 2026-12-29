@@ -140,7 +140,7 @@ internal static class SensibleBeds
     {
         var comp = bed.CompAssignableToPawn;
         if (comp == null || pawns.Length > comp.TotalSlots || pawns.Distinct().Count() != pawns.Length ||
-            pawns.Any(p => p.Map != bed.Map || !comp.AssigningCandidates.Contains(p) || !comp.CanAssignTo(p) ||
+            pawns.Any(p => p.Map != bed.Map || !comp.AssigningCandidates.Contains(p) || !comp.CanAssignTo(p) || comp.IdeoligionForbids(p) ||
                 pawns.Any(other => other != p && !BedUtility.WillingToShareBed(p, other)))) return;
         var assigned = comp.AssignedPawnsForReading;
         if (assigned.Any(p => p.Faction != actor || p.IsPrisoner ||

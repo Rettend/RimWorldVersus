@@ -154,7 +154,7 @@ static class CommandOwnership
                 return bed.parent is Building_Bed { Spawned: true, Medical: false, ForPrisoners: false } targetBed &&
                     candidate.Spawned && candidate.Map == targetBed.Map &&
                     (bed.assignedPawns.Contains(candidate) || AlliedBeds.CanClaim(targetBed, candidate)) &&
-                    bed.CanAssignTo(candidate);
+                    bed.CanAssignTo(candidate) && !bed.IdeoligionForbids(candidate);
         }
         if (target is Building_Bed bedTarget && method.Name == "set_Medical")
             return AlliedBeds.CanChange(bedTarget, actor);

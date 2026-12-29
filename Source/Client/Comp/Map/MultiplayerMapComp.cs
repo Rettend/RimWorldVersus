@@ -40,6 +40,7 @@ namespace Multiplayer.Client
             selected = null;
         }
 
+        internal readonly ConstructionMaterials constructionMaterials = new();
         internal FactionMapData selected;
         FactionMapData[] residents = [];
         internal FactionMapData[] Residents

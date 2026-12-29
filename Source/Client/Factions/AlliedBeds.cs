@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
+using Multiplayer.Client.Util;
 using RimWorld;
 using Verse;
 using Verse.AI;
@@ -27,7 +28,9 @@ static class AlliedBeds
     internal static bool CanClaim(Building_Bed bed, Pawn pawn)
     {
         if (!PlayerRelations.Active || !PlayerRelations.Player(bed?.Faction)) return true;
-        if (bed.ForPrisoners) return !PlayerRelations.Pair(pawn.HostFaction, bed.Faction);
+        if (bed.ForPrisoners)
+            return !PlayerRelations.Pair(pawn.HostFaction, bed.Faction) &&
+                (pawn.IsPrisoner || !PlayerRelations.Allied(pawn.Faction, bed.Faction));
         var actor = CommandTarget.Owner(pawn);
         if (!PlayerRelations.Player(actor)) return true;
         if (actor != bed.Faction && !Guest(bed, pawn)) return false;
@@ -184,8 +187,54 @@ static class AlliedBeds
             CommandTarget.Owner(pawn) == Multiplayer.RealPlayerFaction;
     }
 
-    internal static bool CanChange(Building_Bed bed, Faction actor) =>
-        (actor == bed.Faction || Shared(bed, actor)) && !ForeignOwner(bed, actor);
+    internal static bool CanChange(Building_Bed bed, Faction actor)
+    {
+        if (actor != bed.Faction && !Shared(bed, actor) || ForeignOwner(bed, actor)) return false;
+        for (int i = 0; i < bed.SleepingSlotsCount; i++)
+            if (bed.GetCurOccupant(i) is { } pawn && PlayerRelations.Pair(actor, CommandTarget.Owner(pawn)))
+                return false;
+        return true;
+    }
+
+    static bool CanChangeRoom(IEnumerable<Building_Bed> beds, BedOwnerType type, Faction actor, List<Building_Bed> pending)
+    {
+        foreach (var bed in beds)
+        {
+            if (bed.ForOwnerType == type || type != BedOwnerType.Prisoner && !bed.ForPrisoners) continue;
+            if (bed.Faction != actor || !CanChange(bed, actor) || pending != null && !pending.Contains(bed))
+                return false;
+        }
+        return true;
+    }
+
+    // The game expands prison changes to the whole room. Its captured list may be stale on replay.
+    static bool CanChangeGroup(IEnumerable<Building_Bed> selected, BedOwnerType type, Faction actor,
+        List<Building_Bed> pending = null)
+    {
+        HashSet<Room> checkedRooms = null;
+        foreach (var bed in selected)
+        {
+            if (bed == null || !bed.Spawned) return false;
+            var room = bed.GetRoom();
+            if (room == null) return false;
+            if (bed.ForOwnerType == type) continue;
+            if (bed.Faction != actor || !CanChange(bed, actor) ||
+                type == BedOwnerType.Prisoner && !Building_Bed.RoomCanBePrisonCell(room)) return false;
+            if ((checkedRooms ??= new()).Add(room) && !CanChangeRoom(room.ContainedBeds, type, actor, pending))
+                return false;
+        }
+        return true;
+    }
+
+    static bool CanSelect(BedOwnerType type) =>
+        CanChangeGroup(Find.Selector.SelectedObjects.OfType<Building_Bed>(), type, Multiplayer.RealPlayerFaction);
+
+    static bool HasTypeChoice(Building_Bed bed)
+    {
+        if (Find.Selector.SelectedObjects.Count == 1)
+            return !bed.ForPrisoners || CanSelect(BedOwnerType.Colonist);
+        return CanSelect(BedOwnerType.Colonist) || CanSelect(BedOwnerType.Slave) || CanSelect(BedOwnerType.Prisoner);
+    }
 
     [HarmonyPatch(typeof(Building_Bed), nameof(Building_Bed.GetGizmos))]
     static class BedControls
@@ -195,26 +244,79 @@ static class AlliedBeds
             if (!PlayerRelations.Active || !PlayerRelations.Player(__instance.Faction)) return;
             var actor = Multiplayer.RealPlayerFaction;
             bool medical = CanChange(__instance, actor);
-            if (medical && actor == __instance.Faction) return;
-            __result = __result.Where(g => g is not Command_SetBedOwnerType &&
-                !(g is Command_Toggle toggle && (toggle.hotKey == KeyBindingDefOf.Misc3 ||
-                    !medical && toggle.hotKey == KeyBindingDefOf.Misc2)));
+            bool owner = medical && actor == __instance.Faction;
+            __result = __result.Where(g => g switch
+            {
+                Command_SetBedOwnerType => owner && HasTypeChoice(__instance),
+                Command_Toggle toggle when toggle.hotKey == KeyBindingDefOf.Misc3 =>
+                    owner && (toggle.Disabled || CanSelect(__instance.ForPrisoners ? BedOwnerType.Colonist : BedOwnerType.Prisoner)),
+                Command_Toggle toggle when toggle.hotKey == KeyBindingDefOf.Misc2 => medical,
+                _ => true
+            });
+        }
+    }
+
+    [HarmonyPatch(typeof(Command_SetBedOwnerType), nameof(Command_SetBedOwnerType.ProcessInput))]
+    static class TypeMenu
+    {
+        static void Add(List<FloatMenuOption> options, FloatMenuOption option, BedOwnerType type)
+        {
+            if (!PlayerRelations.Active || CanSelect(type)) options.Add(option);
+        }
+
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var add = AccessTools.Method(typeof(List<FloatMenuOption>), nameof(List<FloatMenuOption>.Add));
+            BedOwnerType[] choices = [BedOwnerType.Colonist, BedOwnerType.Prisoner, BedOwnerType.Slave];
+            int i = 0;
+            foreach (var code in instructions)
+            {
+                if (!code.Calls(add)) yield return code;
+                else
+                {
+                    yield return new CodeInstruction(OpCodes.Ldc_I4, (int)choices[i++]).MoveLabelsFrom(code);
+                    yield return CodeInstruction.Call(typeof(TypeMenu), nameof(Add));
+                }
+            }
+            if (i != choices.Length) throw new InvalidOperationException("Unexpected bed owner menu options.");
         }
     }
 
     [HarmonyPatch]
     static class ChangeType
     {
-        static IEnumerable<MethodBase> TargetMethods()
-        {
-            yield return AccessTools.PropertySetter(typeof(Building_Bed), nameof(Building_Bed.Medical));
-            yield return AccessTools.PropertySetter(typeof(Building_Bed), nameof(Building_Bed.ForOwnerType));
-            yield return AccessTools.PropertySetter(typeof(Building_Bed), nameof(Building_Bed.ForPrisoners));
-        }
+        static MethodBase TargetMethod() => MpMethodUtil.GetLambda(typeof(Building_Bed),
+            nameof(Building_Bed.SetBedOwnerTypeByInterface));
 
-        static bool Prefix(Building_Bed __instance, MethodBase __originalMethod) =>
+        static bool Prefix(List<Building_Bed> ___bedsToAffect, BedOwnerType ___ownerType) =>
+            !PlayerRelations.Active || TickPatch.currentExecutingCmdFaction is not { } actor ||
+            CanChangeGroup(___bedsToAffect, ___ownerType, actor, ___bedsToAffect);
+    }
+
+    // Room recalculation must convert every bed. Vanilla UnclaimBed only clears a pawn's main bed.
+    [HarmonyPatch(typeof(Building_Bed), nameof(Building_Bed.ForPrisoners), MethodType.Setter)]
+    static class PrisonRoom
+    {
+        static void Prefix(Building_Bed __instance, bool value)
+        {
+            if (!value || __instance.ForPrisoners || !PlayerRelations.Active || !PlayerRelations.Player(__instance.Faction) ||
+                !__instance.def.building.bed_humanlike || __instance.ForHumanBabies ||
+                Current.ProgramState != ProgramState.Playing && Scribe.mode != LoadSaveMode.Inactive) return;
+            var owners = __instance.OwnersForReading;
+            for (int i = owners.Count - 1; i >= 0; i--)
+            {
+                var pawn = owners[i];
+                ModCompat.SensibleBeds.Forget(pawn, __instance);
+                if (pawn.ownership.OwnedBed != __instance) __instance.CompAssignableToPawn.ForceRemovePawn(pawn);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Building_Bed), nameof(Building_Bed.Medical), MethodType.Setter)]
+    static class ChangeMedical
+    {
+        static bool Prefix(Building_Bed __instance) =>
             !PlayerRelations.Active || !__instance.Spawned || !PlayerRelations.Player(__instance.Faction) ||
-            TickPatch.currentExecutingCmdFaction is not { } actor ||
-            (actor == __instance.Faction || __originalMethod.Name == "set_Medical") && CanChange(__instance, actor);
+            TickPatch.currentExecutingCmdFaction is not { } actor || CanChange(__instance, actor);
     }
 }

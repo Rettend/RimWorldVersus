@@ -72,11 +72,19 @@ static class AlliedConstruction
             t.Faction == pawn.Faction;
     }
 
+    internal static Faction InstallOwner(Blueprint_Install plan) =>
+        plan.miniToInstall is { } item ? ItemOwnership.Get(item) : plan.buildingToReinstall?.Faction;
+
     static bool Eligible(Thing t, Pawn pawn)
     {
         if (t.Faction != pawn.Faction && !Shared(pawn, t)) return false;
-        if (t is Blueprint_Install install && install.ThingToInstall is Building source &&
-            PlayerRelations.Pair(pawn.Faction, source.Faction) && !Shared(pawn, source)) return false;
+        if (t is Blueprint_Install install)
+        {
+            var owner = InstallOwner(install);
+            if (PlayerRelations.Pair(pawn.Faction, owner) &&
+                (!AlliedJobs.LivingAllies(pawn.Faction, owner) || !Worker(pawn) ||
+                 install.buildingToReinstall is { } source && !BuildingAccess.Shareable(source))) return false;
+        }
         if (t is Blueprint or Frame && t.def?.entityDefToBuild is TerrainDef terrain && t.Spawned &&
             BuildingWork.ProtectedFloor(t.Map, t.Position, terrain.isFoundation, pawn.Faction)) return false;
         return t is not Blueprint plan || !Superseded(plan);
@@ -151,7 +159,8 @@ static class AlliedConstruction
         static void SetOwner(Thing result, Faction worker, Blueprint plan)
         {
             var owner = PlayerRelations.Allied(worker, plan.Faction) ? plan.Faction : worker;
-            if (plan is Blueprint_Install && PlayerRelations.Allied(owner, result.Faction)) owner = result.Faction;
+            if (plan is Blueprint_Install install && InstallOwner(install) is { } source && PlayerRelations.Allied(owner, source))
+                owner = source;
             result.SetFactionDirect(owner);
         }
 

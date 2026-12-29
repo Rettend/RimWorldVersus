@@ -1,10 +1,112 @@
 using System.Collections;
 using System.Reflection;
+using System.Reflection.Emit;
+using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 
 internal static class SharedWorkChecks
 {
+    static object stacks;
+    static object occupant;
+    static bool ticking;
+    static object Patient(int slot) => slot == 1 ? occupant : null;
+
+    static IEnumerable<CodeInstruction> Fixture(IEnumerable<CodeInstruction> _, MethodBase __originalMethod)
+    {
+        if (__originalMethod.Name == "get_Ticking")
+            yield return CodeInstruction.LoadField(typeof(SharedWorkChecks), nameof(ticking));
+        else if (__originalMethod.Name == "IsForbidden")
+            yield return new CodeInstruction(OpCodes.Ldc_I4_0);
+        else if (__originalMethod.Name != "EndCurrentJob")
+        {
+            if (__originalMethod.Name == "GetCurOccupant")
+            {
+                yield return new CodeInstruction(OpCodes.Ldarg_1);
+                yield return CodeInstruction.Call(typeof(SharedWorkChecks), nameof(Patient));
+            }
+            else yield return CodeInstruction.LoadField(typeof(SharedWorkChecks), nameof(stacks));
+            yield return new CodeInstruction(OpCodes.Castclass, ((MethodInfo)__originalMethod).ReturnType);
+        }
+        yield return new CodeInstruction(OpCodes.Ret);
+    }
+
+    static void Materials(Assembly game, Assembly mp, object pawn, object second)
+    {
+        Type G(string name) => game.GetType("Verse." + name, true);
+        Type M(string name) => mp.GetType("Multiplayer.Client." + name, true);
+        object New(Type type) => RuntimeHelpers.GetUninitializedObject(type);
+        var map = New(G("Map"));
+        var lister = New(G("ListerThings"));
+        AccessTools.Field(map.GetType(), "listerThings").SetValue(map, lister);
+        var comp = New(M("MultiplayerMapComp"));
+        var cache = Activator.CreateInstance(M("Factions.ConstructionMaterials"));
+        AccessTools.Field(comp.GetType(), "map").SetValue(comp, map);
+        AccessTools.Field(comp.GetType(), "constructionMaterials").SetValue(comp, cache);
+        var state = AccessTools.Field(M("Multiplayer"), "game").GetValue(null);
+        var maps = AccessTools.Field(state.GetType(), "mapComps");
+        var previous = maps.GetValue(state);
+        var list = (IList)Activator.CreateInstance(maps.FieldType);
+        list.Add(comp);
+        var need = New(G("ThingDef"));
+        var stack = New(G("Thing"));
+        var amount = AccessTools.Field(stack.GetType(), "stackCount");
+        var lookup = AccessTools.Method(lister.GetType(), "ThingsOfDef");
+        var stock = (IList)Activator.CreateInstance(lookup.ReturnType);
+        stock.Add(stack);
+        var harmony = new Harmony("tests.allies.materials");
+        try
+        {
+            stacks = stock;
+            maps.SetValue(state, list);
+            foreach (var target in new[] { lookup, AccessTools.PropertyGetter(M("Multiplayer"), "Ticking"),
+                         AccessTools.Method(game.GetType("RimWorld.ForbidUtility"), "IsForbidden", [G("Thing"), G("Pawn")]) })
+                harmony.Patch(target, transpiler: new HarmonyMethod(typeof(SharedWorkChecks), nameof(Fixture)));
+            var check = AccessTools.Method(M("Factions.ConstructionMaterials+Check"), "Prefix");
+            var clear = AccessTools.Method(M("Factions.ConstructionMaterials+Clear"), "Postfix");
+            bool Has(object worker, int requested)
+            {
+                object[] args = [map, need, requested, worker, false];
+                if ((bool)check.Invoke(null, args)) throw new Exception("Used vanilla availability cache");
+                return (bool)args[4];
+            }
+            amount.SetValue(stack, 1);
+            ticking = false;
+            if (Has(pawn, 10)) throw new Exception("Menu found missing stock");
+            amount.SetValue(stack, 12);
+            ticking = true;
+            if (Has(pawn, 20) || !Has(pawn, 10)) throw new Exception("Expensive plan suppressed affordable plan");
+            ticking = false;
+            amount.SetValue(stack, 0);
+            if (Has(pawn, 10)) throw new Exception("Menu read the tick cache");
+            ticking = true;
+            if (!Has(pawn, 10) || Has(second, 10)) throw new Exception("Shared stock result across contexts or pawns");
+            clear.Invoke(null, [map]);
+            amount.SetValue(stack, 4);
+            var extra = New(G("Thing"));
+            amount.SetValue(extra, 5);
+            stock.Add(extra);
+            if (!Has(pawn, 2) || !Has(pawn, 9) || Has(pawn, 10)) throw new Exception("Partial count treated as total");
+            var available = AccessTools.Method(cache.GetType(), "Available");
+            var hot = Expression.Lambda<Func<bool>>(Expression.Call(available, Expression.Constant(map),
+                Expression.Constant(need), Expression.Constant(9), Expression.Constant(pawn), Expression.Constant(cache))).Compile();
+            for (int i = 0; i < 2048; ++i) hot();
+            long start = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 4096; ++i)
+                if (!hot()) throw new Exception("Lost a cached material count");
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+            if (bytes != 0) throw new Exception($"Construction material hits allocated {bytes} bytes");
+            Console.WriteLine("ALLIES construction material cache hits: 0 bytes in 4096 calls");
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            maps.SetValue(state, previous);
+            stacks = null;
+            ticking = false;
+        }
+    }
+
     internal static void Check(Assembly game, Assembly mp, object own, object ally, object neutral, object enemy)
     {
         object New(string name) => RuntimeHelpers.GetUninitializedObject(game.GetType(name, true));
@@ -33,6 +135,7 @@ internal static class SharedWorkChecks
         }
 
         var worker = Colonist(own);
+        Materials(game, mp, worker, Colonist(own));
         var plan = New("RimWorld.Blueprint_Build");
         Set(plan, "mapIndexOrState", (sbyte)-1);
         var frame = New("RimWorld.Frame");
@@ -57,9 +160,62 @@ internal static class SharedWorkChecks
         Set(building, "factionInt", ally);
         var move = New("RimWorld.Blueprint_Install");
         Set(move, "factionInt", own);
+        Set(move, "buildingToReinstall", building);
         complete.Invoke(null, [building, own, move]);
         if (Field(building, "factionInt").GetValue(building) != ally) throw new Exception("Move changed building owner");
         Console.WriteLine("ALLIES construction access, blueprint completion and reinstall ownership");
+
+        var wrapper = New("RimWorld.MinifiedThing");
+        Set(move, "mapIndexOrState", (sbyte)-1);
+        Set(move, "buildingToReinstall", null);
+        Set(move, "miniToInstall", wrapper);
+        var record = Rule("ItemOwnership", "Record");
+        var eligible = Rule("AlliedConstruction", "Eligible");
+        bool Install() => (bool)eligible.Invoke(null, [move, worker]);
+        Set(building, "factionInt", neutral);
+        var contents = Activator.CreateInstance(game.GetType("Verse.ThingOwner`1").MakeGenericType(game.GetType("Verse.Thing")), [wrapper]);
+        ((IList)Field(contents, "innerList").GetValue(contents)).Add(building);
+        Set(wrapper, "innerContainer", contents);
+        foreach (var owner in new[] { own, ally, neutral, enemy, null })
+        {
+            record.Invoke(null, [wrapper, owner]);
+            if (Install() != (owner != neutral && owner != enemy)) throw new Exception("Install ignored current item owner");
+        }
+        var jobs = New("Verse.AI.Pawn_JobTracker");
+        Set(worker, "jobs", jobs);
+        var installJob = New("Verse.AI.Job");
+        Set(jobs, "curJob", installJob);
+        Set(installJob, "targetA", Activator.CreateInstance(game.GetType("Verse.LocalTargetInfo"), [wrapper]));
+        Set(installJob, "targetB", Activator.CreateInstance(game.GetType("Verse.LocalTargetInfo"), [move]));
+        var installPatch = new Harmony("tests.allies.install");
+        try
+        {
+            installPatch.Patch(AccessTools.Method(jobs.GetType(), "EndCurrentJob"),
+                transpiler: new HarmonyMethod(typeof(SharedWorkChecks), nameof(Fixture)));
+            var replace = Rule("AlliedConstruction+Build", "Prefix");
+            object[] args = [move, worker, false];
+            record.Invoke(null, [wrapper, own]);
+            if (!(bool)replace.Invoke(null, args)) throw new Exception("Own purchase blocked by stale inner faction");
+            record.Invoke(null, [wrapper, enemy]);
+            if ((bool)replace.Invoke(null, args) || !(bool)args[2])
+                throw new Exception("Install job continued after ownership changed");
+        }
+        finally
+        {
+            installPatch.UnpatchAll(installPatch.Id);
+            Set(worker, "jobs", null);
+        }
+        record.Invoke(null, [wrapper, own]);
+        Set(building, "factionInt", ally);
+        complete.Invoke(null, [building, own, move]);
+        if (Field(building, "factionInt").GetValue(building) != own) throw new Exception("Sold building returned to old ally");
+        Set(move, "miniToInstall", null);
+        Set(move, "buildingToReinstall", building);
+        Set(building, "factionInt", neutral);
+        if (Install()) throw new Exception("Moved a standing neutral building");
+        Set(building, "factionInt", ally);
+        if (!Install()) throw new Exception("Could not reinstall an allied building");
+        Console.WriteLine("ALLIES construction install uses current wrapper owner and preserves standing owner");
 
         var other = New("RimWorld.Blueprint_Build");
         var blueprintDef = New("Verse.ThingDef");
@@ -172,7 +328,22 @@ internal static class SharedWorkChecks
             Set(bed, "factionInt", ally);
             Separation(bed);
             var change = Rule("AlliedBeds", "CanChange");
-            bool Medical(object actor) => (bool)change.Invoke(null, [bed, actor]);
+            var command = Rule("CommandOwnership", "Method");
+            var medical = AccessTools.PropertySetter(bed.GetType(), "Medical");
+            var sender = AccessTools.Field(mp.GetType("Multiplayer.Client.TickPatch"), "currentExecutingCmdFaction");
+            bool Medical(object actor)
+            {
+                var old = sender.GetValue(null);
+                try
+                {
+                    sender.SetValue(null, actor);
+                    bool allowed = (bool)change.Invoke(null, [bed, actor]);
+                    if ((bool)command.Invoke(null, [medical, bed, new object[] { false }, false]) != allowed)
+                        throw new Exception("Medical toggle and synchronized command disagree");
+                    return allowed;
+                }
+                finally { sender.SetValue(null, old); }
+            }
             if (!Medical(own) || !Medical(ally)) throw new Exception("Free allied bed cannot be made medical");
             owners.Add(worker);
             if (Medical(ally)) throw new Exception("Bed owner could evict an allied sleeper with the medical toggle");
@@ -181,10 +352,62 @@ internal static class SharedWorkChecks
             owners.Add(Colonist(ally));
             if (CanClaim(worker) || Medical(own)) throw new Exception("Ally could evict a local sleeper");
             owners.Clear();
+            var occupantPatch = new Harmony("tests.allies.occupant");
+            var type = Field(bed, "forOwnerType").FieldType;
+            var prison = Enum.Parse(type, "Prisoner");
+            var slave = Enum.Parse(type, "Slave");
+            var checkRoom = Rule("AlliedBeds", "CanChangeRoom");
+            var room = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(bed.GetType()));
+            var first = New("RimWorld.Building_Bed");
+            Set(first, "def", def);
+            Set(first, "factionInt", ally);
+            var firstAssignment = New("RimWorld.CompAssignableToPawn_Bed");
+            List(firstAssignment, "assignedPawns");
+            List(first, "comps").Add(firstAssignment);
+            room.Add(first);
+            room.Add(bed);
+            bool Room(object next, object pending = null) => (bool)checkRoom.Invoke(null, [room, next, ally, pending]);
+            try
+            {
+                occupantPatch.Patch(AccessTools.Method(bed.GetType(), "GetCurOccupant"),
+                    transpiler: new HarmonyMethod(typeof(SharedWorkChecks), nameof(Fixture)));
+                Set(def, "size", Activator.CreateInstance(game.GetType("Verse.IntVec2"), [2, 1]));
+                Set(bed, "medicalInt", true);
+                occupant = worker;
+                if (Medical(ally) || !Medical(own)) throw new Exception("Bed owner could evict an unassigned allied patient");
+                occupant = Colonist(ally);
+                if (Medical(own) || !Medical(ally)) throw new Exception("Ally could evict an unassigned local patient");
+                occupant = null;
+                if (!Medical(ally) || !Room(prison, room)) throw new Exception("Empty beds cannot change type");
+                Set(bed, "medicalInt", false);
+                Set(bed, "factionInt", own);
+                if (Room(prison) || Room(prison, room) || !Room(slave))
+                    throw new Exception("Room change did not distinguish prisoner conversion from a single-bed change");
+                Set(bed, "factionInt", ally);
+                var pending = (IList)Activator.CreateInstance(room.GetType());
+                pending.Add(first);
+                if (Room(prison, pending)) throw new Exception("Stale room selection changed only some beds");
+                owners.Add(worker);
+                if (Room(prison, room)) throw new Exception("Room change evicted a newly assigned ally");
+                var ownership = New("RimWorld.Pawn_Ownership");
+                Set(worker, "ownership", ownership);
+                Set(ownership, "pawn", worker);
+                Set(ownership, "intOwnedBed", first);
+                List(assignment, "uninstalledAssignedPawns");
+                Rule("AlliedBeds+PrisonRoom", "Prefix").Invoke(null, [bed, true]);
+                if (owners.Contains(worker) || Field(ownership, "intOwnedBed").GetValue(ownership) != first)
+                    throw new Exception("Forced prison room conversion left a secondary assignment or removed the main bed");
+                Console.WriteLine("ALLIES bed occupants, atomic room changes and forced prison conversion");
+            }
+            finally
+            {
+                occupantPatch.UnpatchAll(occupantPatch.Id);
+                occupant = null;
+            }
             foreach (var kind in new[] { "Prisoner", "Slave" })
             {
                 Set(bed, "forOwnerType", Enum.Parse(Field(bed, "forOwnerType").FieldType, kind));
-                if (rest.Invoke(null, [bed, worker, worker]) == own) throw new Exception($"Shared a {kind} bed");
+                if (CanClaim(worker) || rest.Invoke(null, [bed, worker, worker]) == own) throw new Exception($"Shared a {kind} bed");
             }
             Console.WriteLine("ALLIES bed access, occupied slots and captive beds");
         }

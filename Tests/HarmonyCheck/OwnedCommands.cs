@@ -10,6 +10,13 @@ internal static class OwnedCommands
     static void Set(object obj, string name, object value) => AccessTools.Field(obj.GetType(), name).SetValue(obj, value);
 
     static object selection, facilities;
+    static bool incompatible;
+
+    static bool Ideology(ref bool __result)
+    {
+        __result = incompatible;
+        return false;
+    }
 
     static IEnumerable<CodeInstruction> Fixture(IEnumerable<CodeInstruction> _, MethodBase __originalMethod)
     {
@@ -153,6 +160,7 @@ internal static class OwnedCommands
             switch (type.Name)
             {
                 case "Building_Bed":
+                    Link("def", def);
                     Bind("comps");
                     ((IList)Get(value, "comps")).Add(Make(G("RimWorld.CompAssignableToPawn_Bed")));
                     break;
@@ -243,6 +251,8 @@ internal static class OwnedCommands
         foreach (var check in eligibility)
             harmony.Patch(check, transpiler: new HarmonyMethod(typeof(OwnedCommands), nameof(Eligible)));
 
+        var ideology = AccessTools.Method(G("RimWorld.CompAssignableToPawn_Bed"), "IdeoligionForbids");
+        harmony.Patch(ideology, prefix: new HarmonyMethod(typeof(OwnedCommands), nameof(Ideology)));
         var members = (IList)AccessTools.Field(G("RimWorld.StorageGroupUtility"), "tmpMembers").GetValue(null);
         var storage = Make(G("RimWorld.Building_Storage"));
         var previousActor = actor.GetValue(null);
@@ -282,6 +292,23 @@ internal static class OwnedCommands
                     (bool)fieldRule.Invoke(null, [flick, "wantSwitchOn"]) != allowed)
                     throw new Exception("Designation or flick ownership mismatch after stove ownership changed");
             }
+            var assignment = Make(G("RimWorld.CompAssignableToPawn_Bed"));
+            var assign = AccessTools.Method(assignment.GetType(), "TryAssignPawn");
+            var occupants = (IList)Get(assignment, "assignedPawns");
+            var props = RuntimeHelpers.GetUninitializedObject(G("RimWorld.CompProperties_AssignableToPawn"));
+            Set(props, "maxAssignedPawnsCount", 2);
+            Set(assignment, "props", props);
+            occupants.Clear();
+            bool CanAssign() => (bool)methodRule.Invoke(null, [assign, assignment, new[] { pawn }, false]);
+            if (!CanAssign()) throw new Exception("Could not assign an empty double bed");
+            occupants.Add(traveler);
+            incompatible = true;
+            if (CanAssign()) throw new Exception("Bed command ignored a new ideology conflict");
+            incompatible = false;
+            if (!CanAssign()) throw new Exception("Compatible double bed assignment denied");
+            occupants.Clear();
+            occupants.Add(pawn);
+            Console.WriteLine("ALLIES bed assignment rechecks ideology after another assignment");
             foreach (var handler in handlers.Cast<object>())
             {
                 if ((bool)Get(handler, "debugOnly") || (bool)Get(handler, "hostOnly")) continue;
@@ -331,6 +358,8 @@ internal static class OwnedCommands
         }
         finally
         {
+            incompatible = false;
+            harmony.Unpatch(ideology, HarmonyPatchType.Prefix, harmony.Id);
             members.Remove(storage);
             Set(map, "lordManager", previousLords);
             Set(map, "listerBuildings", previousBuildings);
