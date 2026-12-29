@@ -43,30 +43,46 @@ static class TravelEncounter
     }
 }
 
-[HarmonyPatch(typeof(Caravan), nameof(Caravan.PlayerWealthForStoryteller), MethodType.Getter)]
-static class TravelWealth
+[HarmonyPatch(typeof(StorytellerUtility), nameof(StorytellerUtility.DefaultThreatPointsNow))]
+static class TravelThreat
 {
-    static void Postfix(Caravan __instance, ref float __result)
+    static float Wealth(IIncidentTarget target)
     {
-        if (TravelGroups.Of(__instance) is not { } group || group.Leader != __instance) return;
-        foreach (var companion in group.Members)
+        if (target is not Caravan caravan || TravelGroups.Of(caravan) is not { } group)
+            return target.PlayerWealthForStoryteller;
+        float wealth = 0;
+        foreach (var member in group.Members)
         {
-            if (companion == __instance) continue;
-            FactionContext.Push(companion.Faction);
-            try { __result += companion.PlayerWealthForStoryteller; }
+            FactionContext.Push(member.Faction);
+            try { wealth += member.PlayerWealthForStoryteller; }
+            finally { FactionContext.Pop(); }
+        }
+        return wealth;
+    }
+
+    static IEnumerable<Pawn> Pawns(IIncidentTarget target) =>
+        target is Caravan caravan && TravelGroups.Of(caravan) is { } group
+            ? Participants(group) : target.PlayerPawnsForStoryteller;
+
+    static IEnumerable<Pawn> Participants(TravelGroup group)
+    {
+        // The storyteller checks IsFreeColonist and IsColonyMech in the current faction.
+        foreach (var member in group.Members)
+        {
+            FactionContext.Push(member.Faction);
+            try
+            {
+                foreach (var pawn in member.PlayerPawnsForStoryteller) yield return pawn;
+            }
             finally { FactionContext.Pop(); }
         }
     }
-}
 
-[HarmonyPatch(typeof(Caravan), nameof(Caravan.PlayerPawnsForStoryteller), MethodType.Getter)]
-static class TravelPawns
-{
-    static void Postfix(Caravan __instance, ref IEnumerable<Pawn> __result)
-    {
-        if (TravelGroups.Of(__instance) is { } group && group.Leader == __instance)
-            __result = group.Members.SelectMany(c => c.PawnsListForReading.Where(p => p.Faction == c.Faction));
-    }
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) =>
+        instructions.MethodReplacer(AccessTools.PropertyGetter(typeof(IIncidentTarget), nameof(IIncidentTarget.PlayerWealthForStoryteller)),
+                AccessTools.Method(typeof(TravelThreat), nameof(Wealth)))
+            .MethodReplacer(AccessTools.PropertyGetter(typeof(IIncidentTarget), nameof(IIncidentTarget.PlayerPawnsForStoryteller)),
+                AccessTools.Method(typeof(TravelThreat), nameof(Pawns)));
 }
 
 [HarmonyPatch(typeof(Caravan), nameof(Caravan.Visibility), MethodType.Getter)]
