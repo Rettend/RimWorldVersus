@@ -1,7 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$VersusFolder,
-      [Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version)
+      [Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version, [switch]$Untested)
 . "$PSScriptRoot\Check.ps1"
-if ([IO.File]::ReadAllText("$PSScriptRoot\tested.txt") -match ':pending') { throw 'Test the new mod versions first: run Setup with -Record.' }
+if (!$Untested -and [IO.File]::ReadAllText("$PSScriptRoot\tested.txt") -match ':pending') { throw 'tested.txt has untested mod versions. See the README.' }
 $src = (Get-Item -LiteralPath $VersusFolder).FullName
 if (([xml][IO.File]::ReadAllText("$src\About\About.xml")).ModMetaData.packageId -ne 'rwmt.multiplayer' -or
     !(Test-Path -LiteralPath "$src\1.7\AssembliesCustom\Multiplayer.dll")) { throw 'Choose the built Versus Multiplayer folder.' }

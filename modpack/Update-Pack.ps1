@@ -1,7 +1,7 @@
-# Moves the pack to the latest Workshop versions. Run Setup with -Record afterwards, then test before releasing.
+# Moves the pack to the latest Workshop versions. The README has the next steps.
 . "$PSScriptRoot\Check.ps1"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$form = @{ itemcount = $mods.Count }
+$form = @{}
 $numbers = @($mods | ForEach-Object { if ($_.folder -eq 'versus.local.vtetextures') { '2016436324' } else { $_.folder } } | Where-Object { $_ -match '^\d+$' })
 $form.itemcount = $numbers.Count
 for ($i=0; $i -lt $numbers.Count; $i++) { $form["publishedfileids[$i]"] = $numbers[$i] }

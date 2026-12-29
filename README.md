@@ -92,7 +92,11 @@ Your colony is saved under your player name. If you want a new name, change it i
 
 See [Build Versus](docs/local-build.md). To make the release zip from a build, run `powershell -ExecutionPolicy Bypass -File modpack\Package.ps1 artifacts\local-mod\Multiplayer -Version 0.3.0` with the new version number. The release tag must match it, such as `v0.3.0`.
 
-To move the modpack to the latest Workshop versions, run `modpack\Update-Pack.ps1`, then run `modpack\Setup.ps1 -Record` from a packaged copy and test the game before you release it.
+To move the modpack to the latest Workshop versions:
+
+1. Run `modpack\Update-Pack.ps1`, then `Package.ps1` with `-Untested`.
+2. Extract the zip, run its `Setup.ps1` with `-Record -HomeFolder <test folder>`, and test the game.
+3. Copy `tested.txt` from the extracted folder back to `modpack`, then run `Package.ps1` again without `-Untested`.
 
 ## Credits
 
