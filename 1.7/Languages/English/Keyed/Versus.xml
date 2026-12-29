@@ -49,7 +49,7 @@
   <MpVersusWantsAlliance>{0} offers an alliance.</MpVersusWantsAlliance>
   <MpVersusWantsPeace>{0} offers peace.</MpVersusWantsPeace>
   <MpVersusAllianceOffer>Alliance offer</MpVersusAllianceOffer>
-  <MpVersusSharedResearch>Your research is always at least half as far as your best ally’s. You finish each project yourself.</MpVersusSharedResearch>
+  <MpVersusSharedResearch>Allies add half of their research work to your projects. You finish each project yourself.</MpVersusSharedResearch>
   <MpVersusPeaceOffer>Peace offer</MpVersusPeaceOffer>
   <MpVersusAllianceSent>Alliance offer sent</MpVersusAllianceSent>
   <MpVersusPeaceSent>Peace offer sent</MpVersusPeaceSent>

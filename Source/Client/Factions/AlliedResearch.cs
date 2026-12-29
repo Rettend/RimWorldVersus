@@ -16,6 +16,9 @@ internal static class AlliedResearch
         internal readonly float progress = progress;
         internal readonly int prints = prints;
 
+        internal Amount IncreasesSince(Amount before) =>
+            new(Math.Max(0, progress - before.progress), prints > before.prints ? prints : 0);
+
         internal Amount Union(Amount other) => new(Math.Max(progress, other.progress), Math.Max(prints, other.prints));
     }
 
@@ -60,21 +63,22 @@ internal static class AlliedResearch
     static List<Faction> Players() => Multiplayer.WorldComp.factionData.Keys
         .Select(id => Find.FactionManager.GetById(id)).Where(PlayerRelations.Player).ToList();
 
-    // The same rule applies when joining and during the alliance, so queues and completed projects stay separate.
-    static Amount Floor(ResearchProjectDef project, Amount best) =>
-        new(Math.Min(project.Cost, best.progress) * AllyShare, best.prints);
-
-    static void Share(ResearchManager manager, ResearchProjectDef project)
+    static void Share(ResearchManager manager, ResearchProjectDef project, Amount before)
     {
         if (project == null || Source(manager) is not { } actor) return;
-        var floor = Floor(project, new Records(manager).Read(project));
-        if (floor.progress <= 0 && floor.prints <= 0) return;
+        var change = new Records(manager).Read(project).IncreasesSince(before);
+        if (change.progress <= 0 && change.prints <= 0) return;
         foreach (var ally in Connected(actor, Players()))
-        {
-            if (ally == actor) continue;
-            var records = new Records(Multiplayer.WorldComp.factionData[ally.loadID].researchManager);
-            records.Raise(project, records.Read(project), floor);
-        }
+            if (ally != actor)
+                Help(new Records(Multiplayer.WorldComp.factionData[ally.loadID].researchManager), project, change);
+    }
+
+    // Stops just short of done, so every colony finishes its own projects.
+    static void Help(Records member, ResearchProjectDef project, Amount change)
+    {
+        var old = member.Read(project);
+        float almost = BitConverter.Int32BitsToSingle(BitConverter.SingleToInt32Bits(project.Cost) - 1);
+        member.Raise(project, old, new Amount(Math.Min(almost, old.progress + change.progress * AllyShare), change.prints));
     }
 
     static void Join(Records[] members, ResearchProjectDef project)
@@ -84,7 +88,7 @@ internal static class AlliedResearch
         if (best.progress <= 0 && best.prints <= 0) return;
 
         // Including a member's own progress in the maximum can never raise it.
-        var floor = Floor(project, best);
+        var floor = new Amount(Math.Min(project.Cost, best.progress) * AllyShare, best.prints);
         foreach (var member in members) member.Raise(project, member.Read(project), floor);
     }
 
@@ -107,7 +111,14 @@ internal static class AlliedResearch
     [HarmonyPatch(typeof(ResearchManager), nameof(ResearchManager.ResearchPerformed))]
     static class Work
     {
-        static void Postfix(ResearchManager __instance) => Share(__instance, __instance.GetProject());
+        static void Prefix(ResearchManager __instance, ref (ResearchProjectDef project, Amount before) __state)
+        {
+            if (PlayerRelations.Active && __instance.GetProject() is { } project)
+                __state = (project, new Records(__instance).Read(project));
+        }
+
+        static void Postfix(ResearchManager __instance, (ResearchProjectDef project, Amount before) __state) =>
+            Share(__instance, __state.project, __state.before);
     }
 
     [HarmonyPatch]
@@ -118,16 +129,17 @@ internal static class AlliedResearch
             yield return AccessTools.Method(typeof(ResearchManager), nameof(ResearchManager.AddProgress));
             yield return AccessTools.Method(typeof(ResearchManager), nameof(ResearchManager.ApplyTechprint));
             yield return AccessTools.Method(typeof(ResearchManager), nameof(ResearchManager.AddTechprints));
+            yield return AccessTools.Method(typeof(ResearchManager), nameof(ResearchManager.FinishProject));
             yield return AccessTools.Method(typeof(ResearchManager), nameof(ResearchManager.ApplyKnowledge),
                 [typeof(ResearchProjectDef), typeof(float), typeof(float).MakeByRefType()]);
         }
 
-        static void Postfix(ResearchManager __instance, ResearchProjectDef __0) => Share(__instance, __0);
-    }
+        static void Prefix(ResearchManager __instance, ResearchProjectDef __0, ref Amount __state)
+        {
+            if (PlayerRelations.Active && __0 != null) __state = new Records(__instance).Read(__0);
+        }
 
-    [HarmonyPatch(typeof(ResearchManager), nameof(ResearchManager.FinishProject))]
-    static class Completion
-    {
-        static void Postfix(ResearchManager __instance, ResearchProjectDef proj) => Share(__instance, proj);
+        static void Postfix(ResearchManager __instance, ResearchProjectDef __0, Amount __state) =>
+            Share(__instance, __0, __state);
     }
 }
