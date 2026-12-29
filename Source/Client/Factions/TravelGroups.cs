@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
@@ -20,14 +21,12 @@ public sealed class TravelGroups(World world) : WorldComponent(world)
 {
     List<TravelGroup> groups = [];
 
+    static readonly ConditionalWeakTable<Caravan, TravelGroup> membership = new();
     static TravelGroups Current => Find.World.GetComponent<TravelGroups>();
 
     internal static TravelGroup Of(Caravan caravan)
     {
-        if (caravan == null || !PlayerRelations.Active) return null;
-        foreach (var group in Current.groups)
-            if (group.Members.Contains(caravan)) return group;
-        return null;
+        return caravan != null && membership.TryGetValue(caravan, out var group) && PlayerRelations.Active ? group : null;
     }
 
     public override void ExposeData()
@@ -37,12 +36,16 @@ public sealed class TravelGroups(World world) : WorldComponent(world)
         if (Scribe.mode != LoadSaveMode.PostLoadInit) return;
         foreach (var group in groups) group.Members.RemoveAll(c => c == null);
         groups.RemoveAll(g => g.Members.Count < 2);
+        foreach (var group in groups)
+            foreach (var member in group.Members)
+                membership.Add(member, group);
     }
 
     internal static bool CanFollow(Caravan caravan, Caravan target) =>
         caravan is { Spawned: true, Shuttle: null } && target is { Spawned: true, Shuttle: null } &&
         PlayerRelations.Allied(caravan.Faction, target.Faction) &&
-        (Of(target) is not { } group || group.Members.All(c => PlayerRelations.Allied(caravan.Faction, c.Faction)));
+        (Of(target) is not { } group || !group.Members.Contains(caravan) &&
+            group.Members.All(c => c.Faction == caravan.Faction || PlayerRelations.Allied(caravan.Faction, c.Faction)));
 
     internal static void Follow(Caravan caravan, Caravan target)
     {
@@ -67,9 +70,18 @@ public sealed class TravelGroups(World world) : WorldComponent(world)
         {
             group = new TravelGroup();
             group.Members.Add(target);
+            membership.Add(target, group);
             Current.groups.Add(group);
         }
         group.Members.Add(caravan);
+        membership.Add(caravan, group);
+        var path = group.Leader.pather;
+        if (path.Moving && path.nextTile != group.Leader.Tile && path.nextTileCostLeft > 0)
+        {
+            int cost = Caravan_PathFollower.CostToMove(group.Leader, group.Leader.Tile, path.nextTile);
+            path.nextTileCostLeft *= cost / path.nextTileCostTotal;
+            path.nextTileCostTotal = cost;
+        }
     }
 
     internal static void Alone(Caravan caravan)
@@ -79,22 +91,37 @@ public sealed class TravelGroups(World world) : WorldComponent(world)
         Leave(caravan);
     }
 
-    internal static void CheckAlliances(Faction leaver)
+    internal static void Vacated(int factionId)
     {
         if (!PlayerRelations.Active) return;
-        foreach (var group in Current.groups.ToArray())
+        foreach (var caravan in Find.WorldObjects.Caravans)
+        {
+            if (caravan.Faction?.loadID != factionId) continue;
+            if (caravan.pather.ArrivalAction is JoinCaravan) caravan.pather.StopDead();
+            Leave(caravan);
+        }
+    }
+
+    internal void CheckAlliances(Faction leaver)
+    {
+        if (!PlayerRelations.Active) return;
+        foreach (var group in groups.ToArray())
         {
             foreach (var member in group.Members.ToArray())
                 if (member.Faction == leaver || !member.Spawned || !PlayerRelations.Participating(member.Faction))
                     Leave(member);
             foreach (var member in group.Members.Skip(1).ToArray())
-                if (!PlayerRelations.Allied(group.Leader.Faction, member.Faction)) Leave(member);
+                if (group.Leader.Faction != member.Faction && !PlayerRelations.Allied(group.Leader.Faction, member.Faction))
+                    Leave(member);
         }
     }
 
     internal static void Leave(Caravan caravan)
     {
         if (Of(caravan) is not { } group) return;
+        membership.Remove(caravan);
+        if (group.Members.Count == 2)
+            foreach (var member in group.Members) membership.Remove(member);
         group.party.Leave(caravan);
         if (group.Leader == null) Current.groups.Remove(group);
     }
@@ -144,7 +171,7 @@ static class TravelPace
     }
 }
 
-[HarmonyPatch(typeof(WorldObject), "PositionChanged")]
+[HarmonyPatch(typeof(WorldObject), nameof(WorldObject.Tile), MethodType.Setter)]
 static class TravelStep
 {
     static void Postfix(WorldObject __instance)
