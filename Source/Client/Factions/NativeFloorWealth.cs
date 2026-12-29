@@ -84,8 +84,7 @@ internal static class NativeFloorWealth
 
     internal static IDisposable Construct(Map map, IntVec3 cell, TerrainDef terrain, Faction faction)
     {
-        if (!hasTerrainWealth || terrain == null || terrain.temporary || faction?.IsPlayer != true ||
-            (WealthWatcher.cachedTerrainMarketValue is { } values && terrain.index < values.Length && values[terrain.index] == 0f) ||
+        if (terrain == null || terrain.temporary || faction?.IsPlayer != true ||
             MapComp(map) is not { } comp || !comp.factionData.ContainsKey(faction.loadID))
             return null;
 
@@ -97,9 +96,9 @@ internal static class NativeFloorWealth
     // overwrite a nested construction's ownership.
     internal static void Store(object[] array, int index, object value, TerrainGrid grid, bool movingLayer)
     {
-        if ((!retainedOwnership && (!hasTerrainWealth || construction == null)) || array is not TerrainDef[] terrains ||
+        if ((!retainedOwnership && construction == null) || array is not TerrainDef[] terrains ||
             (array != grid.topGrid && array != grid.underGrid && array != grid.foundationGrid) ||
-            MapComp(grid.map) is not { } comp)
+            MapComp(grid.map) is not { } comp || construction == null && comp.terrainOwnership == null)
         {
             array[index] = value;
             return;
@@ -118,7 +117,7 @@ internal static class NativeFloorWealth
                 if (layer != TerrainLayer.Foundation && source[index] == terrain)
                     owner = ledger?.Owner(index, sourceLayer, terrain) ?? 0;
             }
-            else if (hasTerrainWealth && layer != TerrainLayer.Under)
+            else if (layer != TerrainLayer.Under)
                 owner = construction?.Consume(comp.map, index, terrain) ?? 0;
         }
 
@@ -291,7 +290,7 @@ internal static class NativeSmoothFloorOwner
     internal static void Prefix(JobDriver_SmoothFloor __instance, out IDisposable __state)
     {
         __state = null;
-        if (!NativeFloorWealth.hasTerrainWealth || Multiplayer.Client == null)
+        if (Multiplayer.Client == null)
             return;
         var cell = __instance.TargetLocA;
         __state = NativeFloorWealth.Construct(__instance.Map, cell, cell.GetTerrain(__instance.Map).smoothedTerrain, __instance.pawn.Faction);
@@ -304,7 +303,7 @@ internal static class NativeSmoothFloorOwner
 internal static class NativeInstantFloorOwner
 {
     internal static void Prefix(Designator_Build __instance, IntVec3 c, out IDisposable __state) =>
-        __state = NativeFloorWealth.hasTerrainWealth && Multiplayer.ExecutingCmds
+        __state = Multiplayer.ExecutingCmds
             ? NativeFloorWealth.Construct(__instance.Map, c, __instance.entDef as TerrainDef, Faction.OfPlayerSilentFail) : null;
 
     internal static void Finalizer(IDisposable __state) => __state?.Dispose();

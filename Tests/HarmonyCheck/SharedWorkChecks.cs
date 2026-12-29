@@ -102,11 +102,14 @@ internal static class SharedWorkChecks
             var job = New("Verse.AI.Job");
             object Target(object t) => Activator.CreateInstance(game.GetType("Verse.LocalTargetInfo"), [t]);
             var queue = List(job, "targetQueueA");
+            var localBuilding = New("Verse.Building");
+            Set(localBuilding, "factionInt", own);
+            Set(localBuilding, "def", def);
             try
             {
                 binding.SetValue(null, true);
                 foreach (var name in new[] { "FinishFrame", "Repair", "FixBrokenDownBuilding", "RearmTurret",
-                             "Uninstall", "Deconstruct", "PaintBuilding", "LayDown", "HaulToContainer" })
+                             "Uninstall", "Deconstruct", "Open", "PaintBuilding", "RemovePaintBuilding", "LayDown", "HaulToContainer" })
                 {
                     var field = AccessTools.Field(game.GetType("RimWorld.JobDefOf"), name);
                     var previous = field.GetValue(null);
@@ -116,19 +119,39 @@ internal static class SharedWorkChecks
                         field.SetValue(null, jobDef);
                         Set(job, "def", jobDef);
                         queue.Clear();
-                        if (name == "PaintBuilding") queue.Add(Target(building));
+                        bool paint = name is "PaintBuilding" or "RemovePaintBuilding";
                         Set(job, "targetA", Target(name switch
                         {
                             "FinishFrame" => frame, "LayDown" => bed,
-                            "PaintBuilding" or "HaulToContainer" => other, _ => building
+                            "PaintBuilding" or "RemovePaintBuilding" => localBuilding, "HaulToContainer" => other, _ => building
                         }));
                         Set(job, "targetC", Target(name == "HaulToContainer" ? plan : other));
                         foreach (var status in new[] { "Ally", "Neutral", "Hostile" })
                         {
                             kind.SetValue(relation, Enum.Parse(kind.FieldType, status));
                             var accept = name == "HaulToContainer" ? construction : allowed;
+                            if (paint)
+                            {
+                                queue.Clear();
+                                queue.Add(Target(building));
+                                queue.Add(Target(localBuilding));
+                                Set(job, "countQueue", new List<int> { 2 });
+                                if (!(bool)accept.Invoke(null, [null, own, job]) || queue.Count != (status == "Ally" ? 2 : 1) ||
+                                    !queue.Contains(Target(localBuilding)) || name == "PaintBuilding" &&
+                                    ((List<int>)Field(job, "countQueue").GetValue(job))[0] != queue.Count)
+                                    throw new Exception($"Wrong queued targets for {name}: {status}");
+                                Set(job, "targetA", Target(building));
+                            }
                             if ((bool)accept.Invoke(null, [null, own, job]) != (status == "Ally"))
                                 throw new Exception($"Stale {name} job after relation changed to {status}");
+                            if (paint) Set(job, "targetA", Target(localBuilding));
+                            if (name == "Open")
+                            {
+                                Set(job, "targetA", Target(worker));
+                                if (!(bool)accept.Invoke(null, [null, own, job]))
+                                    throw new Exception("Open job on non-building restricted");
+                                Set(job, "targetA", Target(building));
+                            }
                         }
                     }
                     finally { field.SetValue(null, previous); }

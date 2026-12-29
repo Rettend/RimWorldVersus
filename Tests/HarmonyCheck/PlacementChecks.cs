@@ -96,6 +96,27 @@ internal static class PlacementChecks
         foreach (var def in new[] { old, wall, replacement, replacementPlan })
             Set(def, "replaceTags", new List<string> { "Wall" });
 
+        var solid = New("Verse.Building");
+        Set(solid, "def", wall);
+        Set(solid, "factionInt", actor);
+        Set(wall, "stuffCategories", Activator.CreateInstance(AccessTools.Field(wall.GetType(), "stuffCategories").FieldType));
+        ((IList)AccessTools.Field(wall.GetType(), "stuffCategories").GetValue(wall)).Add(New("RimWorld.StuffCategoryDef"));
+        var wood = Def("Item");
+        var stone = Def("Item");
+        Set(solid, "stuffInt", wood);
+        Set(plan, "stuffToUse", stone);
+        var over = AccessTools.Method(G("RimWorld.GenConstruct"), "CanPlaceBlueprintOver");
+        if (!(bool)over.Invoke(null, [wall, wall, stone, wood]) ||
+            (bool)over.Invoke(null, [wall, wall, null, null]) ||
+            !(bool)over.Invoke(null, [replacement, wall, null, null]))
+            throw new Exception("Unexpected native material or replacement-tag behavior");
+        var frame = New("RimWorld.Frame");
+        var frameDef = Def("Building");
+        Set(frameDef, "entityDefToBuild", wall);
+        Set(frameDef, "isFrameInt", true);
+        Set(frameDef, "useHitPoints", true);
+        Set(frameDef, "replaceTags", new List<string> { "Wall" });
+        Set(frame, "def", frameDef);
         var place = AccessTools.Method(G("RimWorld.GenConstruct"), "CanPlaceBlueprintAt_NewTemp");
         var spawn = G("Verse.GenSpawn");
         var blocker = AccessTools.Method(G("Verse.GenPlace"), "HaulPlaceBlockerIn");
@@ -128,7 +149,7 @@ internal static class PlacementChecks
             foreach (var method in new[] { AccessTools.DeclaredMethod(G("Verse.ThingWithComps"), "Destroy"), AccessTools.Method(spawn, "Refund") })
                 harmony.Patch(method, prefix: new HarmonyMethod(typeof(PlacementChecks), nameof(Remove)));
             foreach (var name in new[] { "CanPlaceBlueprintAtPatch", "PlacementThings", "SpawningWipesBlueprintPatch",
-                         "WipeExistingThingsPatch", "WipeAndRefundExistingThingsPatch", "HaulPlaceBlockerInPatch" })
+                         "WipeExistingThingsPatch", "WipeAndRefundExistingThingsPatch", "HaulPlaceBlockerInPatch", "KeepFailedFrameGlow" })
                 harmony.CreateClassProcessor(Client(name)).Patch();
             foreach (var method in new[] { AccessTools.Method(G("Verse.Translator"), "Translate", [typeof(string)]),
                          AccessTools.Method(G("Verse.TranslatorFormattedStringExtensions"), "Translate",
@@ -149,6 +170,25 @@ internal static class PlacementChecks
                 Set(wall, "interactionCellOffset", Cell(1, 0));
                 Expect(wall, Cell(5, 4), north, visible ? "WouldBlockInteractionSpot" : null);
                 Set(wall, "hasInteractionCell", false);
+                var context = Client("SpawningBlueprint");
+                foreach (var pending in new[] { replacementPlan, old })
+                {
+                    Set(plan, "def", pending);
+                    object[] args = [solid, true, null];
+                    AccessTools.Method(context, "Prefix").Invoke(null, args);
+                    try { Wipe(wall, false); }
+                    finally { AccessTools.Method(context, "Finalizer").Invoke(null, [args[2]]); }
+                    Wipe(wall, true);
+                }
+                list[0] = frame;
+                Set(frame, "factionInt", kind == "Own" ? actor : other);
+                Expect(replacement, center, north, visible ? null : "SpaceAlreadyOccupied");
+                var tool = New("RimWorld.Designator_Build");
+                Set(tool, "entDef", replacement);
+                if ((bool)AccessTools.Method(Client("ProtectFrameReplacement"), "Prefix")
+                    .Invoke(null, [tool, center]) != visible)
+                    throw new Exception($"Wrong replay protection for replacement frame: {kind}");
+                list[0] = plan;
                 Wipe(replacementPlan, visible);
                 Wipe(replacement, true);
                 Wipe(wall, true);

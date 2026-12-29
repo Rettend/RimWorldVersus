@@ -4,7 +4,6 @@ using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using RimWorld;
-using UnityEngine;
 using Verse;
 
 namespace Multiplayer.Client.Factions;
@@ -12,17 +11,6 @@ namespace Multiplayer.Client.Factions;
 [HarmonyPatch(typeof(GizmoGridDrawer), nameof(GizmoGridDrawer.DrawGizmoGridFor))]
 static class OwnedGizmos
 {
-    static readonly Dictionary<Faction, bool> living = new();
-    static int frame = -1;
-
-    static bool Living(Faction faction)
-    {
-        if (!PlayerRelations.Player(faction)) return false;
-        if (!living.TryGetValue(faction, out var active))
-            living[faction] = active = PlayerRelations.Participating(faction);
-        return active;
-    }
-
     static IEnumerable<Gizmo> Get(ISelectable selected)
     {
         if (selected is Zone zone && ForeignZones.Foreign(zone)) return ForeignZones.Settings(zone);
@@ -30,14 +18,9 @@ static class OwnedGizmos
         var actor = Faction.OfPlayer;
         var owner = CommandTarget.Owner(thing);
         if (!PlayerRelations.Pair(actor, owner)) return selected.GetGizmos();
-        if (frame != Time.frameCount)
-        {
-            frame = Time.frameCount;
-            living.Clear();
-        }
-        if (!Living(owner)) return selected.GetGizmos();
+        if (!BuildingAccess.Living(owner)) return selected.GetGizmos();
 
-        if (thing is Building or Blueprint && Living(actor) && PlayerRelations.Allied(actor, owner))
+        if (thing is Building or Blueprint && BuildingAccess.Living(actor) && PlayerRelations.Allied(actor, owner))
         {
             if (BuildingAccess.Shareable(thing)) return thing is Blueprint plan ? PlanControls(plan) : thing.GetGizmos();
             if (thing is Building building && !building.def.building.neverBuildable)
@@ -50,7 +33,7 @@ static class OwnedGizmos
             }
         }
 
-        if (thing is Pawn && actor != thing.Faction && Living(actor) && Living(thing.Faction))
+        if (thing is Pawn && actor != thing.Faction && BuildingAccess.Living(actor) && BuildingAccess.Living(thing.Faction))
             return new Gizmo[] { RelationMenu.Command(thing.Faction) };
         return Array.Empty<Gizmo>();
     }

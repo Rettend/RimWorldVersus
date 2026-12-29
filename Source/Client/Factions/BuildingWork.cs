@@ -16,6 +16,7 @@ static class BuildingWork
         WorkGiver_Deconstruct => DesignationDefOf.Deconstruct,
         WorkGiver_Uninstall => DesignationDefOf.Uninstall,
         WorkGiver_Flick => DesignationDefOf.Flick,
+        WorkGiver_Open => DesignationDefOf.Open,
         WorkGiver_EjectFuel => DesignationDefOf.EjectFuel,
         WorkGiver_PaintBuilding => DesignationDefOf.PaintBuilding,
         WorkGiver_RemovePaintBuilding => DesignationDefOf.RemovePaintBuilding,
@@ -26,12 +27,8 @@ static class BuildingWork
         _ => null
     };
 
-    internal static bool ProtectedFloor(Map map, IntVec3 cell, bool foundation, Faction actor)
-    {
-        int id = ColonyProperty.FloorOwner(map, cell, foundation);
-        return id > 0 && !AlliedStorage.InGroup(map, actor, id) &&
-            PlayerRelations.Participating(Find.FactionManager.GetById(id));
-    }
+    internal static bool ProtectedFloor(Map map, IntVec3 cell, bool foundation, Faction actor) =>
+        ColonyProperty.ProtectedFrom(map, cell, foundation, actor);
 
     internal static bool LocalFloor(FactionMapData data, IntVec3 cell, DesignationDef def)
     {
@@ -44,7 +41,8 @@ static class BuildingWork
     {
         foreach (var order in map.designationManager.AllDesignations.ToList())
         {
-            if (BuildingOrder(order.def) && order.target.Thing?.GetInnerIfMinified()?.Faction == former ||
+            if (BuildingOrder(order.def) && (order.def != DesignationDefOf.Open || order.target.Thing is Building) &&
+                order.target.Thing?.GetInnerIfMinified()?.Faction == former ||
                 FloorOrder(order.def) && ColonyProperty.FloorOwner(map, order.target.Cell, order.def == DesignationDefOf.RemoveFoundation) == former.loadID)
                 order.Delete();
         }
@@ -60,24 +58,68 @@ static class BuildingWork
         if (job.targetC.Thing is Blueprint or Frame && !AlliedJobs.CanUse(actor, job.targetC.Thing.Faction)) return false;
         if (def == JobDefOf.HaulToContainer && job.targetB.Thing is Blueprint_Install install)
             return install.Spawned && AlliedJobs.CanUse(actor, install.ThingToInstall?.Faction);
+        if (def == JobDefOf.Open)
+            return job.targetA.Thing is not Building building || AlliedJobs.CanUse(actor, building.Faction);
         if (def == JobDefOf.Repair || def == JobDefOf.FixBrokenDownBuilding || def == JobDefOf.FinishFrame ||
             def == JobDefOf.PlaceNoCostFrame || def == JobDefOf.Deconstruct || def == JobDefOf.DeconstructForBlueprint ||
             def == JobDefOf.Uninstall || def == JobDefOf.RearmTurret || def == JobDefOf.RearmTurretAtomic ||
-            def == JobDefOf.Flick || def == JobDefOf.EjectFuel || def == JobDefOf.PaintBuilding ||
-            def == JobDefOf.RemovePaintBuilding)
+            def == JobDefOf.Flick || def == JobDefOf.EjectFuel)
             return AlliedJobs.CanUse(actor, job.targetA.Thing?.Faction) &&
                 job.targetQueueA?.Exists(t => !AlliedJobs.CanUse(actor, t.Thing?.Faction)) != true;
-        if (def != JobDefOf.RemoveFloor && def != JobDefOf.RemoveFoundation &&
+        bool buildings = def == JobDefOf.PaintBuilding || def == JobDefOf.RemovePaintBuilding;
+        if (!buildings && def != JobDefOf.RemoveFloor && def != JobDefOf.RemoveFoundation &&
             def != JobDefOf.PaintFloor && def != JobDefOf.RemovePaintFloor) return true;
-        bool Lost(LocalTargetInfo spot)
-        {
-            return spot.IsValid && ProtectedFloor(map, spot.Cell, def == JobDefOf.RemoveFoundation, actor);
-        }
-        return !Lost(job.targetA) && job.targetQueueA?.Exists(Lost) != true;
+        bool Lost(LocalTargetInfo spot) => buildings ? !AlliedJobs.CanUse(actor, spot.Thing?.Faction) :
+            spot.IsValid && ProtectedFloor(map, spot.Cell, def == JobDefOf.RemoveFoundation, actor);
+
+        if (Lost(job.targetA)) return false;
+        if (job.targetQueueA is not { Count: > 0 } queue) return true;
+        int removed = queue.RemoveAll(Lost);
+        if (removed > 0 && (def == JobDefOf.PaintBuilding || def == JobDefOf.PaintFloor) && job.countQueue is { Count: > 0 })
+            job.countQueue[0] = System.Math.Max(0, job.countQueue[0] - removed);
+        return queue.Count > 0 || job.targetA.IsValid;
     }
 
-    static bool BuildingOrder(DesignationDef def) =>
-        def == DesignationDefOf.Deconstruct || def == DesignationDefOf.Uninstall ||
+    // The paint givers queue the requested target and then sort it together with nearby targets.
+    [HarmonyPatch]
+    static class FloorJobs
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            foreach (var type in new[] { typeof(WorkGiver_ConstructRemoveFloor), typeof(WorkGiver_ConstructRemoveFoundation),
+                         typeof(WorkGiver_PaintFloor), typeof(WorkGiver_RemovePaintFloor) })
+            {
+                yield return AccessTools.Method(type, "HasJobOnCell");
+                yield return AccessTools.Method(type, "JobOnCell");
+            }
+        }
+
+        static bool Prefix(WorkGiver __instance, Pawn pawn, IntVec3 __1) =>
+            !PlayerRelations.Active || !PlayerRelations.Player(pawn.Faction) ||
+            !ProtectedFloor(pawn.Map, __1, __instance is WorkGiver_ConstructRemoveFoundation, pawn.Faction);
+    }
+
+    [HarmonyPatch]
+    static class PaintJobs
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(WorkGiver_PaintBuilding), "JobOnThing");
+            yield return AccessTools.Method(typeof(WorkGiver_RemovePaintBuilding), "JobOnThing");
+            yield return AccessTools.Method(typeof(WorkGiver_PaintFloor), "JobOnCell");
+            yield return AccessTools.Method(typeof(WorkGiver_RemovePaintFloor), "JobOnCell");
+        }
+
+        static void Postfix(Pawn pawn, object __1, ref Job __result)
+        {
+            if (__result == null || !PlayerRelations.Active || !PlayerRelations.Player(pawn.Faction)) return;
+            if (__1 is Thing building && !AlliedJobs.CanUse(pawn.Faction, building.Faction) ||
+                !Allowed(pawn.Map, pawn.Faction, __result)) __result = null;
+        }
+    }
+
+    internal static bool BuildingOrder(DesignationDef def) =>
+        def == DesignationDefOf.Deconstruct || def == DesignationDefOf.Uninstall || def == DesignationDefOf.Open ||
         def == DesignationDefOf.Flick || def == DesignationDefOf.EjectFuel ||
         def == DesignationDefOf.PaintBuilding || def == DesignationDefOf.RemovePaintBuilding;
 
@@ -86,7 +128,7 @@ static class BuildingWork
         def == DesignationDefOf.PaintFloor || def == DesignationDefOf.RemovePaintFloor;
 
     static readonly System.Type[] things = [typeof(WorkGiver_RemoveBuilding), typeof(WorkGiver_Flick),
-        typeof(WorkGiver_EjectFuel), typeof(WorkGiver_PaintBuilding), typeof(WorkGiver_RemovePaintBuilding)];
+        typeof(WorkGiver_EjectFuel), typeof(WorkGiver_Open), typeof(WorkGiver_PaintBuilding), typeof(WorkGiver_RemovePaintBuilding)];
     static readonly System.Type[] cells = [typeof(WorkGiver_ConstructAffectFloor), typeof(WorkGiver_PaintFloor),
         typeof(WorkGiver_RemovePaintFloor)];
 
@@ -187,8 +229,16 @@ static class BuildingWork
     {
         static bool Prefix(DesignationManager __instance, Designation des)
         {
-            if (!PlayerRelations.Active || des?.designationManager is not { } owner || owner == __instance ||
-                !(BuildingOrder(des.def) || FloorOrder(des.def))) return true;
+            if (!PlayerRelations.Active || des?.designationManager is not { } owner) return true;
+            if (owner == __instance)
+            {
+                if (des.def == DesignationDefOf.Flick && des.target.Thing is Building building)
+                    foreach (var comp in building.AllComps)
+                        if (comp is CompFlickable flick) flick.wantSwitchOn = flick.SwitchIsOn;
+                return true;
+            }
+            if (!(BuildingOrder(des.def) || FloorOrder(des.def)) ||
+                des.def == DesignationDefOf.Open && des.target.Thing is not Building) return true;
             if (AlliedStorage.Current(__instance.map) is { } data &&
                 data.allies.Any(ally => ally.designationManager == owner)) owner.RemoveDesignation(des);
             return false;

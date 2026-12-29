@@ -15,8 +15,12 @@ internal interface IColonyCommand
 
 internal static class BuildingAccess
 {
+    // Diplomacy records eliminations in synchronized world data, including for late joiners.
+    internal static bool Living(Faction faction) => PlayerRelations.Player(faction) &&
+        Multiplayer.game?.worldComp?.eliminatedOwners?.Contains(faction.loadID) != true;
+
     internal static bool Allies(Faction actor, Faction owner) =>
-        PlayerRelations.Allied(actor, owner) && PlayerRelations.Participating(actor) && PlayerRelations.Participating(owner);
+        PlayerRelations.Allied(actor, owner) && Living(actor) && Living(owner);
 
     internal static bool Editable(Thing thing, Faction actor) =>
         thing != null && (thing.Faction == actor || Shared(thing, actor));
@@ -94,7 +98,10 @@ internal static class CommandTarget
                     !portal.Map.lordManager.lords.Exists(l => l.LordJob is LordJob_LoadAndEnterPortal job &&
                         job.portal == portal && l.faction != actor);
             case Thing thing:
-                return buildings && BuildingAccess.Shared(thing, actor) || Allowed(Owner(thing), actor);
+                if (thing is Building or Blueprint)
+                    return Owner(thing) is not { } owner || owner == actor || !BuildingAccess.Living(owner) ||
+                        buildings && BuildingAccess.Shared(thing, actor);
+                return Allowed(Owner(thing), actor);
             case IColonyCommand command: return command.Owner == actor;
             case Precept_Role role: return ColonyIdeology.Allowed(role, actor);
             case Dialog_BeginRitual ritual: return ColonyIdeology.Allowed(ritual.ritual, actor) && Allowed(ritual.assignments, actor);

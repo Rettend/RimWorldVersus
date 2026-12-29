@@ -182,19 +182,34 @@ internal static class BuildingChecks
         var info = New(G("MapInfo"));
         Set(info, "sizeInt", Activator.CreateInstance(G("IntVec3"), [1, 1, 1]));
         Set(map, "info", info);
+        var grid = Activator.CreateInstance(G("ThingGrid"), [map]);
+        Set(map, "thingGrid", grid);
+        Set(map, "listerThings", Activator.CreateInstance(G("ListerThings"), [Enum.ToObject(G("ListerThingsUse"), 0), null]));
+        ((System.Collections.IList)AccessTools.Method(G("ThingGrid"), "ThingsListAt").Invoke(grid, [cell])).Add(building);
+        var cancel = New(game.GetType("RimWorld.Designator_Cancel"));
+        var flick = New(game.GetType("RimWorld.CompFlickable"));
+        Set(flick, "switchOnInt", true);
+        Set(flick, "parent", building);
+        var comps = (System.Collections.IList)Activator.CreateInstance(AccessTools.Field(G("Building"), "comps").FieldType);
+        comps.Add(flick);
+        Set(building, "comps", comps);
         try
         {
             binding.SetValue(null, true);
             foreach (var name in new[] { "OnBuilding", "OnFloor", "Complete" })
                 harmony.CreateClassProcessor(Client("Factions.BuildingWork+" + name)).Patch();
-            foreach (var name in new[] { "Deconstruct", "Uninstall", "Flick", "EjectFuel", "PaintBuilding",
-                         "RemovePaintBuilding", "RemoveFloor", "RemoveFoundation", "PaintFloor", "RemovePaintFloor" })
+            foreach (var name in new[] { "CanCancel", "Cancel", "Floors" })
+                harmony.CreateClassProcessor(Client("Factions.SharedCancellation+" + name)).Patch();
+            foreach (var name in new[] { "Deconstruct", "Uninstall", "Flick", "EjectFuel", "Open", "PaintBuilding",
+                         "RemovePaintBuilding", "RemoveFloor", "RemoveFoundation", "PaintFloor", "RemovePaintFloor",
+                         "Mine", "Hunt", "CutPlant", "Haul" })
             {
-                bool floor = name.EndsWith("Floor") || name == "RemoveFoundation";
+                bool floor = name.EndsWith("Floor") || name is "RemoveFoundation" or "Mine";
                 var field = AccessTools.Field(game.GetType("RimWorld.DesignationDefOf"), name);
                 var previous = field.GetValue(null);
                 var def = New(G("DesignationDef"));
                 Set(def, "targetType", Enum.Parse(G("TargetType"), floor ? "Cell" : "Thing"));
+                Set(def, "designateCancelable", name != "Flick");
                 Set(def, "index", (ushort)defs.Count);
                 defs.Add(def);
                 field.SetValue(null, def);
@@ -222,6 +237,13 @@ internal static class BuildingChecks
                     var lookup = AccessTools.Method(manager, floor ? "DesignationAt" : "DesignationOn",
                         [G(floor ? "IntVec3" : "Thing"), G("DesignationDef")]);
                     object Find(object source) => lookup.Invoke(source, [target, def]);
+                    if (name is "Mine" or "Hunt" or "CutPlant" or "Haul")
+                    {
+                        AccessTools.Method(cancel.GetType(), "DesignateSingleCell").Invoke(cancel, [cell]);
+                        if (Find(local) != null || Find(remote) != order)
+                            throw new Exception($"Cancel exposed or removed another colony's {name} order");
+                        continue;
+                    }
                     if (Find(local) != order || Find(remote) != order)
                         throw new Exception($"Missing shared order: {name}");
                     Set(data, "allies", Array.CreateInstance(resident, 0));
@@ -230,6 +252,40 @@ internal static class BuildingChecks
                     AccessTools.Method(order.GetType(), "Delete").Invoke(order, []);
                     if (Find(local) != null || Find(remote) != null)
                         throw new Exception($"Completed order still in ally's manager: {name}");
+                    void Add(object source)
+                    {
+                        Set(order, "designationManager", source);
+                        AccessTools.Method(manager, "IndexDesignation").Invoke(source, [order]);
+                        Set(flick, "wantSwitchOn", false);
+                    }
+                    void Removed(string operation)
+                    {
+                        if (Find(local) != null || Find(remote) != null)
+                            throw new Exception($"{operation} left {name} in the owning manager");
+                        if (name == "Flick" && !(bool)AccessTools.Field(flick.GetType(), "wantSwitchOn").GetValue(flick))
+                            throw new Exception($"{operation} left a pending switch");
+                    }
+                    foreach (var targetOwner in new[] { actor, owner })
+                    {
+                        Set(building, "factionInt", targetOwner);
+                        foreach (var drag in floor ? new[] { true } : new[] { false, true })
+                        {
+                            Add(remote);
+                            var accepted = AccessTools.Method(cancel.GetType(), drag ? "CanDesignateCell" : "CanDesignateThing")
+                                .Invoke(cancel, [drag ? cell : building]);
+                            if (!(bool)AccessTools.PropertyGetter(accepted.GetType(), "Accepted").Invoke(accepted, []))
+                                throw new Exception($"Cancel unavailable: {name}, drag={drag}");
+                            AccessTools.Method(cancel.GetType(), drag ? "DesignateSingleCell" : "DesignateThing")
+                                .Invoke(cancel, [drag ? cell : building]);
+                            Removed(drag ? "Drag" : "Reverse designator");
+                        }
+                    }
+                    if (name is "Open" or "Flick")
+                    {
+                        Add(local);
+                        AccessTools.Method(Client("Factions.BuildingWork"), "Separate").Invoke(null, [map, actor, owner]);
+                        Removed("Separation");
+                    }
                 }
                 finally
                 {
@@ -237,7 +293,8 @@ internal static class BuildingChecks
                     defs.Remove(def);
                 }
             }
-            Console.WriteLine("ALLIES lookup, separation and completion across both building and floor designation managers");
+            FloorJobs(game, mp, map, comp, actor, owner);
+            Console.WriteLine("ALLIES lookup, drag and reverse cancellation, flick state, separation and completion in both managers");
         }
         finally
         {
@@ -245,6 +302,84 @@ internal static class BuildingChecks
             Set(map, "designationManager", null);
             harmony.UnpatchAll(harmony.Id);
             binding.SetValue(null, before);
+        }
+    }
+
+    static void FloorJobs(Assembly game, Assembly mp, object map, object comp, object actor, object owner)
+    {
+        Type G(string name) => game.GetType("Verse." + name, true);
+        Type Client(string name) => mp.GetType("Multiplayer.Client.Factions." + name, true);
+        object New(Type type) => RuntimeHelpers.GetUninitializedObject(type);
+        void Set(object obj, string name, object value) => AccessTools.Field(obj.GetType(), name).SetValue(obj, value);
+        object Cell(int x) => Activator.CreateInstance(G("IntVec3"), [x, 0, 0]);
+        object Target(int x) => Activator.CreateInstance(G("LocalTargetInfo"), [Cell(x)]);
+        var grid = New(G("TerrainGrid"));
+        var terrain = New(G("TerrainDef"));
+        var top = Array.CreateInstance(G("TerrainDef"), 2);
+        top.SetValue(terrain, 0);
+        top.SetValue(terrain, 1);
+        Set(grid, "topGrid", top);
+        Set(grid, "underGrid", Array.CreateInstance(G("TerrainDef"), 2));
+        Set(grid, "foundationGrid", Array.CreateInstance(G("TerrainDef"), 2));
+        Set(map, "terrainGrid", grid);
+        Set(map, "cellIndices", Activator.CreateInstance(G("CellIndices"), [2, 1]));
+        Set(AccessTools.Field(G("Map"), "info").GetValue(map), "sizeInt", Activator.CreateInstance(G("IntVec3"), [2, 1, 1]));
+        Set(map, "thingGrid", Activator.CreateInstance(G("ThingGrid"), [map]));
+        var ledger = Activator.CreateInstance(Client("TerrainOwnership"));
+        Set(comp, "terrainOwnership", ledger);
+        for (int i = 0; i < 2; i++)
+            AccessTools.Method(ledger.GetType(), "Set").Invoke(ledger, [i, Enum.Parse(Client("TerrainLayer"), "Top"), terrain, i + 1]);
+        var pawn = New(G("Pawn"));
+        Set(pawn, "factionInt", actor);
+        void Relation(string kind) => AccessTools.Method(Client("RelationOffers"), "Set").Invoke(null,
+            [actor, owner, Enum.Parse(game.GetType("RimWorld.FactionRelationKind"), kind)]);
+        try
+        {
+            foreach (var name in new[] { "RemoveFloor", "PaintFloor", "RemovePaintFloor" })
+            {
+                var field = AccessTools.Field(game.GetType("RimWorld.JobDefOf"), name);
+                var previous = field.GetValue(null);
+                var jobDef = New(G("JobDef"));
+                var job = New(G("AI.Job"));
+                var giver = New(game.GetType("RimWorld.WorkGiver_" + (name == "RemoveFloor" ? "ConstructRemoveFloor" : name)));
+                var tool = New(game.GetType("RimWorld.Designator_" + (name == "RemovePaintFloor" ? "RemovePaint" : name)));
+                try
+                {
+                    field.SetValue(null, jobDef);
+                    Set(job, "def", jobDef);
+                    foreach (var kind in new[] { "Neutral", "Hostile", "Ally" })
+                    {
+                        Relation(kind);
+                        bool shared = kind == "Ally";
+                        var can = AccessTools.Method(Client("ProtectFloors"), "Prefix");
+                        var issue = AccessTools.Method(Client("ProtectFloorOrders"), "Prefix");
+                        var work = AccessTools.Method(Client("BuildingWork+FloorJobs"), "Prefix");
+                        if ((bool)can.Invoke(null, [tool, Cell(1), null]) != shared ||
+                            (bool)issue.Invoke(null, [tool, Cell(1)]) != shared ||
+                            (bool)work.Invoke(null, [giver, pawn, Cell(1)]) != shared ||
+                            !(bool)work.Invoke(null, [giver, pawn, Cell(0)]))
+                            throw new Exception($"Wrong {kind} tool, command or worker permission for {name}");
+                        if (name == "RemoveFloor") continue;
+                        var queue = (System.Collections.IList)Activator.CreateInstance(AccessTools.Field(job.GetType(), "targetQueueA").FieldType);
+                        queue.Add(Target(1));
+                        queue.Add(Target(0));
+                        Set(job, "targetA", AccessTools.PropertyGetter(G("LocalTargetInfo"), "Invalid").Invoke(null, []));
+                        Set(job, "targetQueueA", queue);
+                        Set(job, "countQueue", new List<int> { 2 });
+                        object[] args = [pawn, Cell(0), job];
+                        AccessTools.Method(Client("BuildingWork+PaintJobs"), "Postfix").Invoke(null, args);
+                        if (args[2] == null || queue.Count != (shared ? 2 : 1) || !queue.Contains(Target(0)))
+                            throw new Exception($"Wrong {kind} neighbors for {name}");
+                    }
+                }
+                finally { field.SetValue(null, previous); }
+            }
+        }
+        finally
+        {
+            Relation("Ally");
+            Set(map, "terrainGrid", null);
+            Set(comp, "terrainOwnership", null);
         }
     }
 

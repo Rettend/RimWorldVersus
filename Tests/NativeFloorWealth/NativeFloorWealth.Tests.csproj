@@ -38,6 +38,7 @@
     <Compile Include="..\..\Source\Client\Factions\AlliedLoading.cs" Link="AlliedLoading.cs" />
     <Compile Include="..\..\Source\Client\Factions\ColonyTrade.cs" Link="ColonyTrade.cs" />
     <Compile Include="..\..\Source\Client\Factions\LooseItemWealth.cs" Link="LooseItemWealth.cs" />
+    <Compile Include="..\..\Source\Client\Factions\GravshipFloors.cs" Link="GravshipFloors.cs" />
     <Compile Include="..\..\Source\Client\Factions\NativeFloorRebuild.cs" Link="NativeFloorRebuild.cs" />
     <Compile Include="..\..\Source\Client\Patches\PawnLifeStage.cs" Link="PawnLifeStage.cs" />
     <Compile Include="..\..\Source\Client\Patches\BossCallerOrder.cs" Link="BossCallerOrder.cs" />

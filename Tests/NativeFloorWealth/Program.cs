@@ -325,9 +325,14 @@ internal static class FloorChecks
             building.factionInt = owner;
             Check(CommandTarget.Allowed(building, host) == (owner != resident), "Only foreign player buildings are protected.");
         }
-        resident.defeated = true;
-        Check(CommandTarget.Allowed(building, host), "Eliminated colonies do not lock buildings.");
-        resident.defeated = false;
+        host.SetRelation(new FactionRelation(resident, FactionRelationKind.Ally));
+        Check(BuildingAccess.Shared(building, host), "A living ally can edit the building.");
+        Mp.game.worldComp.eliminatedOwners.Add(resident.loadID);
+        Check(CommandTarget.Allowed(building, host) && !BuildingAccess.Shared(building, host),
+            "Saved elimination unlocks property and ends alliance controls.");
+        Mp.game.worldComp.eliminatedOwners.Remove(resident.loadID);
+        host.relations.Clear();
+        resident.relations.Clear();
     }
 
     private static void Unassignments()
@@ -1151,6 +1156,11 @@ internal static class FloorChecks
             "Gravship source cleanup preserves its restored under terrain and clears departing layers.");
     }
 
+    sealed class InTransit(Gravship ship) : IExposable
+    {
+        public void ExposeData() => GravshipFloors.Persist.Postfix(ship);
+    }
+
     private static void ZeroValues()
     {
         var comp = Map();
@@ -1159,17 +1169,79 @@ internal static class FloorChecks
         NativeFloorWealth.ResetSession();
         Check(!NativeFloorWealth.hasTerrainWealth, "The fast gate reads actual zero native cached values, independent of package ID.");
         var grid = comp.map.terrainGrid;
-        // Warm up before measuring the disabled hot path.
-        NativeFloorWealth.Construct(comp.map, Cell(1), floor, host);
         NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
         long start = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 10000; i++)
-        {
-            if (NativeFloorWealth.Construct(comp.map, Cell(1), floor, host) != null) throw new Exception("Disabled scope");
             NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
-        }
         Check(GC.GetAllocatedBytesForCurrentThread() == start && comp.terrainOwnership == null,
-            "Ten thousand disabled construction/store pairs allocate zero bytes and create no ledger.");
+            "Ten thousand map generation writes allocate nothing and leave the ledger absent.");
+        comp.factionData[resident.loadID] = new();
+        Find.FactionManager.ofPlayer = resident;
+        RelationOffers.Set(host, resident, FactionRelationKind.Ally);
+        var frame = New<Frame>();
+        frame.def = New<ThingDef>();
+        frame.def.entityDefToBuild = floor;
+        frame.factionInt = host;
+        frame.positionInt = Cell(1);
+        Spawned(frame, comp.map);
+        NativeFrameFloorOwner.Prefix(frame, out var scope);
+        using (scope) grid.SetTerrain(Cell(1), floor);
+        Check(Owner(comp, 1, TerrainLayer.Top) == host.loadID && comp.terrainOwnership.Count == 1,
+            "A zero-value floor belongs to its frame owner when an ally finishes it.");
+        comp.map.thingGrid = new ThingGrid(comp.map);
+        foreach (var kind in new[] { FactionRelationKind.Ally, FactionRelationKind.Hostile, FactionRelationKind.Neutral })
+        {
+            RelationOffers.Set(host, resident, kind);
+            foreach (var tool in new Designator[] { New<Designator_RemoveFloor>(), New<Designator_PaintFloor>(), New<Designator_RemovePaint>() })
+            {
+                Check(ColonyProperty.MayDesignateFloor(tool, comp.map, Cell(1)) == (kind == FactionRelationKind.Ally),
+                    $"{kind}: zero-value floor access for {tool.GetType().Name}.");
+                Check(ColonyProperty.MayDesignateFloor(tool, comp.map, Cell(0)), "Legacy unowned floors remain usable.");
+            }
+        }
+        Find.FactionManager.ofPlayer = host;
+        using (NativeFloorWealth.Construct(comp.map, Cell(2), bridge, host)) grid.SetFoundation(Cell(2), bridge);
+        using (NativeFloorWealth.Construct(comp.map, Cell(2), floor, resident)) grid.SetTerrain(Cell(2), floor);
+        var ship = New<Gravship>();
+        GravshipFloors.Takeoff.Postfix(ship, comp.map, Cell(1), [Cell(2)]);
+        var transit = Scribe.saver.DebugOutputFor(new InTransit(ship));
+        var saved = Scribe.saver.DebugOutputFor(comp.terrainOwnership);
+        NativeFloorWealth.ResetSession();
+        comp.terrainOwnership = ReadLedger(saved);
+        Check(NativeFloorWealth.retainedOwnership && Owner(comp, 2, TerrainLayer.Foundation) == 10 &&
+            Owner(comp, 2, TerrainLayer.Top) == 12, "Joining a zero-value map preserves both layers.");
+        grid.RemoveGravshipTerrainUnsafe(Cell(2), 2);
+        var arriving = New<Gravship>();
+        var doc = new XmlDocument();
+        doc.LoadXml(transit);
+        Scribe.loader.curXmlParent = doc.DocumentElement;
+        Scribe.mode = LoadSaveMode.LoadingVars;
+        GravshipFloors.Persist.Postfix(arriving);
+        Scribe.mode = LoadSaveMode.Inactive;
+        Scribe.loader.curXmlParent = null;
+        Scribe.loader.initer.Clear();
+        arriving.rotation = Rot4.South;
+        grid.SetFoundation(Cell(4), bridge);
+        grid.SetTerrain(Cell(4), floor);
+        GravshipFloors.Landing.Postfix(arriving, comp.map, Cell(5));
+        Check(Owner(comp, 2, TerrainLayer.Top) == 0 && Owner(comp, 2, TerrainLayer.Foundation) == 0 &&
+            Owner(comp, 4, TerrainLayer.Top) == 12 && Owner(comp, 4, TerrainLayer.Foundation) == 10,
+            "Rotated gravship landing restores separate zero-value owners after saving in transit.");
+        grid.RemoveTopLayer(Cell(4), false);
+        Check(ColonyProperty.FloorOwner(comp.map, Cell(4), false) == 10, "The exposed foundation retains its owner.");
+        using (NativeFloorWealth.Construct(comp.map, Cell(3), smooth, host)) grid.SetTerrain(Cell(3), smooth);
+        using (NativeFloorWealth.Construct(comp.map, Cell(3), floor, resident)) grid.SetTerrain(Cell(3), floor);
+        var temp = Terrain("Temporary", 5);
+        temp.temporary = true;
+        temp.tempTerrain = new TempTerrainProps { destroysFloors = true };
+        Current.ProgramState = ProgramState.MapInitializing;
+        grid.SetTempTerrain(Cell(3), temp);
+        grid.RemoveTempTerrain(Cell(3));
+        Current.ProgramState = ProgramState.Playing;
+        Check(Owner(comp, 3, TerrainLayer.Top) == 10 && Owner(comp, 3, TerrainLayer.Under) == 0,
+            "Temporary terrain reveals the zero-value smooth floor's owner.");
+        EntryPoints();
+        RebuildAndGravship();
         // Null native grids prove the all-zero branch does not enter the cell loop.
         comp.map.terrainGrid = null;
         comp.map.fogGrid = null;
@@ -1177,10 +1249,10 @@ internal static class FloorChecks
         comp.map.terrainGrid = grid;
         Own(comp, 1, TerrainLayer.Top, floor, host);
         NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
-        Check(Owner(comp, 1, TerrainLayer.Top) == 0, "While disabled, replacing an existing tracked floor still clears stale same-def attribution.");
+        Check(Owner(comp, 1, TerrainLayer.Top) == 0, "Replacing an existing zero-value floor still clears stale same-def attribution.");
         WealthWatcher.cachedTerrainMarketValue = [0, 0, 0, 0, 11];
         NativeFloorValuesReset.Postfix();
-        Check(NativeFloorWealth.hasTerrainWealth, "One valuable modded terrain re-enables attribution despite zero vanilla floors.");
+        Check(NativeFloorWealth.hasTerrainWealth, "One valuable modded terrain re-enables wealth calculation despite zero vanilla floors.");
         using (NativeFloorWealth.Construct(comp.map, Cell(2), other, host))
             NativeTerrainStores.StoreSetTerrain(grid.topGrid, 2, other, grid);
         Check(Owner(comp, 2, TerrainLayer.Top) == 10, "Nonzero modded floors use the same ownership rules.");
@@ -1193,27 +1265,18 @@ internal static class FloorChecks
     private static void MixedZeroValues()
     {
         // The real Worthless Floors loadout leaves generated smooth stone at 5.
-        // Ordinary zero-value construction should still avoid all attribution.
         NativeFloorWealth.ResetSession();
         WealthWatcher.cachedTerrainMarketValue = [0, 5, 0, 0, 0];
         NativeFloorValuesReset.Postfix();
         var comp = Map();
         var grid = comp.map.terrainGrid;
-        NativeFloorWealth.Construct(comp.map, Cell(1), floor, host);
-        NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
-        long start = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10000; i++)
-        {
-            if (NativeFloorWealth.Construct(comp.map, Cell(1), floor, host) != null) throw new Exception("Zero-value scope");
-            NativeTerrainStores.StoreSetTerrain(grid.topGrid, 1, floor, grid);
-        }
-        Check(GC.GetAllocatedBytesForCurrentThread() == start && comp.terrainOwnership == null,
-            "Zero-value floors allocate nothing and create no ledger even with valuable smooth stone loaded.");
         comp.map.terrainGrid = null;
         comp.map.fogGrid = null;
         Check(Count(new WealthWatcher(comp.map)) == 0f,
             "An untracked map skips the native scan even when some loaded terrain has value.");
         comp.map.terrainGrid = grid;
+        using (NativeFloorWealth.Construct(comp.map, Cell(1), floor, host)) grid.SetTerrain(Cell(1), floor);
+        Check(Owner(comp, 1, TerrainLayer.Top) == 10, "Zero-value floors are owned alongside valuable smooth stone.");
         using (NativeFloorWealth.Construct(comp.map, Cell(2), smooth, host))
             NativeTerrainStores.StoreSetTerrain(grid.topGrid, 2, smooth, grid);
         Check(Owner(comp, 2, TerrainLayer.Top) == 10, "Valuable smooth stone still receives its actual owner's attribution.");

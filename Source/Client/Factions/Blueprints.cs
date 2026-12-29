@@ -17,11 +17,28 @@ namespace Multiplayer.Client
         public static readonly MethodInfo PreservePlanMethod = AccessTools.Method(typeof(CanPlaceBlueprintAtPatch), nameof(PreservePlan));
 
         // The native predicate covers both the identical-plan check and the full rotated footprint.
-        static void Prefix(ref Predicate<Thing> skipBlockingThing)
+        static bool Prefix(BuildableDef entDef, IntVec3 center, Map map, ref AcceptanceReport __result,
+            ref Predicate<Thing> skipBlockingThing)
         {
-            if (Multiplayer.Client == null) return;
+            if (Multiplayer.Client == null) return true;
+            if (ProtectedFrame(entDef, center, map))
+            {
+                __result = "SpaceAlreadyOccupied".Translate();
+                return false;
+            }
             if (skipBlockingThing == null) skipBlockingThing = HiddenPlan;
             else skipBlockingThing = Combine(skipBlockingThing);
+            return true;
+        }
+
+        // Designator_Build directly destroys every matching frame at the center before placing.
+        internal static bool ProtectedFrame(BuildableDef def, IntVec3 cell, Map map)
+        {
+            if (!PlayerRelations.Active || def.blueprintDef?.replaceTags == null || !cell.InBounds(map)) return false;
+            foreach (var thing in cell.GetThingList(map))
+                if (thing is Frame frame && GenConstruct.HasMatchingReplacementTag(def.blueprintDef, frame.def) &&
+                    ColonyProperty.BuildingProtected(frame, Faction.OfPlayer)) return true;
+            return false;
         }
 
         static Predicate<Thing> Combine(Predicate<Thing> skip) => thing => HiddenPlan(thing) || skip(thing);
@@ -41,6 +58,13 @@ namespace Multiplayer.Client
             if (plan == null || plan.def != newThing) return HiddenPlan(oldThing);
             return Hidden(oldThing.Faction, plan.Faction, loading);
         }
+    }
+
+    [HarmonyPatch(typeof(Designator_Build), nameof(Designator_Build.DesignateSingleCell))]
+    static class ProtectFrameReplacement
+    {
+        static bool Prefix(Designator_Build __instance, IntVec3 c) => __instance.eyedropMode ||
+            !CanPlaceBlueprintAtPatch.ProtectedFrame(__instance.entDef, c, __instance.Map);
     }
 
     // Explicit wipes run under the designator's faction. Spawn can run under a worker or during load.
@@ -193,6 +217,8 @@ namespace Multiplayer.Client
             if (newDef == null || oldDef == null) return;
 
             if (__result || !oldDef.IsBlueprint || newDef.IsBlueprint && !newDef.IsFrame) return;
+            // Map.FinalizeLoading restores plans before the buildings they are meant to replace.
+            if (SpawningBlueprint.current.loading) return;
 
             // Older saves can have conflicting plans. A completed replacement must also clear the old plan.
             var built = GenConstruct.BuiltDefOf(newDef);
@@ -261,6 +287,26 @@ namespace Multiplayer.Client
         }
 
         static float WorkToBuild() => Multiplayer.Client == null ? 0f : -1f;
+    }
+
+    [HarmonyPatch(typeof(Frame), nameof(Frame.FailConstruction))]
+    static class KeepFailedFrameGlow
+    {
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            bool found = false;
+            foreach (var code in instructions)
+            {
+                yield return code;
+                if (code.opcode != OpCodes.Castclass || !Equals(code.operand, typeof(Blueprint_Build))) continue;
+                found = true;
+                yield return new CodeInstruction(OpCodes.Dup);
+                yield return new CodeInstruction(OpCodes.Ldarg_0);
+                yield return CodeInstruction.LoadField(typeof(Frame), nameof(Frame.glowerColorOverride));
+                yield return CodeInstruction.StoreField(typeof(Blueprint_Build), nameof(Blueprint_Build.glowerColorOverride));
+            }
+            if (!found) throw new InvalidOperationException("Missing replacement blueprint in Frame.FailConstruction");
+        }
     }
 
     [HarmonyPatch(typeof(Frame), nameof(Frame.WorkToBuild), MethodType.Getter)]

@@ -87,6 +87,7 @@ internal static class VisibleWealthOwnedFloors
     private static List<TerrainDef> OwnedTerrains(Map map, TerrainOwnership ledger, int factionId, float[] values)
     {
         var result = new List<TerrainDef>();
+        if (!NativeFloorWealth.hasTerrainWealth) return result;
         var fog = map.fogGrid.FogGrid_Unsafe;
         if (ledger == null || factionId <= 0 || values == null || !fog.IsCreated)
             return result;

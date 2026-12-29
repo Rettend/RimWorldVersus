@@ -13,7 +13,7 @@ namespace Multiplayer.Client.Factions;
 static partial class ColonyProperty
 {
     internal static bool Protected(Faction owner, Faction actor) =>
-        PlayerRelations.Pair(owner, actor) && !FactionElimination.IsEliminated(owner);
+        PlayerRelations.Pair(owner, actor) && BuildingAccess.Living(owner);
 
     internal static bool BuildingProtected(Thing thing, Faction actor, bool claim = false)
     {
@@ -98,11 +98,13 @@ static class ProtectFloors
     {
         yield return AccessTools.Method(typeof(Designator_RemoveFloor), nameof(Designator.CanDesignateCell));
         yield return AccessTools.Method(typeof(Designator_RemoveFoundation), nameof(Designator.CanDesignateCell));
+        yield return AccessTools.Method(typeof(Designator_PaintFloor), nameof(Designator.CanDesignateCell));
+        yield return AccessTools.Method(typeof(Designator_RemovePaint), nameof(Designator.CanDesignateCell));
     }
 
     static bool Prefix(Designator __instance, IntVec3 __0, ref AcceptanceReport __result)
     {
-        if (!ColonyProperty.FloorProtected(__instance.Map, __0, __instance is Designator_RemoveFoundation)) return true;
+        if (ColonyProperty.MayDesignateFloor(__instance, __instance.Map, __0)) return true;
         __result = false;
         return false;
     }
@@ -115,10 +117,12 @@ static class ProtectFloorOrders
     {
         yield return AccessTools.Method(typeof(Designator_RemoveFloor), nameof(Designator.DesignateSingleCell));
         yield return AccessTools.Method(typeof(Designator_RemoveFoundation), nameof(Designator.DesignateSingleCell));
+        yield return AccessTools.Method(typeof(Designator_PaintFloor), nameof(Designator.DesignateSingleCell));
+        yield return AccessTools.Method(typeof(Designator_RemovePaint), nameof(Designator.DesignateSingleCell));
     }
 
     static bool Prefix(Designator __instance, IntVec3 __0) =>
-        !ColonyProperty.FloorProtected(__instance.Map, __0, __instance is Designator_RemoveFoundation);
+        ColonyProperty.MayDesignateFloor(__instance, __instance.Map, __0);
 }
 
 [HarmonyPatch(typeof(SettlementAbandonUtility), nameof(SettlementAbandonUtility.TryAbandonViaInterface))]

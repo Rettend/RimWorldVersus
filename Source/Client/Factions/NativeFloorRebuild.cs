@@ -38,7 +38,7 @@ internal static class NativeDestroyedFloorOwner
     {
         __state = current;
         current = default;
-        if (!NativeFloorWealth.hasTerrainWealth || !NativeFloorWealth.retainedOwnership ||
+        if (!NativeFloorWealth.retainedOwnership ||
             NativeFloorWealth.MapComp(__instance.map)?.terrainOwnership is not { } ledger)
             return;
 
@@ -60,7 +60,7 @@ internal static class NativeFloorAutoRebuild
     {
         __state = null;
         var source = NativeDestroyedFloorOwner.current;
-        if (!NativeFloorWealth.hasTerrainWealth || source.owner <= 0 || source.map != map ||
+        if (source.owner <= 0 || source.map != map ||
             source.cell != pos || source.terrain != terrainDef || NativeFloorWealth.MapComp(map) is not { } comp)
             return true;
 
