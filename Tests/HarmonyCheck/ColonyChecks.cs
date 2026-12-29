@@ -488,6 +488,8 @@ internal static class ColonyChecks
             ((IList)Init(state, "mapComps")).Add(comp);
             BuildingChecks.Check(game, mp, a, b);
             BuildingChecks.Forbidden(game, mp, state, manager, map, comp, a, b);
+            BuildingChecks.Orders(game, mp, map, comp, a, b);
+            PlacementChecks.Check(game, mp, map, a, b);
             Init(context, "maps");
             var data = RuntimeHelpers.GetUninitializedObject(Client("FactionMapData"));
             var zones = New("Verse.ZoneManager");

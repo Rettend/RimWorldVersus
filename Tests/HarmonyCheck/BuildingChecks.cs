@@ -90,6 +90,8 @@ internal static class BuildingChecks
             harmony.Patch(AccessTools.Method(G("RimWorld.ForbidUtility"), "CaresAboutForbidden"),
                 prefix: new HarmonyMethod(typeof(BuildingChecks), nameof(CaresAboutForbidden)));
             harmony.CreateClassProcessor(Client("IsForbiddenPatch")).Patch();
+            harmony.CreateClassProcessor(Client("GetForbidPatch")).Patch();
+            var getter = AccessTools.PropertyGetter(G("RimWorld.CompForbiddable"), "Forbidden");
             foreach (var type in new[] { "RimWorld.Blueprint_Build", "RimWorld.Blueprint_Install", "RimWorld.Frame",
                          "Verse.Building", "RimWorld.Building_Door" })
             {
@@ -105,14 +107,12 @@ internal static class BuildingChecks
                     Set(manager, "ofPlayer", viewer);
                     Set(state, "myFaction", viewer);
                     Set(colonist, "factionInt", viewer);
-                    object[] getter = [target, !forbidden];
-                    Call("GetForbidPatch", "Postfix", getter);
                     Set(toggle, "forbiddenInt", !overlay);
                     object[] draw = [toggle, false];
                     Call("ForbiddablePostDrawPatch", "Prefix", draw);
                     var shown = (bool)Field(toggle, "forbiddenInt").GetValue(toggle);
                     Call("ForbiddablePostDrawPatch", "Finalizer", draw);
-                    if ((bool)check.Invoke(null, [target, colonist]) != forbidden || (bool)getter[1] != forbidden ||
+                    if ((bool)check.Invoke(null, [target, colonist]) != forbidden || (bool)getter.Invoke(toggle, []) != forbidden ||
                         shown != overlay || (bool)Field(toggle, "forbiddenInt").GetValue(toggle) == overlay ||
                         type.EndsWith("Door") && viewer == actor && (bool)Call("AlliedDoors", "Allowed", target, actor) == forbidden)
                         throw new Exception($"Worker, toggle, overlay or door mismatch for {type}: forbidden={forbidden}, X={overlay}");
@@ -132,6 +132,14 @@ internal static class BuildingChecks
                         throw new Exception($"Forbidden setter skipped for {type}");
                     Verify(actor, value, value);
                     Verify(owner, value, value);
+                    if (value)
+                    {
+                        Relation("Neutral");
+                        Verify(actor, true, false);
+                        Verify(owner, true, true);
+                        Relation("Ally");
+                        Verify(actor, true, true);
+                    }
                 }
                 foreach (var kind in new[] { "Neutral", "Hostile" })
                 {
@@ -150,6 +158,93 @@ internal static class BuildingChecks
             Set(manager, "ofPlayer", actor);
             Set(state, "myFaction", oldViewer);
             Relation("Ally");
+        }
+    }
+
+    internal static void Orders(Assembly game, Assembly mp, object map, object comp, object actor, object owner)
+    {
+        Type G(string name) => game.GetType("Verse." + name, true);
+        Type Client(string name) => mp.GetType("Multiplayer.Client." + name, true);
+        object New(Type type) => RuntimeHelpers.GetUninitializedObject(type);
+        void Set(object obj, string name, object value) => AccessTools.Field(obj.GetType(), name).SetValue(obj, value);
+        var binding = AccessTools.Field(game.GetType("RimWorld.DefOfHelper"), "bindingNow");
+        var before = binding.GetValue(null);
+        var defs = (System.Collections.IList)AccessTools.PropertyGetter(
+            G("DefDatabase`1").MakeGenericType(G("DesignationDef")), "AllDefsListForReading").Invoke(null, []);
+        var harmony = new Harmony("versus.checks.buildingOrders");
+        var manager = G("DesignationManager");
+        var resident = Client("FactionMapData");
+        var cell = Activator.CreateInstance(G("IntVec3"), [0, 0, 0]);
+        var building = New(G("Building"));
+        Set(building, "def", New(G("ThingDef")));
+        Set(building, "factionInt", owner);
+        Set(map, "cellIndices", Activator.CreateInstance(G("CellIndices"), [1, 1]));
+        var info = New(G("MapInfo"));
+        Set(info, "sizeInt", Activator.CreateInstance(G("IntVec3"), [1, 1, 1]));
+        Set(map, "info", info);
+        try
+        {
+            binding.SetValue(null, true);
+            foreach (var name in new[] { "OnBuilding", "OnFloor", "Complete" })
+                harmony.CreateClassProcessor(Client("Factions.BuildingWork+" + name)).Patch();
+            foreach (var name in new[] { "Deconstruct", "Uninstall", "Flick", "EjectFuel", "PaintBuilding",
+                         "RemovePaintBuilding", "RemoveFloor", "RemoveFoundation", "PaintFloor", "RemovePaintFloor" })
+            {
+                bool floor = name.EndsWith("Floor") || name == "RemoveFoundation";
+                var field = AccessTools.Field(game.GetType("RimWorld.DesignationDefOf"), name);
+                var previous = field.GetValue(null);
+                var def = New(G("DesignationDef"));
+                Set(def, "targetType", Enum.Parse(G("TargetType"), floor ? "Cell" : "Thing"));
+                Set(def, "index", (ushort)defs.Count);
+                defs.Add(def);
+                field.SetValue(null, def);
+                try
+                {
+                    var local = Activator.CreateInstance(manager, [map]);
+                    var remote = Activator.CreateInstance(manager, [map]);
+                    Set(map, "designationManager", local);
+                    var data = New(resident);
+                    var ally = New(resident);
+                    var allies = Array.CreateInstance(resident, 1);
+                    allies.SetValue(ally, 0);
+                    Set(data, "designationManager", local);
+                    Set(data, "colony", actor);
+                    Set(data, "allies", allies);
+                    Set(ally, "designationManager", remote);
+                    Set(ally, "colony", owner);
+                    Set(comp, "selected", data);
+                    var target = floor ? cell : building;
+                    var order = New(G("Designation"));
+                    Set(order, "designationManager", remote);
+                    Set(order, "target", Activator.CreateInstance(G("LocalTargetInfo"), [target]));
+                    Set(order, "def", def);
+                    AccessTools.Method(manager, "IndexDesignation").Invoke(remote, [order]);
+                    var lookup = AccessTools.Method(manager, floor ? "DesignationAt" : "DesignationOn",
+                        [G(floor ? "IntVec3" : "Thing"), G("DesignationDef")]);
+                    object Find(object source) => lookup.Invoke(source, [target, def]);
+                    if (Find(local) != order || Find(remote) != order)
+                        throw new Exception($"Missing shared order: {name}");
+                    Set(data, "allies", Array.CreateInstance(resident, 0));
+                    if (Find(local) != null) throw new Exception($"Order still shared after separation: {name}");
+                    Set(data, "allies", allies);
+                    AccessTools.Method(order.GetType(), "Delete").Invoke(order, []);
+                    if (Find(local) != null || Find(remote) != null)
+                        throw new Exception($"Completed order still in ally's manager: {name}");
+                }
+                finally
+                {
+                    field.SetValue(null, previous);
+                    defs.Remove(def);
+                }
+            }
+            Console.WriteLine("ALLIES lookup, separation and completion across both building and floor designation managers");
+        }
+        finally
+        {
+            Set(comp, "selected", null);
+            Set(map, "designationManager", null);
+            harmony.UnpatchAll(harmony.Id);
+            binding.SetValue(null, before);
         }
     }
 

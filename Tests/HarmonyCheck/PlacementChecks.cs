@@ -1,0 +1,166 @@
+using System.Collections;
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+
+internal static class PlacementChecks
+{
+    static string reason;
+    static int removals;
+
+    static bool Remove()
+    {
+        removals++;
+        return false;
+    }
+
+    static bool Translate(string __0)
+    {
+        reason = __0;
+        return false;
+    }
+
+    // The test map is revealed and has no DLC monuments. Avoid Unity fog memory and the local mod profile.
+    static IEnumerable<CodeInstruction> MapConditions(IEnumerable<CodeInstruction> instructions)
+    {
+        foreach (var code in instructions)
+        {
+            if (code.operand is MethodInfo { Name: "Fogged" })
+            {
+                yield return new CodeInstruction(OpCodes.Pop).MoveLabelsFrom(code);
+                yield return new CodeInstruction(OpCodes.Pop);
+                yield return new CodeInstruction(OpCodes.Ldc_I4_0);
+            }
+            else if (code.operand is MethodInfo { Name: "get_RoyaltyActive" })
+                yield return new CodeInstruction(OpCodes.Ldc_I4_0).MoveLabelsFrom(code);
+            else yield return code;
+        }
+    }
+
+    internal static void Check(Assembly game, Assembly mp, object map, object actor, object other)
+    {
+        Type G(string name) => game.GetType(name, true);
+        Type Client(string name) => mp.GetType("Multiplayer.Client." + name, true);
+        object New(string name) => RuntimeHelpers.GetUninitializedObject(G(name));
+        void Set(object obj, string name, object value) => AccessTools.Field(obj.GetType(), name).SetValue(obj, value);
+        object Cell(int x, int z) => Activator.CreateInstance(G("Verse.IntVec3"), [x, 0, z]);
+        object Size(int x, int z) => Activator.CreateInstance(G("Verse.IntVec2"), [x, z]);
+        object Def(string category)
+        {
+            var def = New("Verse.ThingDef");
+            Set(def, "category", Enum.Parse(G("Verse.ThingCategory"), category));
+            Set(def, "size", Size(1, 1));
+            Set(def, "destroyable", true);
+            Set(def, "comps", Activator.CreateInstance(AccessTools.Field(def.GetType(), "comps").FieldType));
+            if (category == "Building")
+            {
+                var props = New("RimWorld.BuildingProperties");
+                Set(props, "isEdifice", true);
+                Set(def, "building", props);
+            }
+            return def;
+        }
+
+        var info = New("Verse.MapInfo");
+        Set(info, "sizeInt", Activator.CreateInstance(G("Verse.IntVec3"), [9, 1, 9]));
+        Set(info, "isPocketMap", true);
+        Set(map, "info", info);
+        Set(map, "cellIndices", Activator.CreateInstance(G("Verse.CellIndices"), [9, 9]));
+        var grid = Activator.CreateInstance(G("Verse.ThingGrid"), [map]);
+        Set(map, "thingGrid", grid);
+        var center = Cell(4, 4);
+        var north = Activator.CreateInstance(G("Verse.Rot4"), [0]);
+        var east = Activator.CreateInstance(G("Verse.Rot4"), [1]);
+        var plan = New("RimWorld.Blueprint_Build");
+        var wall = Def("Building");
+        var old = Def("Ethereal");
+        Set(old, "entityDefToBuild", wall);
+        Set(wall, "blueprintDef", old);
+        Set(plan, "def", old);
+        Set(plan, "positionInt", center);
+        Set(plan, "rotationInt", north);
+        Set(plan, "mapIndexOrState", (sbyte)0);
+        var list = (IList)AccessTools.Method(grid.GetType(), "ThingsListAt").Invoke(grid, [center]);
+        list.Add(plan);
+        var table = Def("Building");
+        Set(table, "size", Size(3, 1));
+        var trap = Def("Building");
+        Set(trap, "placeWorkers", new List<Type> { G("RimWorld.PlaceWorker_NeverAdjacentTrap") });
+        var props = AccessTools.Field(wall.GetType(), "building").GetValue(wall);
+        Set(props, "isTrap", true);
+        var replacement = Def("Building");
+        var replacementPlan = Def("Ethereal");
+        Set(replacementPlan, "entityDefToBuild", replacement);
+        Set(replacement, "blueprintDef", replacementPlan);
+        foreach (var def in new[] { old, wall, replacement, replacementPlan })
+            Set(def, "replaceTags", new List<string> { "Wall" });
+
+        var place = AccessTools.Method(G("RimWorld.GenConstruct"), "CanPlaceBlueprintAt_NewTemp");
+        var spawn = G("Verse.GenSpawn");
+        var blocker = AccessTools.Method(G("Verse.GenPlace"), "HaulPlaceBlockerIn");
+        var wipe = AccessTools.Method(spawn, "WipeExistingThings");
+        var refund = AccessTools.Method(spawn, "WipeAndRefundExistingThings");
+        var vanish = Enum.Parse(G("Verse.DestroyMode"), "Vanish");
+        void Wipe(object def, bool expected)
+        {
+            removals = 0;
+            wipe.Invoke(null, [center, north, def, map, vanish]);
+            if (removals != (expected ? 1 : 0)) throw new Exception("Wipe chose the wrong plan");
+            removals = 0;
+            refund.Invoke(null, [center, north, def, map, false]);
+            if (removals != (expected ? 1 : 0)) throw new Exception("Refund chose the wrong plan");
+        }
+        void Relation(string kind) => AccessTools.Method(Client("Factions.RelationOffers"), "Set").Invoke(null,
+            [actor, other, Enum.Parse(G("RimWorld.FactionRelationKind"), kind)]);
+        void Expect(object def, object at, object rot, string rejection)
+        {
+            reason = null;
+            var result = place.Invoke(null, [def, at, rot, map, false, null, null, null, false, false, false, null]);
+            bool accepted = (bool)AccessTools.PropertyGetter(result.GetType(), "Accepted").Invoke(result, []);
+            if (accepted != (rejection == null) || reason != rejection)
+                throw new Exception($"Placement expected {rejection ?? "success"}, got {reason ?? "success"}");
+        }
+        var harmony = new Harmony("versus.checks.nativePlacement");
+        try
+        {
+            harmony.Patch(place, transpiler: new HarmonyMethod(typeof(PlacementChecks), nameof(MapConditions)));
+            foreach (var method in new[] { AccessTools.DeclaredMethod(G("Verse.ThingWithComps"), "Destroy"), AccessTools.Method(spawn, "Refund") })
+                harmony.Patch(method, prefix: new HarmonyMethod(typeof(PlacementChecks), nameof(Remove)));
+            foreach (var name in new[] { "CanPlaceBlueprintAtPatch", "PlacementThings", "SpawningWipesBlueprintPatch",
+                         "WipeExistingThingsPatch", "WipeAndRefundExistingThingsPatch", "HaulPlaceBlockerInPatch" })
+                harmony.CreateClassProcessor(Client(name)).Patch();
+            foreach (var method in new[] { AccessTools.Method(G("Verse.Translator"), "Translate", [typeof(string)]),
+                         AccessTools.Method(G("Verse.TranslatorFormattedStringExtensions"), "Translate",
+                             [typeof(string), G("Verse.NamedArgument"), G("Verse.NamedArgument")]) })
+                harmony.Patch(method, prefix: new HarmonyMethod(typeof(PlacementChecks), nameof(Translate)));
+            foreach (var kind in new[] { "Own", "Ally", "Neutral", "Hostile" })
+            {
+                Set(plan, "factionInt", kind == "Own" ? actor : other);
+                if (kind != "Own") Relation(kind);
+                bool visible = kind == "Own" || kind == "Ally";
+                Expect(wall, center, north, visible ? "IdenticalBlueprintExists" : null);
+                Expect(wall, center, east, visible ? "SpaceAlreadyOccupied" : null);
+                Expect(table, Cell(3, 4), north, visible ? "SpaceAlreadyOccupied" : null);
+                Expect(table, Cell(3, 4), east, null);
+                Expect(trap, Cell(5, 5), north, visible ? "CannotPlaceAdjacentTrap" : null);
+                Expect(replacement, center, north, null);
+                Set(wall, "hasInteractionCell", true);
+                Set(wall, "interactionCellOffset", Cell(1, 0));
+                Expect(wall, Cell(5, 4), north, visible ? "WouldBlockInteractionSpot" : null);
+                Set(wall, "hasInteractionCell", false);
+                Wipe(replacementPlan, visible);
+                Wipe(replacement, true);
+                Wipe(wall, true);
+                if (blocker.Invoke(null, [null, center, map, true]) != (visible ? plan : null))
+                    throw new Exception($"Wrong hauling blocker: {kind}");
+            }
+            Console.WriteLine("ALLIES native placement, identical plans, rotation, traps, interaction cells, wipes and hauling");
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+            Relation("Ally");
+        }
+    }
+}
