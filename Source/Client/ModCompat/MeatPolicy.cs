@@ -10,6 +10,7 @@ internal sealed class MeatPolicy : IExposable
 {
     private static Func<MeatPolicy> host;
     private static string startup;
+    private static string beforeIdeology;
     private string outputs;
 
     internal static ModPatches Resolve(Assembly assembly)
@@ -21,6 +22,7 @@ internal sealed class MeatPolicy : IExposable
         var rules = Rules(DefDatabase<ThingDef>.AllDefs);
         MultiplayerData.localDefInfos["OptimizationMeats"] = MultiplayerData.GetDefInfo(rules, GenText.StableStringHash);
         startup = string.Join(";", rules);
+        beforeIdeology = string.Join(";", Rules(WithoutDryads(DefDatabase<ThingDef>.AllDefs)));
         host = HostSettings.Register("mpMeatPolicy", () => new MeatPolicy { outputs = startup }, () => new MeatPolicy());
         return plan;
     }
@@ -30,7 +32,15 @@ internal sealed class MeatPolicy : IExposable
         .Select(d => d.defName + "=" + d.race.meatDef.defName)
         .OrderBy(rule => rule, StringComparer.Ordinal).ToArray();
 
+    private static IEnumerable<ThingDef> WithoutDryads(IEnumerable<ThingDef> defs) =>
+        defs.Where(d => d.race?.Dryad != true);
+
     internal static bool MatchesSave() => host?.Invoke().outputs is not { } saved || saved == startup;
 
-    public void ExposeData() => Scribe_Values.Look(ref outputs, "outputs");
+    public void ExposeData()
+    {
+        Scribe_Values.Look(ref outputs, "outputs");
+        if (Scribe.mode == LoadSaveMode.LoadingVars && outputs != null && outputs == beforeIdeology)
+            outputs = startup;
+    }
 }
