@@ -189,8 +189,9 @@ Copy-Item -LiteralPath "$PSScriptRoot\Play.ps1" -Destination $root -Force
 foreach ($folder in $Desktop,$StartMenu) {
     $link = "$folder\RimWorld Versus.lnk"
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
-    if ($FromShortcut -and ![IO.File]::Exists($link)) { continue }
-    if ([IO.File]::Exists($link) -and $shortcut.TargetPath -ne "$game\RimWorld.exe" -and $shortcut.Arguments -notlike "*`"$root\Play.ps1`"") { throw "Another shortcut already uses $link. Rename it and try again." }
+    $mine = $shortcut.TargetPath -eq "$game\RimWorld.exe" -or $shortcut.Arguments -like "*`"$root\Play.ps1`""
+    if ($FromShortcut -and !$mine) { continue }
+    if ([IO.File]::Exists($link) -and !$mine) { throw "Another shortcut already uses $link. Rename it and try again." }
     $shortcut.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
     $shortcut.WorkingDirectory = $root
     $shortcut.Arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -File `"$root\Play.ps1`""
