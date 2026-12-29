@@ -81,6 +81,10 @@ namespace Multiplayer.Client
             if (otherTrade.trader == trader)
                 return false;
 
+            if (trader is Settlement or Caravan && otherTrade.trader is Settlement or Caravan &&
+                TravelGroups.Of(playerNegotiator.GetCaravan()) is { } group &&
+                group.Members.Contains(otherTrade.playerNegotiator.GetCaravan())) return false;
+
             if (otherTrade.playerNegotiator == playerNegotiator)
                 return false;
 
@@ -178,6 +182,11 @@ namespace Multiplayer.Client
             {
                 var caravan = playerNegotiator.GetCaravan();
                 if (caravan == null || !caravan.Spawned || caravan.Faction != owner) return true;
+                if (trader is Caravan { Spawned: false } met && PlayerRelations.Active)
+                {
+                    var meeting = Multiplayer.WorldComp.worldDialogs.Find(d => d.MeetingTrader == met);
+                    return meeting == null || !meeting.Valid || meeting.caravan != caravan && TravelTrade.Meeting(caravan) != meeting;
+                }
                 if (trader is not Settlement settlement) return false;
                 if (!giftsOnly) return CaravanVisitUtility.SettlementVisitedNow(caravan) != settlement;
                 return caravan.pather.Moving || caravan.Tile != settlement.Tile ||
@@ -220,7 +229,7 @@ namespace Multiplayer.Client
                 }
                 if (deal.TryExecute(out bool traded))
                 {
-                    if (traded) playerNegotiator.GetCaravan()?.RecacheInventory();
+                    if (traded) TravelTrade.Refresh(playerNegotiator.GetCaravan());
                     Multiplayer.WorldComp.RemoveTradeSession(this);
                 }
             }

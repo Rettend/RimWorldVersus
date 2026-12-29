@@ -75,6 +75,17 @@
   <MpVersusStellarchBusy>The stellarch is unavailable. You can accept this quest when the stellarch is free to visit.</MpVersusStellarchBusy>
   <MpVersusSharedMapInUse>Another player still uses this map.</MpVersusSharedMapInUse>
   <MpVersusGravshipTravelling>Another gravship is launching or travelling. Wait until it has landed.</MpVersusGravshipTravelling>
+  <MpVersusTravelWith>Travel with {0}</MpVersusTravelWith>
+  <MpVersusTravelWithDesc>Follow {0} and share supplies along the way.</MpVersusTravelWithDesc>
+  <MpVersusTravelAlone>Travel alone</MpVersusTravelAlone>
+  <MpVersusTravelAloneDesc>Stop travelling with other caravans.</MpVersusTravelAloneDesc>
+  <MpVersusTravelGroup>Leading: {0}\nFollowing: {1}</MpVersusTravelGroup>
+  <MpVersusTravelWaiting>Waiting for a decision</MpVersusTravelWaiting>
+  <MpVersusTravelEncounter>Caravan encounter</MpVersusTravelEncounter>
+  <MpVersusTravelMeeting>{0} met a caravan. Select your caravan to trade before the group moves on.</MpVersusTravelMeeting>
+  <MpVersusTravelDemand>Bandits have made demands of {0}. If fighting breaks out, your caravan will be there too.</MpVersusTravelDemand>
+  <MpVersusTravelArrival>Caravans arrived</MpVersusTravelArrival>
+  <MpVersusTravelEntered>Your caravan entered {0} with its allies.</MpVersusTravelEntered>
   <MpCommsAllies>Allies</MpCommsAllies>
   <MpCommsEveryone>Everyone</MpCommsEveryone>
   <MpPingLook>Look here</MpPingLook>

@@ -27,6 +27,7 @@
       <Compile Include="..\Client\Persistent\TransferPlan.cs" Link="Client\TransferPlan.cs" />
       <Compile Include="..\Client\UI\PingInput.cs" Link="Client\PingInput.cs" />
       <Compile Include="..\Client\Session\CommsFeed.cs" Link="Client\CommsFeed.cs" />
+      <Compile Include="..\Client\Factions\TravelParty.cs" Link="Client\TravelParty.cs" />
       <Compile Include="..\Client\Factions\AllianceGroups.cs" Link="Client\AllianceGroups.cs" />
       <Compile Include="..\Client\Factions\ColonyViewRules.cs" Link="Client\ColonyViewRules.cs" />
       <Compile Include="..\Client\Factions\KitRules.cs" Link="Client\KitRules.cs" />

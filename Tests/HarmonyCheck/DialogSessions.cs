@@ -286,6 +286,39 @@ internal static partial class DialogSessions
         Require(sessions.Count == existing.Length && existing.All(sessions.Contains), "host cancels one split");
         Console.WriteLine("DIALOG parallel splits, vacancy and host cancellation");
 
+        var travelWorld = Get(current, "worldInt");
+        var travel = Activator.CreateInstance(M("Factions.TravelGroups"), [travelWorld]);
+        var group = Activator.CreateInstance(M("Factions.TravelGroup"));
+        var third = New("RimWorld.Planet.Caravan");
+        Set(foreign, "ID", 9901);
+        Set(third, "ID", 9902);
+        var members = (IList)Invoke(group, "get_Members");
+        foreach (var member in new[] { caravan, foreign, third }) members.Add(member);
+        ((IList)Get(travel, "groups")).Add(group);
+        var loadedGroup = Reload(travel, [travelWorld], [caravan, foreign, third]);
+        var travelComponents = ListOf("RimWorld.Planet.WorldComponent");
+        travelComponents.Add(loadedGroup);
+        var previousComponents = Get(travelWorld, "components");
+        Set(travelWorld, "components", travelComponents);
+        try
+        {
+            object GroupOf(object member) => Call("Factions.TravelGroups", "Of", member);
+            var active = GroupOf(third);
+            Require(active != null && active == GroupOf(foreign) && Invoke(active, "get_Leader") == caravan,
+                "Scribe restores caravan group order");
+            var path = Activator.CreateInstance(G("RimWorld.Planet.Caravan_PathFollower"), [third]);
+            Require(!(bool)Call("Factions.TravelMovement", "Prefix", path), "follower tick moved independently");
+            var approach = Activator.CreateInstance(M("Factions.JoinCaravan"));
+            Set(approach, "target", foreign);
+            Require(Get(Reload(approach, [], [foreign]), "target") == foreign, "lost rendezvous target");
+            Call("Factions.TravelDeparture", "Prefix", caravan);
+            Require(GroupOf(caravan) == null && Invoke(active, "get_Leader") == foreign, "promote the next caravan");
+            Call("Factions.TravelNewOrder", "Prefix", path);
+            Require(GroupOf(foreign) == null && ((IList)Get(loadedGroup, "groups")).Count == 0, "remove last link");
+        }
+        finally { Set(travelWorld, "components", previousComponents); }
+        Console.WriteLine("TRAVEL Scribe, rendezvous, follower tick, leader removal and separate order");
+
         CheckWorldObjects(game, mp, current);
         CheckSimulation(game, mp, current, state, own, rival);
         CheckSavedSessions(game, mp, map, caravan, own, rival, harmony);
