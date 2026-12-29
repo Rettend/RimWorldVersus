@@ -20,6 +20,8 @@
     <Compile Include="..\..\Source\Client\Util\CustomXmlWriter.cs" Link="CustomXmlWriter.cs" />
     <Compile Include="..\..\Source\Client\Util\CustomXmlElement.cs" Link="CustomXmlElement.cs" />
     <Compile Include="..\..\Source\MultiplayerLoader\MpMethodUtil.cs" Link="MpMethodUtil.cs" />
+    <Compile Include="..\..\Source\Client\Factions\AlliedBeds.cs" Link="AlliedBeds.cs" />
+    <Compile Include="..\..\Source\Client\Factions\SharedWorkRules.cs" Link="SharedWorkRules.cs" />
     <Compile Include="..\..\Source\Client\Factions\AllianceGroups.cs" Link="AllianceGroups.cs" />
     <Compile Include="..\..\Source\Client\Factions\RelationOffers.cs" Link="RelationOffers.cs" />
     <Compile Include="..\..\Source\Client\Versus\VersusStartingSuppliesPodInfo.cs" Link="VersusStartingSuppliesPodInfo.cs" />

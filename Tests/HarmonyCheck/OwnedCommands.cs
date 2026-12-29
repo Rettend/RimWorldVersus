@@ -152,6 +152,10 @@ internal static class OwnedCommands
                     }
             switch (type.Name)
             {
+                case "Building_Bed":
+                    Bind("comps");
+                    ((IList)Get(value, "comps")).Add(Make(G("RimWorld.CompAssignableToPawn_Bed")));
+                    break;
                 case "Xenogerm": Link("targetPawn", pawn); break;
                 case "HumanEmbryo": Link("implantTarget", pawn); break;
                 case "HumanOvum": Link("fertilizingMan", pawn); break;

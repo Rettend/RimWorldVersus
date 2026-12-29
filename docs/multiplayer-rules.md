@@ -66,7 +66,7 @@ You can change relations in **Factions**, which you open from the chat window, o
 ### What allies share
 
 - **Items and storage:** colonists haul to, take from and eat from each other's storage. Any ally can change storage settings.
-- **Buildings:** you can change settings, paint, move, uninstall or deconstruct each other's buildings. Moving a building keeps its owner.
+- **Buildings:** you can change settings, paint, move, uninstall or deconstruct each other's buildings. Either player can forbid or allow a building for both colonies.
 - **Blueprints and frames:** you can copy, change, forbid, allow or cancel each other's plans. Your ally's plans follow the same placement rules as yours. When you copy a building or plan, the new blueprint belongs to you.
 - **Bills:** any ally can add or change bills, and colonists can work at each other's benches. "Do until you have X" counts the whole alliance's stock.
 - **Growing, fishing and other zones:** colonists work in each other's zones, and any ally can change what they do. Only the owner can rename, move, resize or delete a zone.

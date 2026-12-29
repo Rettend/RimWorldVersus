@@ -126,7 +126,7 @@ static class AlliedJobs
                     var cell = priority.Cell;
                     if (cell.GetThingList(map).Exists(t => t.Faction == former) ||
                         BuildingWork.Order(priority.WorkGiver?.Worker) is { } order && BuildingWork.FloorOrder(order) &&
-                        BuildingWork.FloorOwner(map, cell, order == DesignationDefOf.RemoveFoundation) == former.loadID ||
+                        ColonyProperty.FloorOwner(map, cell, order == DesignationDefOf.RemoveFoundation) == former.loadID ||
                         other.zoneManager.ZoneAt(cell) is Zone_Growing or Zone_Fishing or Zone_Stockpile ||
                         priority.WorkGiver?.Worker is WorkGiver_FightFires && other.areaManager.Home[cell])
                         priority.Clear();

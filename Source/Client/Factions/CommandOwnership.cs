@@ -156,8 +156,8 @@ static class CommandOwnership
                     (bed.assignedPawns.Contains(candidate) || AlliedBeds.CanClaim(targetBed, candidate)) &&
                     bed.CanAssignTo(candidate);
         }
-        if (target is Building_Bed bedTarget && method.Name == "set_Medical" && bedTarget.Faction != actor)
-            return BuildingAccess.Medical(bedTarget, actor);
+        if (target is Building_Bed bedTarget && method.Name == "set_Medical")
+            return AlliedBeds.CanChange(bedTarget, actor);
         if (target is CompForbiddable toggle && method.Name == "set_Forbidden")
             return PlayerRelations.Player(actor) && NeutralItems.Owner(toggle.parent, actor) == null &&
                 (toggle.parent is not (Building or Blueprint) || CommandTarget.Editable(toggle.parent, actor));

@@ -184,7 +184,7 @@ static class AlliedBeds
             CommandTarget.Owner(pawn) == Multiplayer.RealPlayerFaction;
     }
 
-    static bool CanChange(Building_Bed bed, Faction actor) =>
+    internal static bool CanChange(Building_Bed bed, Faction actor) =>
         (actor == bed.Faction || Shared(bed, actor)) && !ForeignOwner(bed, actor);
 
     [HarmonyPatch(typeof(Building_Bed), nameof(Building_Bed.GetGizmos))]
@@ -192,10 +192,13 @@ static class AlliedBeds
     {
         static void Postfix(Building_Bed __instance, ref IEnumerable<Gizmo> __result)
         {
-            if (!PlayerRelations.Active || !PlayerRelations.Player(__instance.Faction) ||
-                CanChange(__instance, Multiplayer.RealPlayerFaction)) return;
+            if (!PlayerRelations.Active || !PlayerRelations.Player(__instance.Faction)) return;
+            var actor = Multiplayer.RealPlayerFaction;
+            bool medical = CanChange(__instance, actor);
+            if (medical && actor == __instance.Faction) return;
             __result = __result.Where(g => g is not Command_SetBedOwnerType &&
-                !(g is Command_Toggle toggle && (toggle.hotKey == KeyBindingDefOf.Misc2 || toggle.hotKey == KeyBindingDefOf.Misc3)));
+                !(g is Command_Toggle toggle && (toggle.hotKey == KeyBindingDefOf.Misc3 ||
+                    !medical && toggle.hotKey == KeyBindingDefOf.Misc2)));
         }
     }
 

@@ -17,21 +17,7 @@ static class AlliedConstruction
         (pawn.DevelopmentalStage & (DevelopmentalStage.Newborn | DevelopmentalStage.Baby)) == 0;
 
     internal static bool Shared(Pawn pawn, Thing t) =>
-        AlliedJobs.LivingAllies(pawn.Faction, t.Faction) && Worker(pawn) && Shareable(t);
-
-    internal static bool Shareable(Thing t)
-    {
-        if (t is Blueprint or Frame) return true;
-        if (t is IThingHolderWithDrawnPawn || t is not Building building || building is Building_GravEngine or Building_ShipComputerCore or
-            Building_ShipReactor or Building_PodLauncher or Building_PassengerShuttle or Building_Throne or
-            Building_MechGestator or Building_MechCharger or Building_MechRelay or Building_Enterable or
-            Building_CryptosleepCasket or MapPortal or Building_Casket { ContainedThing: Pawn }) return false;
-        foreach (var comp in building.AllComps)
-            if (comp is CompTransporter or CompShuttle or CompLaunchable or CompPilotConsole or CompShipPart or
-                CompBandNode or CompMechRelay or CompBiosculpterPod or CompAssignableToPawn_DeathrestCasket or
-                IThingHolderWithDrawnPawn) return false;
-        return true;
-    }
+        AlliedJobs.LivingAllies(pawn.Faction, t.Faction) && Worker(pawn) && BuildingAccess.Shareable(t);
 
     // Neutral colonies can place incompatible plans over each other before joining.
     static bool Superseded(Blueprint plan)

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using RimWorld;
@@ -39,9 +38,6 @@ internal static class BuildingAccess
                 comp is IThingHolderWithDrawnPawn) return false;
         return true;
     }
-
-    internal static bool Medical(Building_Bed bed, Faction actor) =>
-        Shared(bed, actor) && bed.ForColonists && bed.OwnersForReading.All(p => p.Faction == actor);
 
     internal static bool Bills(Building table, Faction actor) =>
         PlayerRelations.Player(actor) && table is { Spawned: true } && Editable(table, actor);

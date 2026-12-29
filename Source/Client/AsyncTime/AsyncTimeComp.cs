@@ -476,7 +476,8 @@ namespace Multiplayer.Client
                 {
                     IntVec3 cell = SyncSerialization.ReadSync<IntVec3>(data);
                     DesignatorPatches.ReadAppearance(data, designator);
-                    if (PlayerRelations.Active && designator is Designator_Build or Designator_Install &&
+                    if (PlayerRelations.Active && designator is Designator_Build or Designator_Install or
+                        Designator_Deconstruct or Designator_Uninstall or Designator_RemoveFloor or Designator_RemoveFoundation &&
                         !designator.CanDesignateCell(cell)) return;
 
                     if (designator is Designator_MoveGravship move)
@@ -499,6 +500,8 @@ namespace Multiplayer.Client
                     Thing thing = SyncSerialization.ReadSync<Thing>(data);
                     if (thing == null) return;
 
+                    if (PlayerRelations.Active && designator is Designator_Deconstruct or Designator_Uninstall &&
+                        !designator.CanDesignateThing(thing)) return;
                     designator.DesignateThing(thing);
                     designator.Finalize(true);
                 }

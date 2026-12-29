@@ -248,7 +248,7 @@ static class ItemOwnership
         {
             __state = leavings;
             if (!PlayerRelations.Active || terrain == null || terrain.temporary) return;
-            int id = BuildingWork.FloorOwner(map, cell, terrain.isFoundation);
+            int id = ColonyProperty.FloorOwner(map, cell, terrain.isFoundation);
             leavings = id > 0 ? Find.FactionManager.GetById(id) : null;
         }
 

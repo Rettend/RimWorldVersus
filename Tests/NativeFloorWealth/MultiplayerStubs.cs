@@ -77,6 +77,11 @@ namespace Multiplayer.Client
 
 namespace Multiplayer.Client.ModCompat
 {
+    internal static class SensibleBeds
+    {
+        internal static void Forget(Pawn pawn, Building_Bed bed) { }
+    }
+
     internal static class PersonalDoors
     {
         internal static bool IsDoorList(CompAssignableToPawn comp) => false;
@@ -137,6 +142,11 @@ namespace Multiplayer.Client.Factions
         internal static bool Allied(Faction a, Faction b) =>
             Pair(a, b) && a.RelationWith(b, allowNull: true)?.kind == FactionRelationKind.Ally;
         internal static bool Pair(Faction a, Faction b) => Active && a != b && Player(a) && Player(b);
+    }
+
+    internal static class AlliedJobs
+    {
+        internal static bool LivingAllies(Faction actor, Faction owner) => BuildingAccess.Allies(actor, owner);
     }
 
     internal static class AlliedItems

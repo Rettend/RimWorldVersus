@@ -39,7 +39,7 @@ static class OwnedGizmos
 
         if (thing is Building or Blueprint && Living(actor) && PlayerRelations.Allied(actor, owner))
         {
-            if (BuildingAccess.Shareable(thing)) return Controls(thing, actor);
+            if (BuildingAccess.Shareable(thing)) return thing is Blueprint plan ? PlanControls(plan) : thing.GetGizmos();
             if (thing is Building building && !building.def.building.neverBuildable)
             {
                 var glower = building.GetComp<CompGlower>();
@@ -55,14 +55,11 @@ static class OwnedGizmos
         return Array.Empty<Gizmo>();
     }
 
-    static IEnumerable<Gizmo> Controls(Thing thing, Faction actor)
+    static IEnumerable<Gizmo> PlanControls(Blueprint plan)
     {
-        foreach (var gizmo in thing.GetGizmos())
+        foreach (var gizmo in plan.GetGizmos())
         {
-            if (thing is Building_Bed bed && (gizmo is Command_SetBedOwnerType ||
-                gizmo is Command { hotKey: var key } && (key == KeyBindingDefOf.Misc3 ||
-                    key == KeyBindingDefOf.Misc2 && !BuildingAccess.Medical(bed, actor)))) continue;
-            if (thing is Blueprint plan && gizmo is Command command && command.hotKey == KeyBindingDefOf.Misc11)
+            if (gizmo is Command command && command.hotKey == KeyBindingDefOf.Misc11)
             {
                 var source = plan is Blueprint_Install install ? install.ThingToInstall : plan;
                 var glower = source.TryGetComp<CompGlower>();
@@ -145,9 +142,16 @@ static class AlliedBuildingControls
     static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
         var faction = AccessTools.PropertyGetter(typeof(Thing), nameof(Thing.Faction));
+        var forbidden = AccessTools.Field(typeof(CompForbiddable), nameof(CompForbiddable.forbiddenInt));
         foreach (var instruction in instructions)
         {
-            if (instruction.Calls(faction))
+            // The toggle description reads the raw field, while its check mark uses the getter.
+            if (instruction.LoadsField(forbidden))
+            {
+                instruction.opcode = OpCodes.Call;
+                instruction.operand = AccessTools.PropertyGetter(typeof(CompForbiddable), nameof(CompForbiddable.Forbidden));
+            }
+            else if (instruction.Calls(faction))
             {
                 instruction.opcode = OpCodes.Call;
                 instruction.operand = AccessTools.Method(typeof(AlliedBuildingControls), nameof(Controller));

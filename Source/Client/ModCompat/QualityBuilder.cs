@@ -93,10 +93,7 @@ internal static partial class QualityBuilder
     {
         __state = null;
         if (SinglePlayer()) return true;
-        if (thing?.Spawned != true || !PlayerRelations.Player(thing.Faction) ||
-            thing.Map.MpComp()?.factionData.ContainsKey(thing.Faction.loadID) != true) return false;
-        __state = new FactionMapScope(thing.Map, thing.Faction);
-        return true;
+        return thing?.Spawned == true && OwnerScope(thing.Map, thing.Faction, out __state);
     }
 
     private static void End(FactionMapScope __state) => __state?.Dispose();
@@ -145,7 +142,11 @@ internal static partial class QualityBuilder
     private static bool Rebuild(JobDriver_Deconstruct __0, out FactionMapScope __state)
     {
         __state = null;
-        return SinglePlayer() || __0.job.targetA.Thing?.Faction == __0.pawn.Faction && Scope(__0.pawn, out __state);
+        if (SinglePlayer()) return true;
+        var worker = __0.pawn;
+        var target = __0.job.targetA.Thing;
+        if (target == null || !BuildingAccess.Editable(target, worker.Faction)) return false;
+        return OwnerScope(worker.Map, target.Faction, out __state);
     }
 
     private static bool Finish(ThingComp __0, Map __1, LocalTargetInfo __2, out FactionMapScope __state)
@@ -156,8 +157,14 @@ internal static partial class QualityBuilder
         foreach (var target in __2.Cell.GetThingList(__1))
             if (Eligible(target) && (target is Blueprint or Frame || target.def == frame.def.entityDefToBuild) &&
                 target.Faction != frame.Faction) return false;
-        if (!PlayerRelations.Player(frame.Faction) || __1.MpComp()?.factionData.ContainsKey(frame.Faction.loadID) != true) return false;
-        __state = new FactionMapScope(__1, frame.Faction);
+        return OwnerScope(__1, frame.Faction, out __state);
+    }
+
+    private static bool OwnerScope(Map map, Faction owner, out FactionMapScope scope)
+    {
+        scope = null;
+        if (!PlayerRelations.Player(owner) || map?.MpComp()?.factionData.ContainsKey(owner.loadID) != true) return false;
+        scope = new FactionMapScope(map, owner);
         return true;
     }
 

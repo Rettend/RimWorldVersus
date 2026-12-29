@@ -26,24 +26,16 @@ static class BuildingWork
         _ => null
     };
 
-    internal static int FloorOwner(Map map, IntVec3 cell, bool foundation)
-    {
-        if (!cell.InBounds(map) || map.MpComp()?.terrainOwnership is not { } ledger) return 0;
-        int index = map.cellIndices.CellToIndex(cell);
-        return foundation ? ledger.Owner(index, TerrainLayer.Foundation, map.terrainGrid.FoundationAt(index)) :
-            ledger.Owner(index, TerrainLayer.Top, map.terrainGrid.TopTerrainAt(index));
-    }
-
     internal static bool ProtectedFloor(Map map, IntVec3 cell, bool foundation, Faction actor)
     {
-        int id = FloorOwner(map, cell, foundation);
+        int id = ColonyProperty.FloorOwner(map, cell, foundation);
         return id > 0 && !AlliedStorage.InGroup(map, actor, id) &&
             PlayerRelations.Participating(Find.FactionManager.GetById(id));
     }
 
     internal static bool LocalFloor(FactionMapData data, IntVec3 cell, DesignationDef def)
     {
-        int owner = FloorOwner(data.map, cell, def == DesignationDefOf.RemoveFoundation);
+        int owner = ColonyProperty.FloorOwner(data.map, cell, def == DesignationDefOf.RemoveFoundation);
         return owner > 0 ? owner == data.factionId :
             data.designationManager.DesignationAt(cell, def)?.designationManager == data.designationManager;
     }
@@ -53,7 +45,7 @@ static class BuildingWork
         foreach (var order in map.designationManager.AllDesignations.ToList())
         {
             if (BuildingOrder(order.def) && order.target.Thing?.GetInnerIfMinified()?.Faction == former ||
-                FloorOrder(order.def) && FloorOwner(map, order.target.Cell, order.def == DesignationDefOf.RemoveFoundation) == former.loadID)
+                FloorOrder(order.def) && ColonyProperty.FloorOwner(map, order.target.Cell, order.def == DesignationDefOf.RemoveFoundation) == former.loadID)
                 order.Delete();
         }
         foreach (var plan in map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint)
@@ -163,7 +155,7 @@ static class BuildingWork
             if (__result != null || t is not Building || !BuildingOrder(def) ||
                 __instance != __instance.map?.designationManager ||
                 AlliedStorage.Current(__instance.map) is not { allies.Length: > 0 } data) return;
-            if (!AlliedJobs.CanUse(data.colony, t.Faction) || !AlliedConstruction.Shareable(t)) return;
+            if (!AlliedJobs.CanUse(data.colony, t.Faction) || !BuildingAccess.Shareable(t)) return;
             foreach (var ally in data.allies)
                 if (ally.designationManager.DesignationOn(t, def) is { } order)
                 {

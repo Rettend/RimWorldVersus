@@ -171,11 +171,15 @@ internal static class SharedWorkChecks
             }
             Set(bed, "factionInt", ally);
             Separation(bed);
+            var change = Rule("AlliedBeds", "CanChange");
+            bool Medical(object actor) => (bool)change.Invoke(null, [bed, actor]);
+            if (!Medical(own) || !Medical(ally)) throw new Exception("Free allied bed cannot be made medical");
             owners.Add(worker);
+            if (Medical(ally)) throw new Exception("Bed owner could evict an allied sleeper with the medical toggle");
             if (!CanClaim(worker) || CanClaim(Colonist(ally))) throw new Exception("Bed owner evicted an allied sleeper");
             owners.Clear();
             owners.Add(Colonist(ally));
-            if (CanClaim(worker)) throw new Exception("Ally evicted a local sleeper");
+            if (CanClaim(worker) || Medical(own)) throw new Exception("Ally could evict a local sleeper");
             owners.Clear();
             foreach (var kind in new[] { "Prisoner", "Slave" })
             {

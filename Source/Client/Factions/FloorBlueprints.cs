@@ -6,13 +6,18 @@ namespace Multiplayer.Client.Factions;
 
 static partial class ColonyProperty
 {
+    internal static int FloorOwner(Map map, IntVec3 cell, bool foundation)
+    {
+        if (!cell.InBounds(map) || map.MpComp()?.terrainOwnership is not { } ledger) return 0;
+        int index = map.cellIndices.CellToIndex(cell);
+        return foundation ? ledger.Owner(index, TerrainLayer.Foundation, map.terrainGrid.FoundationAt(index)) :
+            ledger.Owner(index, TerrainLayer.Top, map.terrainGrid.TopTerrainAt(index));
+    }
+
     internal static bool FloorProtected(Map map, IntVec3 cell, bool foundation)
     {
-        if (!PlayerRelations.Active || !cell.InBounds(map) || map.MpComp()?.terrainOwnership is not { } ledger)
-            return false;
-        int index = map.cellIndices.CellToIndex(cell);
-        int id = foundation ? ledger.Owner(index, TerrainLayer.Foundation, map.terrainGrid.FoundationAt(index))
-            : ledger.Owner(index, TerrainLayer.Top, map.terrainGrid.TopTerrainAt(index));
+        if (!PlayerRelations.Active) return false;
+        int id = FloorOwner(map, cell, foundation);
         return id > 0 && id != Faction.OfPlayer.loadID &&
             Find.FactionManager.GetById(id) is { } owner && Protected(owner, Faction.OfPlayer) &&
             !BuildingAccess.Allies(Faction.OfPlayer, owner);
