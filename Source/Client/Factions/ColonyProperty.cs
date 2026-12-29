@@ -100,6 +100,7 @@ static class ProtectFloors
         yield return AccessTools.Method(typeof(Designator_RemoveFoundation), nameof(Designator.CanDesignateCell));
         yield return AccessTools.Method(typeof(Designator_PaintFloor), nameof(Designator.CanDesignateCell));
         yield return AccessTools.Method(typeof(Designator_RemovePaint), nameof(Designator.CanDesignateCell));
+        yield return AccessTools.Method(typeof(Designator_RemoveFloorPaint), nameof(Designator.CanDesignateCell));
     }
 
     static bool Prefix(Designator __instance, IntVec3 __0, ref AcceptanceReport __result)
@@ -119,6 +120,7 @@ static class ProtectFloorOrders
         yield return AccessTools.Method(typeof(Designator_RemoveFoundation), nameof(Designator.DesignateSingleCell));
         yield return AccessTools.Method(typeof(Designator_PaintFloor), nameof(Designator.DesignateSingleCell));
         yield return AccessTools.Method(typeof(Designator_RemovePaint), nameof(Designator.DesignateSingleCell));
+        yield return AccessTools.Method(typeof(Designator_RemoveFloorPaint), nameof(Designator.DesignateSingleCell));
     }
 
     static bool Prefix(Designator __instance, IntVec3 __0) =>

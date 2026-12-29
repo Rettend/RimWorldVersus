@@ -1216,7 +1216,7 @@ internal static class FloorChecks
         foreach (var kind in new[] { FactionRelationKind.Ally, FactionRelationKind.Hostile, FactionRelationKind.Neutral })
         {
             RelationOffers.Set(host, resident, kind);
-            foreach (var tool in new Designator[] { New<Designator_RemoveFloor>(), New<Designator_PaintFloor>(), New<Designator_RemovePaint>() })
+            foreach (var tool in new Designator[] { New<Designator_RemoveFloor>(), New<Designator_PaintFloor>(), New<Designator_RemovePaint>(), New<Designator_RemoveFloorPaint>() })
             {
                 Check(ColonyProperty.MayDesignateFloor(tool, comp.map, Cell(1)) == (kind == FactionRelationKind.Ally),
                     $"{kind}: zero-value floor access for {tool.GetType().Name}.");
