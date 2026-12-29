@@ -96,5 +96,21 @@
   <MpPingTrade>Trade</MpPingTrade>
   <MpPingTile>Tile {0}</MpPingTile>
   <MpVersusEquipmentOtherColony>This belongs to another colony.</MpVersusEquipmentOtherColony>
+  <MpVersusKitBeginner>Good for new players</MpVersusKitBeginner>
+  <MpVersusKitTaken>Already picked</MpVersusKitTaken>
+  <MpVersusKitPicked>Picked by {0}</MpVersusKitPicked>
+  <MpVersusKitFounders>Founders</MpVersusKitFounders>
+  <MpVersusKitSupplies>Supplies</MpVersusKitSupplies>
+  <MpVersusKitResearch>Completed research</MpVersusKitResearch>
+  <MpVersusKitReforms>Recommended reforms</MpVersusKitReforms>
+  <MpVersusKitOpening>First steps</MpVersusKitOpening>
+  <MpVersusKitWeakness>Weakness</MpVersusKitWeakness>
+  <MpVersusKitMilestones>Milestones</MpVersusKitMilestones>
+  <MpVersusKitFestival>Festival</MpVersusKitFestival>
+  <MpVersusKitRelic>Relic</MpVersusKitRelic>
+  <MpVersusKitTribal>Tribal childhood</MpVersusKitTribal>
+  <MpVersusKitHonor>{0} unspent honor</MpVersusKitHonor>
+  <MpVersusKitNewborn>Newborn</MpVersusKitNewborn>
+  <MpVersusKitClothes>Wearing</MpVersusKitClothes>
   <MpVersusChooseKit>Choose your kit</MpVersusChooseKit>
 </LanguageData>

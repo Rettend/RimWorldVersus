@@ -11,6 +11,13 @@ public class ColonyKitDef : Def
     public string quote;
     public string opening;
     public string weakness;
+    public string weaknessShort;
+    public ThingDef signatureItem;
+    public string signature;
+    public string accent;
+    public Gender portraitGender;
+    public HairDef portraitHair;
+    public BodyTypeDef portraitBody;
     public bool goodForNewPlayers;
     public List<ThingDef> showcase = new();
     public List<KitFounder> founders = new();
@@ -19,6 +26,9 @@ public class ColonyKitDef : Def
     public List<ResearchProjectDef> research = new();
     public KitIdeology ideology;
     public List<KitNote> milestones = new();
+
+    // What's That Mod appends a source credit after the description.
+    public string Summary => description.Split('\n')[0];
 
     // Without founders the player picks colonists, beliefs and research as in a normal start.
     public bool Open => founders.Count == 0;

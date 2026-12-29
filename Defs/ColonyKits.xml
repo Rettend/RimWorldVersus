@@ -8,6 +8,13 @@
     <focus>Food &amp; textiles</focus>
     <quote>The landlord died three centuries ago. His orbital collection system still expects half the harvest.</quote>
     <opening>Plant devilstrand on the first good growing day. The field hand gives +160% Plant Work Speed and costs 8% Moving. Keep this pawn close to the fields. Foam spray protects the harvest from fire.</opening>
+    <weaknessShort>One devilstrand grower</weaknessShort>
+    <signatureItem>FieldHand</signatureItem>
+    <signature>Field hand</signature>
+    <accent>E5BD71</accent>
+    <portraitGender>Female</portraitGender>
+    <portraitHair>Bald</portraitHair>
+    <portraitBody>Thin</portraitBody>
     <weakness>Only the grower can sow devilstrand at first. Losing the harvest to illness or splitting the grower’s day between fields and trees can cost a season.</weakness>
     <goodForNewPlayers>true</goodForNewPlayers>
     <showcase>
@@ -198,6 +205,13 @@
     <focus>Ranching &amp; expeditions</focus>
     <quote>The mare walked out of the wreck. The colt arrived six hours later in a pod marked “spare parts”.</quote>
     <opening>Read the Map for a quest. Take the mare. Use the jump pack to cross obstacles or carry a downed ally. Tame a wild boomalope for fuel or use Biofuel refining. Either sex produces fuel when adult.</opening>
+    <weaknessShort>Only one adult horse</weaknessShort>
+    <signatureItem>Apparel_PackJump</signatureItem>
+    <signature>Jump pack</signature>
+    <accent>D69A63</accent>
+    <portraitGender>Male</portraitGender>
+    <portraitHair>Bald</portraitHair>
+    <portraitBody>Hulk</portraitBody>
     <weakness>One rider at first. The colt matures in about 20 days and can then breed with the mare. Pen boomalopes away from horses and stores. They explode on death.</weakness>
     <showcase>
       <li>Horse</li>
@@ -402,6 +416,13 @@
     <focus>Mining &amp; manufacturing</focus>
     <quote>The salvage contract paid by the tonne. Nobody thought to ask whether the machine was dead.</quote>
     <opening>The salvaged cell generates 400 W without fuel. Damage can trigger a large explosion, so protect it away from the workshop. Bring the EMP grenades to the mechlink fight.</opening>
+    <weaknessShort>No cooling research</weaknessShort>
+    <signatureItem>UnstablePowerCell</signatureItem>
+    <signature>Unstable power cell</signature>
+    <accent>83BDE1</accent>
+    <portraitGender>Male</portraitGender>
+    <portraitHair>Bald</portraitHair>
+    <portraitBody>Male</portraitBody>
     <weakness>No cooling research of either kind. Ask the Weavers for cold storage or research it yourself. A mine, an armory and a mech workshop can easily exhaust one crew’s steel and labor.</weakness>
     <goodForNewPlayers>true</goodForNewPlayers>
     <showcase>
@@ -597,6 +618,13 @@
     <focus>Psychic rescue &amp; medicine</focus>
     <quote>They learned to set bones before they learned to read. The tree taught them what to do about the dreams.</quote>
     <opening>Grow healroot and psychoid. Brew tea at a campfire. Have the Waster carry 3 of the 10 teas. Train a rescue animal for your own wounded. The lab turns 8 neutroamine into 4 penoxycyline doses.</opening>
+    <weaknessShort>No electricity</weaknessShort>
+    <signatureItem>Psytrainer_Skip</signatureItem>
+    <signature>Skip psytrainer</signature>
+    <accent>82D3B0</accent>
+    <portraitGender>Female</portraitGender>
+    <portraitHair>BraidedKnot</portraitHair>
+    <portraitBody>Female</portraitBody>
     <weakness>No starting Electricity. Meditation competes with surgery, and the doctor should stay out of the melee. Ask every ally to disable recreational tea until the crop comes in and leave the reserve off trade lists.</weakness>
     <showcase>
       <li>Plant_TreeAnima</li>
@@ -791,6 +819,13 @@
     <focus>Trade, art &amp; Imperial support</focus>
     <quote>The Empire has declared the tribute lost, the escort dead and the envoy personally liable for both.</quote>
     <opening>The envoy starts as Freeholder with 5 lifetime Honor, including 1 spent. The reader improves trade and negotiation immediately. Make art for the hall or sell it to fund the clinic and ship.</opening>
+    <weaknessShort>Two defenders</weaknessShort>
+    <signatureItem>PsychicReader</signatureItem>
+    <signature>Psychic reader</signature>
+    <accent>C4ABEC</accent>
+    <portraitGender>Female</portraitGender>
+    <portraitHair>Flowy</portraitHair>
+    <portraitBody>Female</portraitBody>
     <weakness>Two defenders cover a wealthy court. The envoy has to be present for titled trade, and the artist divides time between food and exports. Keep emergency support ready for overlapping raids.</weakness>
     <showcase>
       <li>PsychicReader</li>
@@ -985,6 +1020,13 @@
     <focus>Defense &amp; live capture</focus>
     <quote>Their first law guarantees free treatment for any wound. The second specifies who owns the blood.</quote>
     <opening>Prepare a prison room and a covered approach. The lance can drop a valuable recruit but risks brain injury. Use Coagulate on a bleeding survivor and capture them with your own crew.</opening>
+    <weaknessShort>Hemogen costs</weaknessShort>
+    <signatureItem>Apparel_PsychicShockLance</signatureItem>
+    <signature>Psychic shock lance</signature>
+    <accent>ED9381</accent>
+    <portraitGender>Male</portraitGender>
+    <portraitHair>Topdog</portraitHair>
+    <portraitBody>Hulk</portraitBody>
     <weakness>The warden can bleed out and die. Coagulate spends hemogen. A full Sanguophage gains new weaknesses to fire and daylight, and must periodically deathrest. Keep the sentinel available.</weakness>
     <showcase>
       <li>Apparel_PsychicShockLance</li>
@@ -1176,6 +1218,13 @@
     <focus>Research &amp; augmentation</focus>
     <quote>The escape pod listed two employees and one piece of military equipment. The equipment prefers to be called Len.</quote>
     <opening>Power the bank before the genepack deteriorates. Build your extractor and assembler. Buy more go-juice or arrange drug production. Save the first implant for a pawn whose existing xenogenes you can afford to replace.</opening>
+    <weaknessShort>Go-juice dependence</weaknessShort>
+    <signatureItem>GeneBank</signatureItem>
+    <signature>Gene bank</signature>
+    <accent>72D1D8</accent>
+    <portraitGender>Female</portraitGender>
+    <portraitHair>Mohawk</portraitHair>
+    <portraitBody>Hulk</portraitBody>
     <weakness>Long blackouts threaten the library. One guard consumes an imported drug and a biosculpter can take a specialist off duty. The scientist is your only skilled grower.</weakness>
     <showcase>
       <li>GeneBank</li>
