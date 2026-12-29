@@ -411,7 +411,9 @@ public static class SharedMapFactionArrival
         var info = data.chooseIdeoInfo;
         if (info == null)
             return false;
-        if (kit is { Open: false } || !ModsConfig.IdeologyActive || Find.IdeoManager.classicMode)
+        if (kit is { Open: false })
+            return ModsConfig.IdeologyActive && !Find.IdeoManager.classicMode && info.SelectedIdeo == null;
+        if (!ModsConfig.IdeologyActive || Find.IdeoManager.classicMode)
             return info.SelectedIdeo == null;
         return info.SelectedIdeo?.memes != null && info.SelectedStyles is { Count: > 0 and <= 3 } &&
             !info.SelectedStyles.Any(s => s?.fixedIdeoOnly == true) &&

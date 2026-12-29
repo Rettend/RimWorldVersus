@@ -41,3 +41,17 @@ static class ColonyKitPages
         pawns.prev = choose ? ideology : picker;
     }
 }
+
+[HarmonyPatch(typeof(Page_ChooseIdeoPreset), nameof(Page_ChooseIdeoPreset.DoNext))]
+static class KitIdeologyRequired
+{
+    static bool Prefix(Page_ChooseIdeoPreset __instance)
+    {
+        if (__instance.prev is not Page_ColonyKit ||
+            __instance.presetSelection != Page_ChooseIdeoPreset.PresetSelection.Classic)
+            return true;
+
+        Messages.Message("MpVersusKitNeedsIdeology".Translate(), MessageTypeDefOf.RejectInput, historical: false);
+        return false;
+    }
+}
