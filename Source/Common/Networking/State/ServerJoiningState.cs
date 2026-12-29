@@ -15,17 +15,38 @@ public class ServerJoiningState : AsyncConnectionState
     protected override async Task RunState()
     {
         HandleProtocol(await TypedPacket<ClientProtocolPacket>());
+        if (!alive) return;
         var identity = await TypedPacket<ClientUsernamePacket>();
         HandleUsername(identity);
         if (!alive) return;
 
-        while (await Server.InitDataTask() is null && await EndIfDead())
-            if (Server.InitDataState == InitDataState.Waiting)
-                await RequestInitData();
+        while (alive && Server.InitData == null)
+        {
+            if (Server.InitDataState == InitDataState.Requested)
+            {
+                await Server.InitDataTask();
+                continue;
+            }
+
+            var request = Server.StartInitData();
+            ServerInitData? data = null;
+            try
+            {
+                Player.SendPacket(new ServerInitDataRequestPacket(Server.settings.syncConfigs));
+                if (await TypedPacketOrNull<ClientInitDataPacket>() is { } packet)
+                    data = ServerInitData.FromNet(packet);
+            }
+            finally
+            {
+                // A failed read or conversion must let another connected player supply the data.
+                request.SetResult(data);
+            }
+        }
+        if (!alive) return;
 
         connection.Send(Packets.Server_UsernameOk);
 
-        if (!HandleClientJoinData(await TypedPacket<ClientJoinDataPacket>()))
+        if (!HandleClientJoinData(await TypedPacket<ClientJoinDataPacket>()) || !alive)
             return;
 
         if (Server.settings.pauseOnJoin)
@@ -85,28 +106,6 @@ public class ServerJoiningState : AsyncConnectionState
 
         if (Server.playerManager.ReserveName(Player, username) is { } reason)
             Player.Disconnect(reason);
-    }
-
-    private async Task RequestInitData()
-    {
-        ClientInitDataPacket? initData = null;
-        var completionSource = Server.StartInitData();
-        try
-        {
-            Player.SendPacket(new ServerInitDataRequestPacket(Server.settings.syncConfigs));
-
-            ServerLog.Verbose("Sent initial data request");
-            initData = await TypedPacketOrNull<ClientInitDataPacket>();
-        }
-        finally
-        {
-            // Invoking StartInitData and abandoning the completion source in case of an exception would mean a server
-            // restart is necessary to try and set init data again. Make sure the server is more graceful in that case.
-            completionSource.SetResult(initData != null
-                // cast to non-nullable, for whatever reason C# isn't able to infer that from the != null check
-                ? ServerInitData.FromNet((ClientInitDataPacket)initData)
-                : null);
-        }
     }
 
     private bool HandleClientJoinData(ClientJoinDataPacket packet)

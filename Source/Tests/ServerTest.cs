@@ -57,7 +57,8 @@ public class ServerTest
 
         server.worldData.AbortJoinPointCreation();
 
-        var completed = await waitTask.WaitAsync(TimeSpan.FromSeconds(1));
+        Assert.That(waitTask.IsCompleted, Is.True);
+        var completed = await waitTask;
 
         Assert.That(completed, Is.SameAs(server.worldData));
         Assert.That(server.worldData.CreatingJoinPoint, Is.False);
@@ -67,8 +68,7 @@ public class ServerTest
     [Test]
     public void LoadingStateHandlesKeepAliveWhileWaitingForJoinPoint()
     {
-        var server = MakeServer(out var port);
-        Assert.That(server.worldData.TryStartJoinPointCreation(true), Is.True);
+        var server = MakeServer(out var port, s => Assert.That(s.worldData.TryStartJoinPointCreation(true), Is.True));
 
         ConnectClient(server, port, keepAlive: true);
         Assert.That(server.worldData.CreatingJoinPoint, Is.False);
@@ -77,14 +77,14 @@ public class ServerTest
     [Test]
     public void StandaloneJoinWithExistingPlayer_DoesNotStartJoinPoint()
     {
-        var server = MakeServer(out var port);
-        server.IsStandaloneServer = true;
-
-        var existingConn = new RecordingConnection("existing");
-        existingConn.ChangeState(ConnectionStateEnum.ServerPlaying);
-        var existingPlayer = new ServerPlayer(100, existingConn);
-        existingConn.serverPlayer = existingPlayer;
-        server.playerManager.Players.Add(existingPlayer);
+        var server = MakeServer(out var port, s =>
+        {
+            s.IsStandaloneServer = true;
+            s.settings.autoJoinPoint = AutoJoinPointFlags.Join;
+            var existing = new RecordingConnection("existing");
+            existing.ChangeState(ConnectionStateEnum.ServerPlaying);
+            s.playerManager.OnConnected(existing);
+        });
 
         ConnectClient(server, port);
         Assert.That(server.worldData.CreatingJoinPoint, Is.False);
@@ -97,28 +97,39 @@ public class ServerTest
         Assert.That(client.Start(), Is.True);
         try
         {
-            client.Connect("127.0.0.1", port, "");
+            var peer = client.Connect("127.0.0.1", port, "");
             var disconnected = new TaskCompletionSource();
-            Assert.That(SpinWait.SpinUntil(() =>
+            string progress = "Waiting for the server loop";
+            bool received = false;
+
+            void CheckServer()
+            {
+                var player = server.GetPlayer("test1");
+                if (keepAlive && player is { ticksBehind: 17 } && server.worldData.CreatingJoinPoint)
+                    server.worldData.EndJoinPointCreation();
+                Volatile.Write(ref progress, $"tick={server.NetTimer}, state={player?.conn.State}, " +
+                    $"keepAlive={player?.keepAliveAt}, joinPoint={server.worldData.CreatingJoinPoint}");
+                if (Volatile.Read(ref received) && player == null)
+                    disconnected.TrySetResult();
+                else
+                    server.Enqueue(CheckServer);
+            }
+
+            // Only one check per server tick, even when the client polls much faster.
+            server.Enqueue(CheckServer);
+            bool finished = SpinWait.SpinUntil(() =>
             {
                 client.PollEvents();
-                var received = listener.ReceivedWorld;
-                if (keepAlive || received)
-                    server.Enqueue(() =>
-                    {
-                        var player = server.GetPlayer("test1");
-                        if (player is { ticksBehind: 17 } && server.worldData.CreatingJoinPoint)
-                            server.worldData.EndJoinPointCreation();
-                        if (received && player == null)
-                            disconnected.TrySetResult();
-                    });
+                if (listener.ReceivedWorld) Volatile.Write(ref received, true);
                 return disconnected.Task.IsCompleted;
-            }, TimeSpan.FromSeconds(5)), Is.True, "Client must receive the world and disconnect.");
+            }, TimeSpan.FromSeconds(5));
+            Assert.That(finished, Is.True, $"Client must receive the world and disconnect. " +
+                $"Client={peer.ConnectionState}, world={received}; server: {Volatile.Read(ref progress)}.");
         }
         finally { client.Stop(); }
     }
 
-    private MultiplayerServer MakeServer(out int port)
+    private MultiplayerServer MakeServer(out int port, Action<MultiplayerServer>? configure = null)
     {
         var server = MultiplayerServer.instance = new MultiplayerServer(new ServerSettings
         {
@@ -133,6 +144,7 @@ public class ServerTest
         };
 
         server.worldData.savedGame = Array.Empty<byte>();
+        configure?.Invoke(server);
 
         var badEndpoint = server.settings.TryParseEndpoints(out var endpoints);
         Assert.That(badEndpoint, Is.Null);

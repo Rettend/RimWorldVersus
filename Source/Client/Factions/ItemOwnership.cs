@@ -223,7 +223,8 @@ static class ItemOwnership
                 if (leavings != null && Get(thing) == null) Set(thing, leavings);
                 return;
             }
-            if (holder is CompTransporter) return;
+            // Pickup already chose the minified item's owner. Cleanup can clear the install job before dropping it.
+            if (holder is CompTransporter || holder is Pawn_CarryTracker && thing is MinifiedThing) return;
             if (Holder(holder) is { } faction && PlayerRelations.Player(faction)) Set(thing, faction);
         }
     }

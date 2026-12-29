@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
-using System.Threading.Tasks;
 using HarmonyLib;
 using Multiplayer.Common.ChatCommands;
 using Multiplayer.Common.Networking.Packet;
@@ -61,13 +60,13 @@ namespace Multiplayer.Common
         public ActionQueue queue = new();
         public ServerSettings settings;
 
-        public ServerInitData? InitData => initDataSource.Task.ResultNowOrNull();
-        private TaskCompletionSource<ServerInitData?> initDataSource = new();
+        public ServerInitData? InitData => initDataSource.IsCompleted ? initDataSource.GetResult() : null;
+        private InlineCompletion<ServerInitData?> initDataSource = new();
         public InitDataState InitDataState =>
             InitData != null ? InitDataState.Complete :
             // started init data must've completed with null, meaning the client disconnected while waiting for the data,
             // so we are waiting again
-            initDataSource.Task.IsCompleted ? InitDataState.Waiting :
+            initDataSource.IsCompleted ? InitDataState.Waiting :
             InitDataState.Requested;
 
         public volatile bool running;
@@ -323,17 +322,17 @@ namespace Multiplayer.Common
         [Obsolete("Use HandleChatCommand instead.")]
         public void HandleChatCmd(IChatSource source, string cmd) => HandleChatCommand(source, cmd);
 
-        public Task<ServerInitData?> InitDataTask() => initDataSource.Task;
+        public InlineCompletion<ServerInitData?> InitDataTask() => initDataSource;
 
         public bool BootstrapMode { get; set; }
 
         /// Can only start one init data at a time. A StartInitData is considered complete once
-        /// TaskCompletionResult.SetResult is called. Until that time no new calls to StartInitData will succeed.
-        public TaskCompletionSource<ServerInitData?> StartInitData()
+        /// SetResult is called. Until that time no new calls to StartInitData will succeed.
+        public InlineCompletion<ServerInitData?> StartInitData()
         {
             if (InitDataState != InitDataState.Waiting)
                 throw new InvalidOperationException($"Can't start init data in state {InitDataState}");
-            return initDataSource = new TaskCompletionSource<ServerInitData?>();
+            return initDataSource = new InlineCompletion<ServerInitData?>();
         }
     }
 

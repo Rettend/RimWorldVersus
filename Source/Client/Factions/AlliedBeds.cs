@@ -196,11 +196,15 @@ static class AlliedBeds
         return true;
     }
 
+    internal static bool SupportsOwnerType(Building_Bed bed) =>
+        bed.def.building.bed_humanlike && !bed.ForHumanBabies;
+
     static bool CanChangeRoom(IEnumerable<Building_Bed> beds, BedOwnerType type, Faction actor, List<Building_Bed> pending)
     {
         foreach (var bed in beds)
         {
-            if (bed.ForOwnerType == type || type != BedOwnerType.Prisoner && !bed.ForPrisoners) continue;
+            if (!SupportsOwnerType(bed) || bed.ForOwnerType == type ||
+                type != BedOwnerType.Prisoner && !bed.ForPrisoners) continue;
             if (bed.Faction != actor || !CanChange(bed, actor) || pending != null && !pending.Contains(bed))
                 return false;
         }
@@ -214,7 +218,9 @@ static class AlliedBeds
         HashSet<Room> checkedRooms = null;
         foreach (var bed in selected)
         {
-            if (bed == null || !bed.Spawned) return false;
+            if (bed == null) return false;
+            if (!SupportsOwnerType(bed)) continue;
+            if (!bed.Spawned) return false;
             var room = bed.GetRoom();
             if (room == null) return false;
             if (bed.ForOwnerType == type) continue;
@@ -288,9 +294,12 @@ static class AlliedBeds
         static MethodBase TargetMethod() => MpMethodUtil.GetLambda(typeof(Building_Bed),
             nameof(Building_Bed.SetBedOwnerTypeByInterface));
 
-        static bool Prefix(List<Building_Bed> ___bedsToAffect, BedOwnerType ___ownerType) =>
-            !PlayerRelations.Active || TickPatch.currentExecutingCmdFaction is not { } actor ||
-            CanChangeGroup(___bedsToAffect, ___ownerType, actor, ___bedsToAffect);
+        static bool Prefix(List<Building_Bed> ___bedsToAffect, BedOwnerType ___ownerType)
+        {
+            if (!PlayerRelations.Active || TickPatch.currentExecutingCmdFaction is not { } actor) return true;
+            ___bedsToAffect.RemoveAll(bed => bed != null && !SupportsOwnerType(bed));
+            return CanChangeGroup(___bedsToAffect, ___ownerType, actor, ___bedsToAffect);
+        }
     }
 
     // Room recalculation must convert every bed. Vanilla UnclaimBed only clears a pawn's main bed.
@@ -300,7 +309,7 @@ static class AlliedBeds
         static void Prefix(Building_Bed __instance, bool value)
         {
             if (!value || __instance.ForPrisoners || !PlayerRelations.Active || !PlayerRelations.Player(__instance.Faction) ||
-                !__instance.def.building.bed_humanlike || __instance.ForHumanBabies ||
+                !SupportsOwnerType(__instance) ||
                 Current.ProgramState != ProgramState.Playing && Scribe.mode != LoadSaveMode.Inactive) return;
             var owners = __instance.OwnersForReading;
             for (int i = owners.Count - 1; i >= 0; i--)

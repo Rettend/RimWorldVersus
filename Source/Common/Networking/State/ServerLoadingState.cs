@@ -30,12 +30,12 @@ public class ServerLoadingState : AsyncConnectionState
     protected override async Task RunState()
     {
         await Server.worldData.WaitJoinPoint();
-        await EndIfDead();
+        if (!alive) return;
 
         SendWorldData();
-
+        if (!alive) return;
         Player.SendPlayerList();
-        connection.ChangeState(ConnectionStateEnum.ServerPlaying);
+        if (alive) connection.ChangeState(ConnectionStateEnum.ServerPlaying);
     }
 
     public void SendWorldData()

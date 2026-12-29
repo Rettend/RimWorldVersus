@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
-using System.Threading.Tasks;
 
 namespace Multiplayer.Common;
 
@@ -23,7 +22,7 @@ public class WorldData
     public StandaloneWorldSnapshotState standaloneWorldSnapshot = new();
     public Dictionary<int, StandaloneMapSnapshotState> standaloneMapSnapshots = new();
 
-    private TaskCompletionSource<WorldData>? dataSource;
+    private InlineCompletion<WorldData> dataSource = new();
 
     public bool CreatingJoinPoint => tmpMapCmds != null;
 
@@ -32,6 +31,7 @@ public class WorldData
     public WorldData(MultiplayerServer server)
     {
         Server = server;
+        dataSource.SetResult(this);
     }
 
     private int CurrentJoinPointTick => Server.IsStandaloneServer ? Server.gameTimer : Server.workTicks;
@@ -74,7 +74,7 @@ public class WorldData
         Server.commands.Send(CommandType.CreateJoinPoint, ScheduledCommand.NoFaction, ScheduledCommand.Global, Array.Empty<byte>(),
             fauxSource: Server.IsStandaloneServer ? issuingPlayer : null);
         tmpMapCmds = new Dictionary<int, List<byte[]>>();
-        dataSource = new TaskCompletionSource<WorldData>();
+        dataSource = new InlineCompletion<WorldData>();
 
         return true;
     }
@@ -99,8 +99,7 @@ public class WorldData
             }
         }
 
-        dataSource!.SetResult(this);
-        dataSource = null;
+        dataSource.SetResult(this);
     }
 
     public void AbortJoinPointCreation()
@@ -109,14 +108,10 @@ public class WorldData
             return;
 
         tmpMapCmds = null;
-        dataSource?.SetResult(this);
-        dataSource = null;
+        dataSource.SetResult(this);
     }
 
-    public Task<WorldData> WaitJoinPoint()
-    {
-        return dataSource?.Task ?? Task.FromResult(this);
-    }
+    public InlineCompletion<WorldData> WaitJoinPoint() => dataSource;
 
     public bool TryAcceptStandaloneWorldSnapshot(ServerPlayer player, int tick, byte[] worldSnapshot,
         byte[] sessionSnapshot, byte[] expectedHash)

@@ -16,7 +16,7 @@ internal static class SharedWorkChecks
     {
         if (__originalMethod.Name == "get_Ticking")
             yield return CodeInstruction.LoadField(typeof(SharedWorkChecks), nameof(ticking));
-        else if (__originalMethod.Name == "IsForbidden")
+        else if (__originalMethod.Name is "IsForbidden" or "get_InInterface")
             yield return new CodeInstruction(OpCodes.Ldc_I4_0);
         else if (__originalMethod.Name != "EndCurrentJob")
         {
@@ -199,6 +199,60 @@ internal static class SharedWorkChecks
             record.Invoke(null, [wrapper, enemy]);
             if ((bool)replace.Invoke(null, args) || !(bool)args[2])
                 throw new Exception("Install job continued after ownership changed");
+            installPatch.Patch(AccessTools.PropertyGetter(mp.GetType("Multiplayer.Client.Multiplayer"), "InInterface"),
+                transpiler: new HarmonyMethod(typeof(SharedWorkChecks), nameof(Fixture)));
+            var carry = Activator.CreateInstance(game.GetType("Verse.Pawn_CarryTracker"), [worker]);
+            var hands = Field(carry, "innerContainer").GetValue(carry);
+            Set(worker, "carryTracker", carry);
+            Set(wrapper, "holdingOwner", hands);
+            ((IList)Field(hands, "innerList").GetValue(hands)).Add(wrapper);
+            var item = New("Verse.ThingDef");
+            Set(item, "category", Enum.Parse(game.GetType("Verse.ThingCategory"), "Item"));
+            Set(wrapper, "def", item);
+            var pickup = Rule("ItemOwnership+Pickup", "Postfix");
+            var drop = Rule("ItemOwnership+Drop", "Prefix");
+            var get = Rule("ItemOwnership", "Get");
+            var relation = ((IList)Field(own, "relations").GetValue(own))[0];
+            var kind = Field(relation, "kind");
+            var allied = kind.GetValue(relation);
+            try
+            {
+                foreach (var cause in new[] { "drafted", "alliance ended", "downed" })
+                {
+                    record.Invoke(null, [wrapper, ally]);
+                    Set(jobs, "curJob", installJob);
+                    pickup.Invoke(null, [hands, wrapper]);
+                    if (get.Invoke(null, [wrapper]) != ally) throw new Exception("Install pickup took ownership");
+                    if (cause == "downed")
+                    {
+                        var health = New("Verse.Pawn_HealthTracker");
+                        Set(health, "healthState", Enum.Parse(Field(health, "healthState").FieldType, "Down"));
+                        Set(worker, "health", health);
+                    }
+                    else Set(jobs, "curJob", null);
+                    if (cause == "alliance ended")
+                    {
+                        kind.SetValue(relation, Enum.Parse(kind.FieldType, "Neutral"));
+                        Set(move, "miniToInstall", null);
+                    }
+                    drop.Invoke(null, [wrapper]);
+                    if (get.Invoke(null, [wrapper]) != ally) throw new Exception($"Install drop took ownership: {cause}");
+                    kind.SetValue(relation, allied);
+                    Set(move, "miniToInstall", wrapper);
+                }
+                Set(jobs, "curJob", null);
+                pickup.Invoke(null, [hands, wrapper]);
+                drop.Invoke(null, [wrapper]);
+                if (get.Invoke(null, [wrapper]) != own) throw new Exception("Ordinary minified haul lost its new owner");
+                Console.WriteLine("ALLIES construction installation drops: drafted, alliance ended, downed and normal haul");
+            }
+            finally
+            {
+                kind.SetValue(relation, allied);
+                Set(worker, "health", null);
+                Set(worker, "carryTracker", null);
+                Set(wrapper, "holdingOwner", null);
+            }
         }
         finally
         {
@@ -326,9 +380,11 @@ internal static class SharedWorkChecks
         try
         {
             child.SetValue(null, RuntimeHelpers.GetUninitializedObject(child.FieldType));
+            Set(child.GetValue(null), "bodySizeFactor", 0.5f);
             var bed = New("RimWorld.Building_Bed");
             var props = New("RimWorld.BuildingProperties");
             Set(props, "bed_humanlike", true);
+            Set(props, "bed_maxBodySize", 1f);
             Set(def, "building", props);
             Set(bed, "def", def);
             var assignment = New("RimWorld.CompAssignableToPawn_Bed");
@@ -406,6 +462,45 @@ internal static class SharedWorkChecks
                 Set(bed, "factionInt", own);
                 if (Room(prison) || Room(prison, room) || !Room(slave))
                     throw new Exception("Room change did not distinguish prisoner conversion from a single-bed change");
+                var callback = (MethodInfo)Rule("AlliedBeds+ChangeType", "TargetMethod").Invoke(null, null);
+                var captured = RuntimeHelpers.GetUninitializedObject(callback.DeclaringType);
+                Set(captured, "bedsToAffect", room);
+                Set(captured, "ownerType", prison);
+                bool Synced()
+                {
+                    var old = sender.GetValue(null);
+                    try
+                    {
+                        sender.SetValue(null, ally);
+                        return (bool)command.Invoke(null, [callback, captured, Array.Empty<object>(), false]);
+                    }
+                    finally { sender.SetValue(null, old); }
+                }
+                if (Synced()) throw new Exception("Synchronized prison conversion accepted another colony's adult bed");
+                var excluded = New("Verse.ThingDef");
+                var excludedProps = New("RimWorld.BuildingProperties");
+                Set(excluded, "building", excludedProps);
+                Set(bed, "def", excluded);
+                var convertible = (IList)Activator.CreateInstance(room.GetType());
+                convertible.Add(first);
+                foreach (bool crib in new[] { false, true })
+                {
+                    Set(excludedProps, "bed_humanlike", crib);
+                    if (!Room(prison) || !Room(prison, convertible) || !Synced())
+                        throw new Exception($"Non-convertible allied bed blocked prison conversion (crib={crib})");
+                    var ignored = (IList)Activator.CreateInstance(room.GetType());
+                    ignored.Add(bed);
+                    var old = sender.GetValue(null);
+                    try
+                    {
+                        sender.SetValue(null, ally);
+                        Rule("AlliedBeds+ChangeType", "Prefix").Invoke(null, [ignored, prison]);
+                        if (ignored.Count != 0) throw new Exception("Replay retained a non-convertible bed");
+                    }
+                    finally { sender.SetValue(null, old); }
+                }
+                Set(bed, "def", def);
+                Console.WriteLine("ALLIES bed type command ignores allied animal beds and cribs");
                 Set(bed, "factionInt", ally);
                 var pending = (IList)Activator.CreateInstance(room.GetType());
                 pending.Add(first);

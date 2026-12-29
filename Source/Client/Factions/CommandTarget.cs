@@ -175,7 +175,12 @@ internal static class CommandTarget
             {
                 if (!Shared(member, actor)) return false;
             }
-            else if (!Check(link.GetValue(target), actor, buildings && link.Name != "bedsToAffect")) return false;
+            else if (link.Name == "bedsToAffect" && link.GetValue(target) is List<Building_Bed> beds)
+            {
+                foreach (var bed in beds)
+                    if (bed != null && AlliedBeds.SupportsOwnerType(bed) && !Allowed(bed, actor)) return false;
+            }
+            else if (!Check(link.GetValue(target), actor, buildings)) return false;
         return true;
     }
 }

@@ -1,15 +1,13 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Multiplayer.Common.Networking.Packet;
-using Multiplayer.Common.Util;
 
 namespace Multiplayer.Common;
 
 public abstract class AsyncConnectionState(ConnectionBase connection) : MpConnectionState(connection)
 {
-    private PacketAwaitable<ByteReader?>? packetAwaitable;
+    private PendingPacket? pending;
 
     public Task? CurrentTask { get; private set; }
 
@@ -21,6 +19,7 @@ public abstract class AsyncConnectionState(ConnectionBase connection) : MpConnec
             {
                 await RunState();
             }
+            catch (OperationCanceledException) when (!alive) { }
             catch (Exception e)
             {
                 ServerLog.Error($"Exception in state {GetType().Name}: {e}");
@@ -35,154 +34,83 @@ public abstract class AsyncConnectionState(ConnectionBase connection) : MpConnec
 
     public override void OnDisconnect()
     {
-        if (packetAwaitable is { AnnouncePacketFailure: true })
+        alive = false;
+        var source = pending;
+        pending = null;
+        source?.SetResult(null);
+    }
+
+    private PacketAwaitable<T> Wait<T>(Packets packet, Func<ByteReader?, T> read, bool fragmented = false)
+    {
+        if (!alive) throw new OperationCanceledException();
+        if (pending != null) throw new InvalidOperationException($"Already waiting for another packet: {pending.Type}");
+        ServerLog.Verbose($"{connection} waiting for {packet}");
+        pending = new PendingPacket(packet) { Fragment = fragmented };
+        return new PacketAwaitable<T>(pending, read);
+    }
+
+    protected PacketAwaitable<ByteReader> Packet(Packets packet) =>
+        Wait(packet, reader => reader ?? throw new OperationCanceledException());
+
+    protected PacketAwaitable<ByteReader?> PacketOrNull(Packets packet) => Wait(packet, reader => reader);
+
+    protected PacketAwaitable<T> TypedPacket<T>() where T : struct, IPacket =>
+        Wait(PacketTypeInfo<T>.Id, reader => Bind<T>(reader ?? throw new OperationCanceledException()),
+            PacketTypeInfo<T>.AllowFragmented);
+
+    protected PacketAwaitable<T?> TypedPacketOrNull<T>() where T : struct, IPacket =>
+        Wait<T?>(PacketTypeInfo<T>.Id, reader => reader == null ? null : Bind<T>(reader),
+            PacketTypeInfo<T>.AllowFragmented);
+
+    private static T Bind<T>(ByteReader reader) where T : struct, IPacket
+    {
+        var packet = default(T);
+        try
         {
-            var source = packetAwaitable;
-            packetAwaitable = null;
-            source.SetResult(null);
+            packet.Bind(new PacketReader(reader));
+            return packet;
         }
-    }
-
-    /// <summary>
-    /// Wait for a packet of the given type. The packet must arrive after the call to this method.
-    /// An exception is thrown if this is called again before the packet arrives. The player is disconnected if a
-    /// different packet type arrives.
-    /// </summary>
-    protected PacketAwaitable<ByteReader> Packet(Packets packet)
-    {
-        if (packetAwaitable != null)
-            throw new Exception($"Already waiting for another packet: {packetAwaitable}");
-
-        ServerLog.Verbose($"{connection} waiting for {packet}");
-
-        packetAwaitable = new PacketAwaitable<ByteReader?>(packet, false);
-        return packetAwaitable!;
-    }
-
-    /// <summary>
-    /// Wait for a packet of the given type. The packet must arrive after the call to this method.
-    /// An exception is thrown if this is called again before the packet arrives. The player is disconnected if a
-    /// different packet type arrives.
-    /// </summary>
-    protected Task<T> TypedPacket<T>() where T: struct, IPacket
-    {
-        if (packetAwaitable != null)
-            throw new Exception($"Already waiting for another packet: {packetAwaitable}");
-
-        ServerLog.Verbose($"{connection} waiting for {PacketTypeInfo<T>.Id}");
-
-        packetAwaitable = TypedPacketAwaitable<T>(out var task, announcePacketFailure: false);
-        return task
-            .ContinueWith(finishedTask => (T)finishedTask.Result!, TaskContinuationOptions.OnlyOnRanToCompletion);
-    }
-
-    /// <summary>
-    /// Wait for a packet of the given type. The packet must arrive after the call to this method.
-    /// An exception is thrown if this is called again before the packet arrives. The player is disconnected if a
-    /// different packet type arrives.
-    /// The result is null if the player is disconnected while waiting.
-    /// </summary>
-    protected PacketAwaitable<ByteReader?> PacketOrNull(Packets packet)
-    {
-        if (packetAwaitable != null)
-            throw new Exception($"Already waiting for another packet: {packetAwaitable}");
-
-        ServerLog.Verbose($"{connection} waiting for {packet}");
-
-        packetAwaitable = new PacketAwaitable<ByteReader?>(packet, true);
-        return packetAwaitable;
-    }
-
-
-    /// <summary>
-    /// Wait for a packet of the given type. The packet must arrive after the call to this method.
-    /// An exception is thrown if this is called again before the packet arrives. The player is disconnected if a
-    /// different packet type arrives.
-    /// </summary>
-    protected Task<T?> TypedPacketOrNull<T>() where T: struct, IPacket
-    {
-        if (packetAwaitable != null)
-            throw new Exception($"Already waiting for another packet: {packetAwaitable}");
-
-        ServerLog.Verbose($"{connection} waiting for {PacketTypeInfo<T>.Id}");
-
-        packetAwaitable = TypedPacketAwaitable<T>(out var task, announcePacketFailure: true);
-        return task;
+        catch (Exception e)
+        {
+            ServerLog.Error($"Failed to bind packet {PacketTypeInfo<T>.Id}: {e}");
+            throw;
+        }
     }
 
     public override PacketHandlerInfo? GetPacketHandler(Packets packet)
     {
-        if (packetAwaitable != null && packetAwaitable.PacketType == packet)
-            return new PacketHandlerInfo((_, data) =>
-            {
-                var source = packetAwaitable;
-                packetAwaitable = null;
-                source.SetResult(data);
-            }, packetAwaitable.Fragment);
-
-        return base.GetPacketHandler(packet);
-    }
-
-    protected async Task<bool> EndIfDead()
-    {
-        if (!alive)
-            await new Blackhole();
-        return true;
-    }
-
-    private static PacketAwaitable<ByteReader?> TypedPacketAwaitable<TPacket>(out Task<TPacket?> task, bool announcePacketFailure) where TPacket : struct, IPacket
-    {
-        var awaitable = new PacketAwaitable<ByteReader?>(PacketTypeInfo<TPacket>.Id, announcePacketFailure);
-        if (PacketTypeInfo<TPacket>.AllowFragmented) awaitable.Fragmented();
-
-        task = CreateTask();
-        return awaitable;
-
-        async Task<TPacket?> CreateTask()
+        if (pending is not { } source || source.Type != packet) return base.GetPacketHandler(packet);
+        return new PacketHandlerInfo((_, data) =>
         {
-            // Announce packet failure is false, so this won't be null.
-            var reader = await awaitable;
-            if (reader == null) return null;
-            var packet = default(TPacket);
-            try
-            {
-                packet.Bind(new PacketReader(reader));
-            }
-            catch (Exception e)
-            {
-                ServerLog.Error($"Failed to bind packet {PacketTypeInfo<TPacket>.Id}: {e}");
-                throw;
-            }
-            return packet;
-        }
+            // The continuation can register the next packet or replace this state immediately.
+            pending = null;
+            source.SetResult(data);
+        }, source.Fragment);
     }
 }
 
-public class PacketAwaitable<T>(Packets packetType, bool announcePacketFailure) : INotifyCompletion
+internal sealed class PendingPacket(Packets type) : InlineCompletion<ByteReader?>
 {
-    private List<Action> continuations = new();
-    public Packets PacketType { get; } = packetType;
-    public bool AnnouncePacketFailure { get; } = announcePacketFailure;
-    public bool Fragment { get; private set; }
-    private T? result;
+    public Packets Type { get; } = type;
+    public bool Fragment { get; set; }
+}
 
-    public void OnCompleted(Action continuation) => continuations.Add(continuation);
-    public bool IsCompleted => result != null;
-    public T GetResult() => result!;
+public readonly struct PacketAwaitable<T> : INotifyCompletion
+{
+    private readonly PendingPacket source;
+    private readonly Func<ByteReader?, T> read;
+
+    internal PacketAwaitable(PendingPacket source, Func<ByteReader?, T> read) =>
+        (this.source, this.read) = (source, read);
+
+    public void OnCompleted(Action continuation) => source.OnCompleted(continuation);
+    public bool IsCompleted => source.IsCompleted;
+    public T GetResult() => read(source.GetResult());
     public PacketAwaitable<T> GetAwaiter() => this;
-
-    public void SetResult(T r)
-    {
-        result = r;
-        foreach (var continuation in continuations)
-            continuation();
-    }
-
-    public override string ToString() => PacketType.ToString();
 
     public PacketAwaitable<T> Fragmented()
     {
-        Fragment = true;
+        source.Fragment = true;
         return this;
     }
 }
