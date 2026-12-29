@@ -41,7 +41,11 @@ internal sealed class KitPortrait(ColonyKitDef kit) : IDisposable
         {
             if (size.x > 0 && (picture == null || !picture.IsCreated() || picture.width != size.x || picture.height != size.y)) Paint();
             for (int i = 0; i < founders.Length; i++)
-                if (founders[i] == null || !founders[i].IsCreated()) founders[i] = Render(i, 256, Rot4.South, null);
+                if (founders[i] == null || !founders[i].IsCreated())
+                {
+                    Release(ref founders[i]);
+                    founders[i] = Render(i, 256, Rot4.South, null);
+                }
         }
         catch (Exception e)
         {
@@ -118,14 +122,20 @@ internal sealed class KitPortrait(ColonyKitDef kit) : IDisposable
 
     private RenderTexture Render(int index, int size, Rot4 rot, string gear)
     {
+        RenderTexture texture = null;
         Rand.PushState(kit.order + index);
         try
         {
-            var texture = Target(size, size);
+            texture = Target(size, size);
             var pawn = Mannequin(index, gear);
             pawn.Drawer.renderer.EnsureGraphicsInitialized();
             Find.PawnCacheRenderer.RenderPawn(pawn, texture, Vector3.zero, 1, 0, rot, portrait: true);
             return texture;
+        }
+        catch
+        {
+            Release(ref texture);
+            throw;
         }
         finally
         {
@@ -137,32 +147,39 @@ internal sealed class KitPortrait(ColonyKitDef kit) : IDisposable
     {
         Release(ref picture);
         picture = Target(size.x, size.y);
-        foreach (var layer in kit.scene.Where(l => l.pawn >= 0)) heroes[layer] = Render(layer.pawn, 512, layer.rot, layer.gear);
-        var holder = new GameObject("KitCamera", typeof(Camera));
-        holder.SetActive(false);
-        var camera = holder.GetComponent<Camera>();
-        camera.transform.position = new Vector3(size.x / 2f, 90, -size.y / 2f);
-        camera.transform.rotation = Quaternion.Euler(90, 0, 0);
-        camera.orthographic = true;
-        camera.orthographicSize = size.y / 2f;
-        camera.cullingMask = 0;
-        camera.clearFlags = CameraClearFlags.Color;
-        camera.backgroundColor = Color.black;
-        camera.nearClipPlane = 1;
-        camera.farClipPlane = 100;
-        camera.targetTexture = picture;
-        OnPostRenderHook.HookOnce(camera, () =>
+        GameObject holder = null;
+        try
         {
-            foreach (var layer in kit.scene) Paint(layer);
-        });
-        camera.Render();
-        camera.targetTexture = null;
-        UnityEngine.Object.Destroy(holder);
-        foreach (var used in scratch) UnityEngine.Object.Destroy(used);
-        scratch.Clear();
-        foreach (var hero in heroes.Values) UnityEngine.Object.Destroy(hero);
-        heroes.Clear();
-        depth = 0;
+            foreach (var layer in kit.scene.Where(l => l.pawn >= 0)) heroes[layer] = Render(layer.pawn, 512, layer.rot, layer.gear);
+            holder = new GameObject("KitCamera", typeof(Camera));
+            holder.SetActive(false);
+            var camera = holder.GetComponent<Camera>();
+            camera.transform.position = new Vector3(size.x / 2f, 90, -size.y / 2f);
+            camera.transform.rotation = Quaternion.Euler(90, 0, 0);
+            camera.orthographic = true;
+            camera.orthographicSize = size.y / 2f;
+            camera.cullingMask = 0;
+            camera.clearFlags = CameraClearFlags.Color;
+            camera.backgroundColor = Color.black;
+            camera.nearClipPlane = 1;
+            camera.farClipPlane = 100;
+            camera.targetTexture = picture;
+            OnPostRenderHook.HookOnce(camera, () =>
+            {
+                foreach (var layer in kit.scene) Paint(layer);
+            });
+            camera.Render();
+            camera.targetTexture = null;
+        }
+        finally
+        {
+            if (holder != null) UnityEngine.Object.Destroy(holder);
+            foreach (var used in scratch) UnityEngine.Object.Destroy(used);
+            scratch.Clear();
+            foreach (var hero in heroes.Values) UnityEngine.Object.Destroy(hero);
+            heroes.Clear();
+            depth = 0;
+        }
     }
 
     // Scene units are x from the middle and y up from the bottom. Small pictures shrink the scene to keep it above the name.
@@ -186,7 +203,8 @@ internal sealed class KitPortrait(ColonyKitDef kit) : IDisposable
         }
         if (layer.terrain != null)
         {
-            var terrain = DefDatabase<TerrainDef>.GetNamed(layer.terrain);
+            var terrain = DefDatabase<TerrainDef>.GetNamedSilentFail(layer.terrain);
+            if (terrain == null) return;
             var area = layer.height > 0 ? new Rect(at.x - side / 2, at.y - layer.height * Scale / 2, side, layer.height * Scale) : whole;
             float tile = layer.tile * Scale;
             for (float x = area.x; x < area.xMax; x += tile)
@@ -227,12 +245,14 @@ internal sealed class KitPortrait(ColonyKitDef kit) : IDisposable
         var shape = Vector2.one;
         if (layer.tex != null)
         {
-            texture = ContentFinder<Texture2D>.Get(layer.tex);
+            texture = ContentFinder<Texture2D>.Get(layer.tex, false);
+            if (texture == null) return;
             shape.y = (float)texture.height / texture.width;
         }
         else
         {
-            var def = DefDatabase<ThingDef>.GetNamed(layer.thing);
+            var def = DefDatabase<ThingDef>.GetNamedSilentFail(layer.thing);
+            if (def?.graphicData == null) return;
             var graphic = def.graphicData.Graphic;
             if (graphic is Graphic_StackCount stack) graphic = stack.SubGraphicForStackCount(layer.count, def);
             else if (graphic is Graphic_Collection set) graphic = set.subGraphics[layer.count % set.subGraphics.Length];
@@ -267,7 +287,8 @@ internal sealed class KitPortrait(ColonyKitDef kit) : IDisposable
 
     private void Walls(KitLayer layer, Vector2 at, float cell, Color color)
     {
-        var def = DefDatabase<ThingDef>.GetNamed(layer.thing);
+        var def = DefDatabase<ThingDef>.GetNamedSilentFail(layer.thing);
+        if (def?.graphicData == null) return;
         var stuff = layer.stuff == null ? null : DefDatabase<ThingDef>.GetNamed(layer.stuff);
         var graphic = def.graphicData.Graphic;
         if (graphic is Graphic_Appearances styles) graphic = styles.SubGraphicFor(stuff);
