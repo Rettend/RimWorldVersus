@@ -94,6 +94,69 @@ internal static class ColonyChecks
             players.Add(b);
             Set(state, "worldComp", RuntimeHelpers.GetUninitializedObject(Client("MultiplayerWorldComp")));
 
+            var program = AccessTools.Field(game.GetType("Verse.Current"), "programStateInt");
+            var before = program.GetValue(null);
+            var priorIdeos = AccessTools.Field(a.GetType(), "ideos").GetValue(a);
+            try
+            {
+                program.SetValue(null, Enum.Parse(program.FieldType, "Playing"));
+                var ideos = New("RimWorld.IdeoManager");
+                Set(world, "ideoManager", ideos);
+                var live = New("RimWorld.Ideo");
+                var draft = New("RimWorld.Ideo");
+                ((IList)Init(ideos, "ideos")).Add(live);
+                Set(Init(a, "ideos"), "primaryIdeo", live);
+                foreach (var ideo in new[] { live, draft })
+                {
+                    Set(ideo, "fluid", true);
+                    Set(Init(ideo, "development"), "points", 10);
+                    Init(ideo, "precepts");
+                }
+                var foundation = New("RimWorld.IdeoFoundation_Deity");
+                Set(foundation, "def", New("RimWorld.IdeoFoundationDef"));
+                Set(draft, "foundation", foundation);
+                Set(draft, "style", New("RimWorld.IdeoStyleTracker"));
+                var apply = AccessTools.Method(game.GetType("RimWorld.IdeoDevelopmentUtility"), "ApplyChangesToIdeo");
+                bool CanApply() => (bool)Call("CommandOwnership", "Method", apply, null, new[] { live, draft }, false);
+                if (!CanApply()) throw new Exception("Own reform denied");
+                actor.SetValue(null, b);
+                if (CanApply()) throw new Exception("Foreign reform accepted");
+                actor.SetValue(null, a);
+                var livePrecepts = (IList)AccessTools.Field(live.GetType(), "precepts").GetValue(live);
+                var draftPrecepts = (IList)AccessTools.Field(draft.GetType(), "precepts").GetValue(draft);
+                var ritualDef = New("RimWorld.PreceptDef");
+                var original = New("RimWorld.Precept_Ritual");
+                var edited = New("RimWorld.Precept_Ritual");
+                foreach (var precept in new[] { original, edited })
+                {
+                    Set(precept, "def", ritualDef);
+                    Set(precept, "ideo", precept == original ? live : draft);
+                    Set(precept, "ID", 80);
+                }
+                livePrecepts.Add(original);
+                draftPrecepts.Add(edited);
+                if (!(bool)Call("ColonyIdeology", "Allowed", original, a) ||
+                    (bool)Call("ColonyIdeology", "Allowed", original, b))
+                    throw new Exception("Ritual ownership disagrees with primary ideology");
+                Set(edited, "ID", 81);
+                if (CanApply()) throw new Exception("Foreign precept ID accepted");
+                Set(edited, "ID", 80);
+                Set(original, "abilityOnCooldownUntilTick", 888);
+                Call("IdeoOwnership", "Prepare", live, draft);
+                if ((int)AccessTools.Field(edited.GetType(), "abilityOnCooldownUntilTick").GetValue(edited) != 888)
+                    throw new Exception("Reform lost the live ritual cooldown");
+                Set(draft, "development", New("RimWorld.IdeoDevelopmentTracker"));
+                Set(AccessTools.Field(draft.GetType(), "development").GetValue(draft), "reformCount", 1);
+                if (CanApply()) throw new Exception("Stale reform accepted");
+                Console.WriteLine("COLONIES owner, foreign and stale reform commands");
+            }
+            finally
+            {
+                program.SetValue(null, before);
+                Set(a, "ideos", priorIdeos);
+                actor.SetValue(null, a);
+            }
+
             var quest = New("RimWorld.Quest");
             Set(quest, "id", 42);
             var quests = New("RimWorld.QuestManager");
@@ -164,6 +227,9 @@ internal static class ColonyChecks
             var gameComp = AccessTools.Field(state.GetType(), "gameComp").GetValue(state);
             Set(gameComp, "sharedFinds", true);
             var history = (IList)AccessTools.Field(quests.GetType(), "allQuests").GetValue(quests);
+            Set(context, "tickManager", New("Verse.TickManager"));
+            Init(AccessTools.Field(state.GetType(), "worldComp").GetValue(state), "factionData");
+            if (AccessTools.Field(state.GetType(), "mapComps").GetValue(state) == null) Init(state, "mapComps");
             var wimp = New("RimWorld.QuestScriptDef");
             var deserter = New("RimWorld.QuestScriptDef");
             Set(wimp, "defName", "Intro_Wimp");
@@ -206,7 +272,16 @@ internal static class ColonyChecks
                 if (Blocked(wimp) || !Blocked(deserter))
                     throw new Exception("Lost introduction blocked another colony");
 
+                var competing = Intro(deserter, a, 103);
+                var otherQuest = Intro(wimp, b, 104);
                 Set(introB, "acceptanceTick", 123);
+                Call("SharedIntroQuests", "WithdrawOthers", introB);
+                string StateOf(object offer) => AccessTools.PropertyGetter(offer.GetType(), "State").Invoke(offer, null).ToString();
+                if (StateOf(competing) != "EndedInvalid" || StateOf(otherQuest) != "NotYetAccepted" ||
+                    StateOf(introB) != "Ongoing" || AccessTools.Field(manager.GetType(), "ofPlayer").GetValue(manager) != b)
+                    throw new Exception("Competing intro withdrawal changed the wrong offer or faction");
+                history.Remove(competing);
+                history.Remove(otherQuest);
                 if (!Taken(deserter) || Taken(wimp))
                     throw new Exception("Introduction claims are not independent");
 

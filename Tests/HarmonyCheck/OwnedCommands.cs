@@ -282,6 +282,8 @@ internal static class OwnedCommands
                 var type = (Type)Get(handler, "targetType");
                 var method = handler.GetType().Name == "SyncField" ? null : (MethodInfo)Get(handler, "method");
                 var name = method?.Name ?? (string)Get(handler, "memberPath");
+                // ColonyChecks exercises this with a registered ideology and a separate reform draft.
+                if (method?.DeclaringType == G("RimWorld.IdeoDevelopmentUtility") && name == "ApplyChangesToIdeo") continue;
                 try
                 {
                     var target = type == null ? null : type == pawnType && name.Contains("/guest/") ? prisoner : Make(type);
