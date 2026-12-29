@@ -6,10 +6,18 @@ Neutral is the default and works well for playing against the environment side b
 
 ## The basics
 
-- Each player has their own colony with three colonists and the same starting supplies.
+- Each player starts with three colonists. You can pick the same kit as another player.
 - You can only give orders to your own colonists, animals, mechs and buildings.
 - Everyone on a map shares the land, the weather and the clock.
 - Your colony keeps running when you disconnect, as long as the game is running. It can still be attacked.
+
+## Colony kits
+
+Choose a kit before you pick your colonists. Each kit comes with its own beliefs, supplies and 4,600 points of completed research. Randomize a colonist to change their background and traits. They keep their role, genes, gear and minimum skill levels. A lucky roll can give them higher skills.
+
+Choose Crashlanded for the usual supplies, research and choice of colonists and beliefs. Games started before kits keep their original setup.
+
+Click a kit name beside a colony to see what it started with. When the host picks a kit, Special finds defaults to One for everyone. The host can still change it.
 
 ## Neutral, allied and at war
 

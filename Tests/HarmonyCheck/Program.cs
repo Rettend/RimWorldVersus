@@ -66,6 +66,7 @@ foreach (var attr in patch.GetCustomAttributes(mpPatch, false))
     catch (Exception ex) { Fail($"FAIL {type.FullName} {patch.Name} {ex.GetBaseException()}"); }
 }
 
+KitChecks.Check(args[0], args[1]);
 ColonyChecks.Quests(game, mp);
 AllianceChecks.Items(game, mp);
 AllianceChecks.Research(mp);

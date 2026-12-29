@@ -23,6 +23,17 @@ public class PawnDraftXmlTest
         return doc;
     }
 
+    [Test]
+    public void StripsLocalGeneAbilityAndVerbIdsFromKitDrafts()
+    {
+        var doc = Draft();
+        var pawn = doc.SelectSingleNode("//pawns/li")!;
+        pawn.InnerXml += "<abilities><abilities><li><Id>-12</Id><verbTracker><loadID>Ability_-12</loadID></verbTracker></li></abilities></abilities>";
+        PawnDraftXml.RemovePreviewAbilities(doc);
+        Assert.That(pawn["abilities"]!["abilities"]!.HasChildNodes, Is.False);
+        Assert.That(PawnDraftXml.Validate(doc, 1).Single(), Is.SameAs(pawn));
+    }
+
     [TestCase("apparel/wornApparel")]
     [TestCase("inventory/innerContainer")]
     [TestCase("equipment/equipment")]

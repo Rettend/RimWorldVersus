@@ -72,8 +72,9 @@ public class StandalonePersistenceTest
         Assert.That(reloadedServer.worldData.standaloneMapSnapshots[7].tick, Is.EqualTo(1234));
     }
 
-    [Test]
-    public void RestoresRenameAfterTheLastWorldSnapshot()
+    [TestCase(17009)]
+    [TestCase(17010)]
+    public void RestoresRenameAfterTheLastWorldSnapshot(int protocol)
     {
         var persistence = new StandalonePersistence(tempDir);
         var server = MultiplayerServer.instance = new MultiplayerServer(new ServerSettings { multifaction = true })
@@ -86,7 +87,7 @@ public class StandalonePersistenceTest
         server.worldData.savedGame = buffer.ToArray();
         persistence.EnsureDirectories();
         var infoPath = Path.Combine(persistence.SavedDir, "info.xml");
-        File.WriteAllBytes(infoPath, ReplayInfo.Write(new ReplayInfo { protocol = 17009, name = "Legacy" }));
+        File.WriteAllBytes(infoPath, ReplayInfo.Write(new ReplayInfo { protocol = protocol, name = "Legacy" }));
         var owner = new ColonyOwner("Before", 0);
         server.factions.owners[10] = owner;
         server.worldData.hostFactionId = 10;
