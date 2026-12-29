@@ -193,10 +193,8 @@ internal static class QuestSignals
     {
         if (QuestOwnership.Enabled && signal.global && signal.tag == ResearchManager.ResearchCompletedSignal)
         {
-            // Each manager emits its own global completion. Unowned quests hear only the original.
-            if (__instance.TryGetPlayerFaction(out var owner)
-                ? !Multiplayer.WorldComp.factionData.TryGetValue(owner.loadID, out var data) || data.researchManager != Find.ResearchManager
-                : AlliedResearch.Receiving)
+            if (__instance.TryGetPlayerFaction(out var owner) &&
+                (!Multiplayer.WorldComp.factionData.TryGetValue(owner.loadID, out var data) || data.researchManager != Find.ResearchManager))
                 return false;
         }
         if (QuestOwnership.Enabled && (signal.global || signal.tag.StartsWith($"Quest{__instance.id}.", StringComparison.Ordinal)))

@@ -526,13 +526,10 @@ internal static class AllianceChecks
     internal static void Research(Assembly mp)
     {
         var type = mp.GetType("Multiplayer.Client.Factions.AlliedResearch+Amount", true);
-        object Amount(float progress, int prints) => Activator.CreateInstance(type, [progress, prints]);
-        object Change(object after, object before) => AccessTools.Method(type, "IncreasesSince").Invoke(after, [before]);
         var research = type.DeclaringType;
         var join = AccessTools.Method(research, "Join");
-        var credit = AccessTools.Method(research, "Credit");
-        var manager = credit.GetParameters()[0].ParameterType;
-        var def = credit.GetParameters()[1].ParameterType;
+        var manager = join.GetParameters()[0].ParameterType.GetElementType();
+        var def = join.GetParameters()[1].ParameterType;
         object Project()
         {
             var project = RuntimeHelpers.GetUninitializedObject(def);
@@ -567,8 +564,6 @@ internal static class AllianceChecks
             if ((float)Values(member)[project] != progress || (int)techprints[member][project] != prints)
                 throw new Exception($"Expected {progress} research and {prints} techprints");
         }
-        bool Finish(object member, object work, bool completed = false) =>
-            (bool)credit.Invoke(null, [member, project, work, completed]);
 
         var a = Colony(60, 1);
         var b = Colony(0, 2);
@@ -589,37 +584,11 @@ internal static class AllianceChecks
         Console.WriteLine("ALLIES two- and three-member research floors, rejoin, techprint maximum");
 
         Values(b)[project] = 80f;
-        var delta = Change(Amount(35, 3), Amount(30, 2));
-        if (Finish(b, delta) || Finish(c, delta) || Finish(a, Amount(5, 0)))
-            throw new Exception("Unexpected completion from shared work");
-        Expect(b, 85, 3);
-        Expect(c, 55, 3);
-        Expect(a, 100, 2);
-        if (!Finish(b, Amount(15, 0)) || !Finish(c, Amount(100, 3), true))
-            throw new Exception("Ready ally missed completion");
-
-        object Require(string name)
-        {
-            var field = AccessTools.Field(def, name);
-            var list = (IList)Activator.CreateInstance(field.FieldType);
-            field.SetValue(project, list);
-            var dependency = Project();
-            list.Add(dependency);
-            return dependency;
-        }
-        var normal = Require("prerequisites");
-        var hidden = Require("hiddenPrerequisites");
-        Values(b)[hidden] = 100f;
-        Values(c)[normal] = 100f;
-        if (Finish(b, Amount(15, 0)) || Finish(c, Amount(100, 3), true) ||
-            Values(b).Contains(normal) || Values(c).Contains(hidden))
-            throw new Exception("Granted a missing prerequisite");
-        Expect(b, MathF.BitDecrement(100f), 3);
-        Expect(c, MathF.BitDecrement(100f), 3);
-        Values(b)[normal] = Values(c)[hidden] = 100f;
-        if (Finish(b, Amount(0, 4)) || !Finish(b, Amount(1, 0)) || !Finish(c, Amount(1, 0)))
-            throw new Exception("Blocked projects must wait for more work");
-        Console.WriteLine("ALLIES research deltas, completion eligibility, ordinary and hidden prerequisites");
+        Join(a, b, c);
+        Expect(b, 80, 2);
+        if ((float)AccessTools.Field(research, "AllyShare").GetRawConstantValue() is not (> 0 and < 1))
+            throw new Exception("Ally research must never finish a project by itself");
+        Console.WriteLine("ALLIES research share keeps better own progress and never completes a project");
     }
 
     internal static void Items(Assembly game, Assembly mp)

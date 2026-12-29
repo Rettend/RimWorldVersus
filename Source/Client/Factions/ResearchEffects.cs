@@ -22,9 +22,3 @@ static class ColonyPowerConsumption
         if (__state != null) Current.Game.researchManager = __state;
     }
 }
-
-[HarmonyPatch(typeof(CompProperties_Useable_CallBossgroup), nameof(CompProperties_Useable_CallBossgroup.Notify_PostUnlockedByResearch))]
-static class ReceivedBossResearch
-{
-    static bool Prefix() => !AlliedResearch.Receiving;
-}

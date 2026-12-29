@@ -9,15 +9,12 @@ namespace Multiplayer.Client.Factions;
 
 internal static class AlliedResearch
 {
-    internal static bool Receiving { get; private set; }
+    const float AllyShare = 0.5f;
 
     internal readonly struct Amount(float progress, int prints)
     {
         internal readonly float progress = progress;
         internal readonly int prints = prints;
-
-        internal Amount IncreasesSince(Amount before) =>
-            new(Math.Max(0, progress - before.progress), prints > before.prints ? prints : 0);
 
         internal Amount Union(Amount other) => new(Math.Max(progress, other.progress), Math.Max(prints, other.prints));
     }
@@ -48,7 +45,7 @@ internal static class AlliedResearch
 
     static Faction Source(ResearchManager manager)
     {
-        if (Receiving || !PlayerRelations.Active || Multiplayer.InInterface || manager != Find.ResearchManager) return null;
+        if (!PlayerRelations.Active || Multiplayer.InInterface || manager != Find.ResearchManager) return null;
         foreach (var pair in Multiplayer.WorldComp.factionData)
             if (pair.Value.researchManager == manager)
                 return Find.FactionManager.GetById(pair.Key);
@@ -63,54 +60,20 @@ internal static class AlliedResearch
     static List<Faction> Players() => Multiplayer.WorldComp.factionData.Keys
         .Select(id => Find.FactionManager.GetById(id)).Where(PlayerRelations.Player).ToList();
 
-    static void Share(ResearchManager manager, ResearchProjectDef project, Amount change, bool completed = false)
+    // The same rule applies when joining and during the alliance, so queues and completed projects stay separate.
+    static Amount Floor(ResearchProjectDef project, Amount best) =>
+        new(Math.Min(project.Cost, best.progress) * AllyShare, best.prints);
+
+    static void Share(ResearchManager manager, ResearchProjectDef project)
     {
-        if (change.progress <= 0 && change.prints <= 0 || Source(manager) is not { } actor) return;
+        if (project == null || Source(manager) is not { } actor) return;
+        var floor = Floor(project, new Records(manager).Read(project));
+        if (floor.progress <= 0 && floor.prints <= 0) return;
         foreach (var ally in Connected(actor, Players()))
-            if (ally != actor)
-                Apply(ally, Multiplayer.WorldComp.factionData[ally.loadID].researchManager, project, change, completed);
-    }
-
-    static bool Credit(Records member, ResearchProjectDef project, Amount change, bool completed)
-    {
-        var old = member.Read(project);
-        float cost = project.Cost;
-        if (old.progress >= cost || !completed && change.progress <= 0)
         {
-            member.Raise(project, old, new Amount(0, change.prints));
-            return false;
-        }
-
-        float next = completed ? cost : old.progress + change.progress;
-        if (next >= cost)
-        {
-            bool Missing(ResearchProjectDef required) => member.Read(required).progress < required.Cost;
-            if (project.prerequisites?.Exists(Missing) != true && project.hiddenPrerequisites?.Exists(Missing) != true)
-                return true;
-            next = BitConverter.Int32BitsToSingle(BitConverter.SingleToInt32Bits(cost) - 1);
-        }
-        member.Raise(project, old, new Amount(next, change.prints));
-        return false;
-    }
-
-    static void Apply(Faction ally, ResearchManager manager, ResearchProjectDef project, Amount change, bool completed)
-    {
-        if (!Credit(new Records(manager), project, change, completed)) return;
-        using var incident = SharedMapIncidentContext.Suppress();
-        using var maps = NativeMapIncidentState.EnterAllMapManagers(ally);
-        int depth = FactionContext.stack.Count;
-        Receiving = true;
-        try
-        {
-            FactionExtensions.PushFaction(null, ally, force: true);
-            manager.FinishProject(project, doCompletionDialog: false, doCompletionLetter: false);
-            Find.LetterStack.ReceiveLetter("ResearchFinished".Translate(project.LabelCap),
-                project.LabelCap + "\n\n" + project.description, LetterDefOf.PositiveEvent);
-        }
-        finally
-        {
-            Receiving = false;
-            while (FactionContext.stack.Count > depth) FactionExtensions.PopFaction();
+            if (ally == actor) continue;
+            var records = new Records(Multiplayer.WorldComp.factionData[ally.loadID].researchManager);
+            records.Raise(project, records.Read(project), floor);
         }
     }
 
@@ -121,7 +84,7 @@ internal static class AlliedResearch
         if (best.progress <= 0 && best.prints <= 0) return;
 
         // Including a member's own progress in the maximum can never raise it.
-        var floor = new Amount(Math.Min(project.Cost, best.progress) * 0.5f, best.prints);
+        var floor = Floor(project, best);
         foreach (var member in members) member.Raise(project, member.Read(project), floor);
     }
 
@@ -144,17 +107,7 @@ internal static class AlliedResearch
     [HarmonyPatch(typeof(ResearchManager), nameof(ResearchManager.ResearchPerformed))]
     static class Work
     {
-        static void Prefix(ResearchManager __instance, ref (ResearchProjectDef project, Amount before) __state)
-        {
-            if (!Receiving && PlayerRelations.Active && __instance.GetProject() is { } project)
-                __state = (project, new Records(__instance).Read(project));
-        }
-
-        static void Postfix(ResearchManager __instance, (ResearchProjectDef project, Amount before) __state)
-        {
-            if (__state.project != null)
-                Share(__instance, __state.project, new Records(__instance).Read(__state.project).IncreasesSince(__state.before));
-        }
+        static void Postfix(ResearchManager __instance) => Share(__instance, __instance.GetProject());
     }
 
     [HarmonyPatch]
@@ -169,39 +122,12 @@ internal static class AlliedResearch
                 [typeof(ResearchProjectDef), typeof(float), typeof(float).MakeByRefType()]);
         }
 
-        static void Prefix(ResearchManager __instance, ResearchProjectDef __0, ref Amount __state)
-        {
-            if (!Receiving && PlayerRelations.Active && __0 != null) __state = new Records(__instance).Read(__0);
-        }
-
-        static void Postfix(ResearchManager __instance, ResearchProjectDef __0, Amount __state)
-        {
-            if (!Receiving && PlayerRelations.Active && __0 != null)
-                Share(__instance, __0, new Records(__instance).Read(__0).IncreasesSince(__state));
-        }
+        static void Postfix(ResearchManager __instance, ResearchProjectDef __0) => Share(__instance, __0);
     }
 
     [HarmonyPatch(typeof(ResearchManager), nameof(ResearchManager.FinishProject))]
     static class Completion
     {
-        static void Postfix(ResearchManager __instance, ResearchProjectDef proj, bool __runOriginal)
-        {
-            if (__runOriginal && !Receiving && PlayerRelations.Active && !Multiplayer.InInterface)
-                Share(__instance, proj, new Records(__instance).Read(proj), completed: true);
-        }
-    }
-
-    [HarmonyPatch(typeof(ResearchManager), nameof(ResearchManager.DebugSetAllProjectsFinished))]
-    static class DebugFinish
-    {
-        static bool Prefix(ResearchManager __instance)
-        {
-            if (Source(__instance) is not { } actor || !Multiplayer.WorldComp.factionData.Keys.Any(id =>
-                PlayerRelations.Allied(actor, Find.FactionManager.GetById(id)))) return true;
-            foreach (var project in DefDatabase<ResearchProjectDef>.AllDefsListForReading)
-                if (project.Cost > 0 && (project.baseCost > 0 || ModsConfig.AnomalyActive) && !project.IsFinished)
-                    __instance.FinishProject(project, doCompletionLetter: false);
-            return false;
-        }
+        static void Postfix(ResearchManager __instance, ResearchProjectDef proj) => Share(__instance, proj);
     }
 }

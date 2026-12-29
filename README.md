@@ -3,7 +3,7 @@
 Versus is a RimWorld multiplayer mod where each player runs their own colony on the same map. It's a fork of [Multiplayer](https://github.com/rwmt/Multiplayer) for RimWorld 1.7.
 
 - Choose one of seven [colony kits](docs/multiplayer-rules.md#colony-kits) or start with Crashlanded.
-- Colonies start neutral. Players can form alliances to share storage, work and research, or go to war.
+- Colonies start neutral. Players can form alliances to share storage and work and speed up research, or go to war.
 - Each colony has its own storyteller, letters, research and faction relations.
 - You can only give orders to your own colonists and buildings.
 - You can ping the map and chat with everyone or only your allies.
