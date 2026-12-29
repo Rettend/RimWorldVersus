@@ -266,7 +266,7 @@ internal sealed class KitDetails(KitCard card)
         var beliefs = kit.ideology;
         if (beliefs == null) return;
         Heading("MpVersusKitBeliefs".Translate() + ": " + beliefs.name);
-        void Pair(string label, string value, Def def, Texture picture = null)
+        void Pair(string label, string value, Def def, Texture picture = null, string kind = null)
         {
             Add(21, r =>
             {
@@ -277,11 +277,16 @@ internal sealed class KitDetails(KitCard card)
                 else if (def is ThingDef) Widgets.DefIcon(new Rect(r.x, r.y + 1, 20, 20), def);
                 r.xMin += 24;
                 KitStyle.Label(r, value, Color.white, TextAnchor.MiddleLeft);
+                if (kind == null) return;
+                r.xMin += value.GetWidthCached() + 8;
+                KitStyle.Label(r, kind, KitStyle.Muted, TextAnchor.MiddleLeft);
             });
         }
         Pair("MpVersusKitMeme".Translate(), beliefs.meme.LabelCap, beliefs.meme, beliefs.meme.Icon);
         Pair("MpVersusKitStyle".Translate(), beliefs.style.LabelCap, beliefs.style, beliefs.style.Icon);
-        Pair("MpVersusKitFestival".Translate(), beliefs.ritualName, beliefs.ritual, beliefs.ritual.Icon);
+        var festival = beliefs.ritualPattern;
+        Pair("MpVersusKitFestival".Translate(), beliefs.ritualName, festival ?? (Def)beliefs.ritual,
+            festival?.Icon ?? beliefs.ritual.Icon, festival?.shortDescOverride ?? beliefs.ritual.label);
         Pair("MpVersusKitReward".Translate(), beliefs.reward.LabelCap, beliefs.reward);
         Pair("MpVersusKitRelic".Translate(), beliefs.relicName, beliefs.relic);
         y += 4;
@@ -313,8 +318,15 @@ internal sealed class KitDetails(KitCard card)
         Widgets.DrawHighlight(rect);
         TooltipHandler.TipRegion(rect, () =>
         {
-            string text = def is GeneDef gene ? gene.DescriptionFull : def is RitualAttachableOutcomeEffectDef reward ? reward.effectDesc.CapitalizeFirst() : def.description;
-            return def.LabelCap.Colorize(ColoredText.TipSectionTitleColor) + (text.NullOrEmpty() ? "" : "\n\n" + text);
+            string title = def is RitualPatternDef festival ? festival.shortDescOverride.CapitalizeFirst() : def.LabelCap;
+            string text = def switch
+            {
+                GeneDef gene => gene.DescriptionFull,
+                RitualAttachableOutcomeEffectDef reward => reward.effectDesc.CapitalizeFirst(),
+                RitualPatternDef pattern => pattern.descOverride,
+                _ => def.description
+            };
+            return title.Colorize(ColoredText.TipSectionTitleColor) + (text.NullOrEmpty() ? "" : "\n\n" + text);
         }, def.shortHash);
         if (!def.description.NullOrEmpty() && Widgets.ButtonInvisible(rect))
             Find.WindowStack.Add(def is ThingDef thing ? new Dialog_InfoCard(thing, stuff) : new Dialog_InfoCard(def));
