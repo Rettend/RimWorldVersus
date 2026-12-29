@@ -20,6 +20,8 @@ internal static class CommandTarget
     internal static Faction Owner(Thing thing)
     {
         if (thing is Pawn pawn) return Captivity.Captor(pawn) ?? pawn.Faction;
+        if (thing is Plant plant && plant.TryGetComp<CompTreeConnection>()?.ConnectedPawn is { } gardener)
+            return gardener.Faction;
         if (thing is UnfinishedThing unfinished && unfinished.boundBillInt is { deleted: false } bill &&
             bill.BoundUft == unfinished && bill.billStack?.billGiver is Building { Destroyed: false } table)
             return table.Faction;
@@ -61,7 +63,8 @@ internal static class CommandTarget
             case Thing thing:
                 return Allowed(Owner(thing), actor);
             case IColonyCommand command: return command.Owner == actor;
-            case Dialog_BeginRitual ritual: return Allowed(ritual.assignments, actor);
+            case Precept_Role role: return ColonyIdeology.Allowed(role, actor);
+            case Dialog_BeginRitual ritual: return ColonyIdeology.Allowed(ritual.ritual, actor) && Allowed(ritual.assignments, actor);
             case PawnRitualRoleSelectionWidget widget: return Allowed(widget.ritualAssignments, actor);
             case PriorityWork work: return Allowed(work.pawn, actor);
             case OutfitForcedHandler forced: return forced.forcedAps.TrueForAll(a => Allowed(a.Wearer, actor));
@@ -112,6 +115,7 @@ internal static class CommandTarget
             if (type.IsDefined(typeof(CompilerGeneratedAttribute), false))
                 links = Array.FindAll(type.GetFields(flags), f => f.Name == "<>4__this" ||
                     f.Name.StartsWith("CS$<>8__locals", StringComparison.Ordinal) ||
+                    type.DeclaringType == typeof(Dialog_BeginRitual) && (f.FieldType == typeof(Pawn) || f.FieldType == typeof(Precept_Role)) ||
                     f.FieldType == typeof(MechanitorControlGroup) || f.FieldType == typeof(Caravan) ||
                     f.FieldType == typeof(IStorageGroupMember) || f.Name == "bedsToAffect" ||
                     type.DeclaringType == typeof(Building_Bed) && f.Name == "myPawn" ||
