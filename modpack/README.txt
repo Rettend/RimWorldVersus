@@ -7,6 +7,8 @@ Biotech and Odyssey. Setup copies the game to %LOCALAPPDATA%\VersusPlay, downloa
 other mods from the Steam Workshop and adds a RimWorld Versus shortcut to
 your desktop and Start menu. Your usual game, mods and saves stay as they are.
 
+Later versions install themselves when you open the shortcut.
+
 If you already play Versus, install Ideology through GOG or Steam first.
 Run Setup.cmd again. It adds Ideology to your Versus copy and keeps your
 saves and personal settings.

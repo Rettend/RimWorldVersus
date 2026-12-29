@@ -37,9 +37,9 @@ public struct SessionDisconnectInfo
                 "MpWrongMultiplayerVersionDesc".Translate(strVersion, proto, MpVersion.Version, MpVersion.Protocol);
 
             if (proto < MpVersion.Protocol)
-                disconnectInfo.descTranslated += "\n" + "MpWrongVersionUpdateInfoHost".Translate();
+                disconnectInfo.descTranslated += "\n" + "MpVersusUpdateHost".Translate();
             else
-                disconnectInfo.descTranslated += "\n" + "MpWrongVersionUpdateInfo".Translate();
+                disconnectInfo.descTranslated += "\n" + "MpVersusUpdate".Translate();
         }
 
         if (reason == MpDisconnectReason.ConnectingFailed)
@@ -124,7 +124,7 @@ public struct SessionDisconnectInfo
         if (e is PacketBadIdException)
         {
             disconnectInfo.descTranslated = "MpPacketErrorLocalBadId".Translate();
-            disconnectInfo.descTranslated += '\n' + "MpWrongVersionUpdateInfo".Translate();
+            disconnectInfo.descTranslated += '\n' + "MpVersusUpdate".Translate();
             disconnectInfo.wideWindow = true;
         }
 

@@ -28,7 +28,7 @@ Download `RimWorld-Versus.zip` from the [latest release](https://github.com/Rett
 
 The modpack has Versus and [126 other mods](modpack/MODS.md) that work with it. Setup makes a separate copy of RimWorld, so your usual game, mods and saves stay as they are.
 
-**Upgrading from v0.2.0?** Install Ideology in your original RimWorld installation through GOG or Steam first. Run `Setup.cmd` from the extracted download to add it to your Versus copy. Setup keeps your saves and personal settings.
+**Upgrading from v0.2.0?** Install Ideology in your original RimWorld installation through GOG or Steam first. Run `Setup.cmd` from the extracted download once. Setup keeps your saves and personal settings, and later versions install themselves.
 
 1. Double-click `Setup.cmd`. If Windows shows a warning, choose **More info**, then **Run anyway**.
 2. Setup finds GOG and Steam installations of RimWorld. If it can't find yours, paste the folder that contains `RimWorld.exe`.
@@ -37,12 +37,14 @@ The modpack has Versus and [126 other mods](modpack/MODS.md) that work with it. 
 
 Setup downloads the other mods from the Steam Workshop. You don't need a Steam account. If a download fails, run Setup again.
 
+Versus updates itself after this. Each time you open the **RimWorld Versus** shortcut, it installs the latest version if there is one, then starts the game. Your saves and settings stay as they are. If you're offline, the game starts with the version you have.
+
 If Setup lists mods that differ from testing, those mods have been updated since. They may still work, but everyone needs the same versions, so compare the list with your friends before you play.
 
 ### With your own mods
 
 1. Install [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077).
-2. Copy the `Versus` folder from the zip into RimWorld's `Mods` folder.
+2. Copy the `Versus` folder from the zip into RimWorld's `Mods` folder. To update later, replace this folder with the one from the latest release.
 3. Turn off the original Multiplayer mod. Versus replaces it, and they can't be used together.
 4. Turn on Harmony and Versus, with Versus after Harmony.
 
@@ -88,7 +90,7 @@ Your colony is saved under your player name. If you want a new name, change it i
 
 ## Build from source
 
-See [Build Versus](docs/local-build.md). To make the release zip from a build, run `powershell -ExecutionPolicy Bypass -File modpack\Package.ps1 artifacts\local-mod\Multiplayer`.
+See [Build Versus](docs/local-build.md). To make the release zip from a build, run `powershell -ExecutionPolicy Bypass -File modpack\Package.ps1 artifacts\local-mod\Multiplayer -Version 0.3.0` with the new version number. The release tag must match it, such as `v0.3.0`.
 
 ## Credits
 

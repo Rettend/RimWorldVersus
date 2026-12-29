@@ -1,6 +1,6 @@
 param([string]$GameFolder, [string]$HostAddress, [string]$HomeFolder = "$env:LOCALAPPDATA\VersusPlay",
       [string]$Desktop = [Environment]::GetFolderPath('DesktopDirectory'),
-      [string]$StartMenu = [Environment]::GetFolderPath('Programs'), [switch]$Update)
+      [string]$StartMenu = [Environment]::GetFolderPath('Programs'), [switch]$Update, [switch]$FromShortcut)
 . "$PSScriptRoot\Check.ps1"
 . "$PSScriptRoot\Download.ps1"
 $root = [IO.Path]::GetFullPath($HomeFolder).TrimEnd('\')
@@ -68,6 +68,11 @@ if (Test-Path -LiteralPath $root) {
     if (![IO.File]::Exists($mark) -or [IO.File]::ReadAllText($mark) -ne $root) { throw "This folder already exists: $root. Choose another folder with -HomeFolder." }
     Check-Links $root
 }
+$version = [IO.File]::ReadAllText("$PSScriptRoot\version.txt").Trim()
+$installed = if ([IO.File]::Exists("$root\version.txt")) { [IO.File]::ReadAllText("$root\version.txt").Trim() }
+if ($installed -and [version]$installed -gt [version]$version) {
+    throw "You already have Versus $installed, and this download is $version. Download the latest release instead."
+}
 $ready = [IO.File]::Exists("$root\game.ready")
 $copyGame = !$ready -or !(Test-Ideology $game) -or [IO.File]::ReadAllText("$root\game.ready") -eq 'adding-ideology'
 if ($copyGame) {
@@ -131,10 +136,12 @@ foreach ($mod in $mods) {
     $target = "$game\Mods\$key"
     try { $actual = Fingerprint $target } catch [System.Management.Automation.RuntimeException] { $actual = 'unreadable' }
     $last = "$root\$id.installed"
-    $known = [IO.File]::Exists($last) -and [IO.File]::ReadAllText($last) -eq $actual
+    # A new Versus release fetches mods that differ from testing again, so everyone gets the same files.
+    $refresh = $Update -or ($installed -ne $version -and [IO.File]::Exists($last))
+    $known = !$refresh -and [IO.File]::Exists($last) -and [IO.File]::ReadAllText($last) -eq $actual
     if (($key -eq 'Versus' -or !$Update) -and ($actual -eq $expected[$key] -or ($key -notin 'Versus','versus.local.vtetextures' -and $known))) { continue }
     $todo += $mod
-    if ($key -ne 'Versus' -and ($Update -or ![IO.File]::Exists("$steam\$id.ready") -or ![IO.File]::Exists("$cache\$id\About\About.xml"))) {
+    if ($key -ne 'Versus' -and ($refresh -or ![IO.File]::Exists("$steam\$id.ready") -or ![IO.File]::Exists("$cache\$id\About\About.xml"))) {
         $downloads += $id
     }
 }
@@ -171,22 +178,26 @@ foreach ($mod in $todo) {
     [IO.Directory]::Move($temp,$target)
     [IO.Directory]::Delete([IO.Path]::GetDirectoryName($temp))
     [IO.File]::WriteAllText("$root\$id.installed",(Fingerprint $target))
-    if ([IO.Directory]::Exists($previous) -and $Update) {
+    if ([IO.Directory]::Exists($previous) -and ($Update -or $FromShortcut)) {
         Check-Links $previous
         [IO.Directory]::Delete($previous,$true)
     }
 }
 Copy-Item -LiteralPath "$PSScriptRoot\ModsConfig.xml" -Destination "$config\ModsConfig.xml" -Force
 . "$PSScriptRoot\Settings.ps1"
+Copy-Item -LiteralPath "$PSScriptRoot\Play.ps1" -Destination $root -Force
 foreach ($folder in $Desktop,$StartMenu) {
     $link = "$folder\RimWorld Versus.lnk"
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
-    if ([IO.File]::Exists($link) -and $shortcut.TargetPath -ne "$game\RimWorld.exe") { throw "Another shortcut already uses $link. Rename it and try again." }
-    $shortcut.TargetPath = "$game\RimWorld.exe"
-    $shortcut.WorkingDirectory = $game
-    $shortcut.Arguments = "-savedatafolder=`"$root\Profile`""
+    if ($FromShortcut -and ![IO.File]::Exists($link)) { continue }
+    if ([IO.File]::Exists($link) -and $shortcut.TargetPath -ne "$game\RimWorld.exe" -and $shortcut.Arguments -notlike "*`"$root\Play.ps1`"") { throw "Another shortcut already uses $link. Rename it and try again." }
+    $shortcut.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    $shortcut.WorkingDirectory = $root
+    $shortcut.Arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -File `"$root\Play.ps1`""
+    $shortcut.IconLocation = "$game\RimWorld.exe,0"
     $shortcut.Save()
 }
+[IO.File]::WriteAllText("$root\version.txt",$version)
 $diff = @(foreach ($mod in $mods) {
     $hash = Fingerprint "$game\Mods\$($mod.folder)"
     if ($hash -ne $expected[$mod.folder]) { "$($mod.name): $hash" }

@@ -11,6 +11,9 @@
   <MpVersusFindsShared>One for everyone</MpVersusFindsShared>
   <MpVersusFindsDesc>How many grav engines, anima trees and ancient exostrider wrecks the game gives out. With one for everyone, the grav engine belongs to the first colony that claims it.</MpVersusFindsDesc>
 
+  <MpVersusUpdate>You need a newer version of Versus. Close the game and open it with the RimWorld Versus shortcut to update.</MpVersusUpdate>
+  <MpVersusUpdateHost>The host has an older version of Versus. Ask them to close the game and open it with the RimWorld Versus shortcut to update.</MpVersusUpdateHost>
+
   <MpVersusJoinGameBeforeFactionSetup>Join a multiplayer game first. If you’re out of sync, rejoin.</MpVersusJoinGameBeforeFactionSetup>
   <MpVersusFactionNameRequirement>Choose an available faction name (1–40 characters).</MpVersusFactionNameRequirement>
   <MpVersusEnableMultipleFactions>Enable multiple factions to settle on this map.</MpVersusEnableMultipleFactions>
