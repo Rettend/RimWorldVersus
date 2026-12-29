@@ -90,7 +90,7 @@ static class TravelInspect
         if (TravelGroups.Of(__instance) is not { } group) return;
         var companions = string.Join(", ", group.Members.Skip(1).Select(c => c.Label));
         var text = "MpVersusTravelGroup".Translate(group.Leader.Label, companions).Resolve();
-        if (group.Leader.pather.Moving && group.Leader != __instance)
+        if (group.Leader.pather.MovingNow && group.Leader != __instance)
             __result = __result.Replace("CaravanWaiting".Translate(), "CaravanTraveling".Translate());
         if (TravelEncounter.Waiting(group)) text += "\n" + "MpVersusTravelWaiting".Translate();
         else if (group.Members.FirstOrDefault(c => c.CantMove || c.MassUsage > c.MassCapacity) is { } stopped)
