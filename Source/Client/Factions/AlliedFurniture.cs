@@ -13,8 +13,9 @@ static class AlliedFurniture
 {
     static void Postfix(Thing thing, Pawn pawn, ref bool __result)
     {
-        if (!__result && thing is not (Building_Bed or Building_Grave) &&
-            PlayerRelations.Allied(pawn.Faction, thing.Faction)) __result = true;
+        if (!__result && thing is not Building_Grave)
+            __result = thing is Building_Bed bed ? AlliedBeds.Guest(bed, pawn) :
+                PlayerRelations.Allied(pawn.Faction, thing.Faction);
     }
 
     [HarmonyPatch]

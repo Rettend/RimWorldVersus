@@ -241,6 +241,20 @@ static class ItemOwnership
         static void Finalizer(Faction __state) => leavings = __state;
     }
 
+    [HarmonyPatch(typeof(GenLeaving), nameof(GenLeaving.DoLeavingsFor), typeof(TerrainDef), typeof(IntVec3), typeof(Map))]
+    static class FloorLeavings
+    {
+        static void Prefix(TerrainDef terrain, IntVec3 cell, Map map, out Faction __state)
+        {
+            __state = leavings;
+            if (!PlayerRelations.Active || terrain == null || terrain.temporary) return;
+            int id = BuildingWork.FloorOwner(map, cell, terrain.isFoundation);
+            leavings = id > 0 ? Find.FactionManager.GetById(id) : null;
+        }
+
+        static void Finalizer(Faction __state) => leavings = __state;
+    }
+
     [HarmonyPatch(typeof(Thing), nameof(Thing.PreTraded))]
     static class Trade
     {

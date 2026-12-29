@@ -171,33 +171,4 @@ static class AlliedCare
             return __result == null;
         }
     }
-
-    [HarmonyPatch(typeof(RestUtility), nameof(RestUtility.IsValidBedFor))]
-    static class BedFaction
-    {
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var getter = AccessTools.PropertyGetter(typeof(Thing), nameof(Thing.Faction));
-            foreach (var instruction in instructions)
-            {
-                if (instruction.Calls(getter))
-                {
-                    yield return new CodeInstruction(OpCodes.Ldarg_1).MoveLabelsFrom(instruction);
-                    yield return CodeInstruction.Call(typeof(BedFaction), nameof(Owner));
-                }
-                else yield return instruction;
-            }
-        }
-
-        static Faction Owner(Thing thing, Pawn sleeper) =>
-            thing is Pawn traveler && sleeper.Downed && sleeper.Faction == Faction.OfPlayer &&
-            Patient(sleeper, traveler.Faction) ? sleeper.Faction : thing.Faction;
-    }
-
-    [HarmonyPatch(typeof(Pawn_Ownership), nameof(Pawn_Ownership.ClaimBedIfNonMedical))]
-    static class TemporaryBed
-    {
-        static bool Prefix(Pawn ___pawn, Building_Bed newBed) =>
-            !PlayerRelations.Allied(___pawn.Faction, newBed?.Faction);
-    }
 }

@@ -1,4 +1,5 @@
 using HarmonyLib;
+using Multiplayer.Client.Factions;
 using RimWorld;
 using Verse;
 using MpClient = Multiplayer.Client.Multiplayer;
@@ -38,11 +39,7 @@ namespace RimWorldVersus
             if (ownership == null)
                 return;
 
-            // Guest-status notification unclaims even the pawn's own faction's
-            // beds. Restore only valid original assignments, never a foreign
-            // rescue bed or a replacement assignment made during the transition.
-            // Claim the ordinary bed first: ClaimBedIfNonMedical has a special
-            // deathrest branch, so never pass a deathrest casket to that method.
+            // Restore valid assignments lost when the temporary guest status ended.
             if (ownership.OwnedBed == null && CanRestoreAssignment(pawn, ownedBed) &&
                 ownedBed.def != ThingDefOf.DeathrestCasket &&
                 ownedBed.OwnersForReading.Count < ownedBed.SleepingSlotsCount &&
@@ -60,7 +57,7 @@ namespace RimWorldVersus
 
         private static bool CanRestoreAssignment(Pawn pawn, Building_Bed bed)
         {
-            if (bed == null || bed.Destroyed || bed.Faction != pawn.Faction ||
+            if (bed == null || bed.Destroyed || bed.Faction != pawn.Faction && !AlliedBeds.Guest(bed, pawn) ||
                 bed.Medical || !bed.ForColonists)
                 return false;
 
