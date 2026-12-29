@@ -200,12 +200,62 @@ static class PlayingIdeoDebugButtons
         !PlayerRelations.Active || Current.ProgramState != ProgramState.Playing;
 }
 
+[HarmonyPatch(typeof(Ideo), nameof(Ideo.CopyTo))]
+static class ReformReferences
+{
+    static void Prefix(Ideo ideo, ref List<Precept> __state)
+    {
+        if (Multiplayer.ExecutingCmds && Find.IdeoManager.IdeosListForReading.Contains(ideo))
+            __state = new List<Precept>(ideo.PreceptsListForReading);
+    }
+
+    // Ongoing ceremonies, relic hunts and generated relics reference the original objects.
+    internal static void Retain(Precept original, Precept edited)
+    {
+        if (original is Precept_Ritual ritual && edited is Precept_Ritual next)
+        {
+            var active = ritual.activeObligations;
+            var completed = ritual.completedObligations;
+            var outcome = ritual.outcomeEffect;
+            next.CopyTo(ritual);
+            ritual.activeObligations = active;
+            ritual.completedObligations = completed;
+            if (outcome?.def == ritual.outcomeEffect?.def) ritual.outcomeEffect = outcome;
+        }
+        else edited.CopyTo(original);
+        original.ClearTipCache();
+    }
+
+    static void Postfix(Ideo ideo, List<Precept> __state)
+    {
+        if (__state == null) return;
+        var precepts = ideo.PreceptsListForReading;
+        foreach (var old in __state)
+        {
+            ScribeUtil.sharedCrossRefs.Unregister(old);
+            if (old is not (Precept_Ritual or Precept_Relic)) continue;
+            int index = precepts.FindIndex(p => p.Id == old.Id && p.GetType() == old.GetType());
+            if (index < 0) continue;
+            Retain(old, precepts[index]);
+            precepts[index] = old;
+        }
+        foreach (var precept in precepts) ScribeUtil.sharedCrossRefs.RegisterLoaded(precept);
+        ideo.RecachePrecepts();
+    }
+}
+
 [HarmonyPatch(typeof(Precept_Ritual), nameof(Precept_Ritual.CopyTo))]
 static class ReformRitualCopy
 {
     static void Postfix(Precept_Ritual __instance, Precept other)
     {
         if (Multiplayer.Client == null || other is not Precept_Ritual copy) return;
+
+        copy.allowOtherInstances = __instance.allowOtherInstances;
+        copy.ignoreExtremeTemperatures = __instance.ignoreExtremeTemperatures;
+        copy.layerWhitelist = __instance.layerWhitelist == null ? null : new(__instance.layerWhitelist);
+        copy.layerBlacklist = __instance.layerBlacklist == null ? null : new(__instance.layerBlacklist);
+        copy.cancelIconPathOverride = __instance.cancelIconPathOverride;
 
         // Vanilla shares the filter and changes its parent even when opening a local preview.
         if (__instance.obligationTargetFilter is { } filter)

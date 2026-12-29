@@ -156,6 +156,24 @@ internal static class ColonyChecks
                 livePrecepts.Remove(removed);
                 if ((int)AccessTools.Field(edited.GetType(), "abilityOnCooldownUntilTick").GetValue(edited) != 888)
                     throw new Exception("Reform lost the live ritual cooldown");
+                Init(original, "obligationTriggers");
+                Init(edited, "obligationTriggers");
+                var activeRites = (IList)Init(original, "activeObligations");
+                var obligation = New("RimWorld.RitualObligation");
+                activeRites.Add(obligation);
+                Set(edited, "name", "Renamed");
+                Set(edited, "ideo", live);
+                Call("ReformReferences", "Retain", original, edited);
+                Set(edited, "ideo", draft);
+                if (AccessTools.Field(original.GetType(), "activeObligations").GetValue(original) != activeRites ||
+                    activeRites[0] != obligation || (string)AccessTools.Field(original.GetType(), "name").GetValue(original) != "Renamed")
+                    throw new Exception("Ritual edit broke the ongoing ceremony's obligation");
+                var relic = New("RimWorld.Precept_Relic");
+                var renamed = New("RimWorld.Precept_Relic");
+                Set(renamed, "name", "New chalice");
+                Call("ReformReferences", "Retain", relic, renamed);
+                if ((string)AccessTools.Field(relic.GetType(), "name").GetValue(relic) != "New chalice")
+                    throw new Exception("Relic hunt retained an obsolete name");
                 Set(draft, "development", New("RimWorld.IdeoDevelopmentTracker"));
                 Set(AccessTools.Field(draft.GetType(), "development").GetValue(draft), "reformCount", 1);
                 if (CanApply()) throw new Exception("Stale reform accepted");
