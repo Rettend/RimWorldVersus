@@ -165,9 +165,11 @@ internal sealed class KitPortrait(ColonyKitDef kit) : IDisposable
         depth = 0;
     }
 
-    // Scene units: at least 100 by 150 are visible, x from the middle and y up from the bottom. Taller pictures move it up a little.
-    private float Scale => Mathf.Min(size.x / (kit.Open ? 56f : 100f), size.y / 150f);
-    private Vector2 At(float x, float y) => new(size.x / 2f + x * Scale, size.y - y * Scale - (size.y - 150 * Scale) * .35f);
+    // Scene units are x from the middle and y up from the bottom. Small pictures shrink the scene to keep it above the name.
+    private float Full => Mathf.Min(size.x / (kit.Open ? 56f : 100f), size.y / 150f);
+    private float Scale => Mathf.Clamp((size.y - 85 * Prefs.UIScale) / 114, Full * .87f, Full);
+    private Vector2 At(float x, float y) => new(size.x / 2f + x * Scale,
+        size.y - y * Scale - (size.y - 150 * Scale) * (Scale < Full ? .8f : .35f));
 
     private void Paint(KitLayer layer)
     {

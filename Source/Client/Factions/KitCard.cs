@@ -63,7 +63,7 @@ internal sealed class KitCard
                     picks = Mathf.Max(picks, Mathf.Min(60, Text.CalcHeight(card.PicksText, (card.kit.Open ? slim : width) - 8) + 6));
             float rows = row * 6 + (small ? 14 : 21);
             // The details need about 415 without scrolling, the pictures get the rest.
-            height = Mathf.Min((small ? space * .535f : Mathf.Max(space * .555f, space - 427)) + picks / 2, width * 2 + rows + picks);
+            height = Mathf.Min(small ? space * .535f + picks / 2 : Mathf.Max(space * .555f, space - 427), width * 2 + rows + picks);
             image = height - rows - picks;
         }
     }
