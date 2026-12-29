@@ -140,6 +140,19 @@ internal static class ModMetadata
         var result = (string[])rules.Invoke(null, [defs]);
         if (!result.SequenceEqual(["Deer=Meat_Cow", "Pig=Meat_Cow"]))
             throw new Exception("Meat policy depends on display labels or load order");
+        var expanded = Array.CreateInstance(type, 4);
+        defs.CopyTo(expanded, 0);
+        foreach (var name in new[] { "Dryad_Basic", "Corpse_Dryad_Basic" })
+        {
+            var dryad = Race(name, "Meat_Cow", name);
+            var race = type.GetField("race").GetValue(dryad);
+            var animal = race.GetType().GetField("animalType");
+            animal.SetValue(race, Enum.Parse(animal.FieldType, "Dryad"));
+            expanded.SetValue(dryad, name == "Dryad_Basic" ? 2 : 3);
+        }
+        var legacy = AccessTools.Method(hooks, "WithoutDryads").Invoke(null, [expanded]);
+        if (!result.SequenceEqual((string[])rules.Invoke(null, [legacy])))
+            throw new Exception("Pre-Ideology meat rules must omit only dryads and their corpses");
         Console.WriteLine("CHECK MeatPolicy compares sorted race and meat def names");
     }
 
