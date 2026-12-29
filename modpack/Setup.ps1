@@ -1,6 +1,6 @@
 param([string]$GameFolder, [string]$HostAddress, [string]$HomeFolder = "$env:LOCALAPPDATA\VersusPlay",
       [string]$Desktop = [Environment]::GetFolderPath('DesktopDirectory'),
-      [string]$StartMenu = [Environment]::GetFolderPath('Programs'), [switch]$Update, [switch]$FromShortcut)
+      [string]$StartMenu = [Environment]::GetFolderPath('Programs'), [switch]$FromShortcut, [switch]$Record)
 . "$PSScriptRoot\Check.ps1"
 . "$PSScriptRoot\Download.ps1"
 $root = [IO.Path]::GetFullPath($HomeFolder).TrimEnd('\')
@@ -127,23 +127,19 @@ foreach ($line in [IO.File]::ReadAllLines("$PSScriptRoot\tested.txt")) {
     $expected[$key] = $value
 }
 $expected.Versus = [IO.File]::ReadAllText("$PSScriptRoot\Versus.sha256").Trim()
+$versions = @{}
 $todo = @()
 $downloads = @()
 foreach ($mod in $mods) {
     $key = $mod.folder
     if ($key -notmatch '^(\d+|Versus|versus\.local\.vtetextures)$' -or !$expected[$key]) { throw "Unknown mod: $key" }
     $id = if ($key -eq 'versus.local.vtetextures') { '2016436324' } else { $key }
+    $versions[$id] = $mod.version
     $target = "$game\Mods\$key"
     try { $actual = Fingerprint $target } catch [System.Management.Automation.RuntimeException] { $actual = 'unreadable' }
-    $last = "$root\$id.installed"
-    # A new Versus release fetches mods that differ from testing again, so everyone gets the same files.
-    $refresh = $Update -or ($installed -ne $version -and [IO.File]::Exists($last))
-    $known = !$refresh -and [IO.File]::Exists($last) -and [IO.File]::ReadAllText($last) -eq $actual
-    if (($key -eq 'Versus' -or !$Update) -and ($actual -eq $expected[$key] -or ($key -notin 'Versus','versus.local.vtetextures' -and $known))) { continue }
+    if ($actual -eq $expected[$key]) { continue }
     $todo += $mod
-    if ($key -ne 'Versus' -and ($refresh -or ![IO.File]::Exists("$steam\$id.ready") -or ![IO.File]::Exists("$cache\$id\About\About.xml"))) {
-        $downloads += $id
-    }
+    if ($key -ne 'Versus') { $downloads += $id }
 }
 Download-Mods $downloads
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -177,8 +173,7 @@ foreach ($mod in $todo) {
     if ([IO.Directory]::Exists($target)) { [IO.Directory]::Move($target,$previous) }
     [IO.Directory]::Move($temp,$target)
     [IO.Directory]::Delete([IO.Path]::GetDirectoryName($temp))
-    [IO.File]::WriteAllText("$root\$id.installed",(Fingerprint $target))
-    if ([IO.Directory]::Exists($previous) -and ($Update -or $FromShortcut)) {
+    if ([IO.Directory]::Exists($previous)) {
         Check-Links $previous
         [IO.Directory]::Delete($previous,$true)
     }
@@ -198,12 +193,19 @@ foreach ($folder in $Desktop,$StartMenu) {
     $shortcut.IconLocation = "$game\RimWorld.exe,0"
     $shortcut.Save()
 }
-[IO.File]::WriteAllText("$root\version.txt",$version)
-$diff = @(foreach ($mod in $mods) {
+$wrong = @()
+foreach ($mod in $mods) {
     $hash = Fingerprint "$game\Mods\$($mod.folder)"
-    if ($hash -ne $expected[$mod.folder]) { "$($mod.name): $hash" }
-})
-if ($diff.Count) {
-    Write-Host 'Workshop files differ from testing. A mod may have updated. Compare these with the host before playing:' -ForegroundColor Yellow
-    $diff | ForEach-Object { Write-Host $_ }
-} else { Write-Host 'Everything matches' -ForegroundColor Green }
+    if ($hash -eq $expected[$mod.folder]) { continue }
+    if ($Record -and $mod.folder -ne 'Versus') {
+        $file = "$PSScriptRoot\tested.txt"
+        [IO.File]::WriteAllText($file,[regex]::Replace([IO.File]::ReadAllText($file),"(?m)^$([regex]::Escape($mod.folder)):[^\r\n]*","$($mod.folder):$hash"))
+    } else {
+        $wrong += $mod.name
+        $id = if ($mod.folder -eq 'versus.local.vtetextures') { '2016436324' } else { $mod.folder }
+        if ([IO.File]::Exists("$steam\$id.ready")) { [IO.File]::Delete("$steam\$id.ready") }
+    }
+}
+if ($wrong.Count) { throw "These mods didn't install correctly: $($wrong -join ', '). Run Setup again." }
+[IO.File]::WriteAllText("$root\version.txt",$version)
+Write-Host 'Everything matches' -ForegroundColor Green

@@ -39,7 +39,7 @@ Setup downloads the other mods from the Steam Workshop. You don't need a Steam a
 
 Versus updates itself after this. Each time you open the **RimWorld Versus** shortcut, it installs the latest version if there is one, then starts the game. Your saves and settings stay as they are. If you're offline, the game starts with the version you have.
 
-If Setup lists mods that differ from testing, those mods have been updated since. They may still work, but everyone needs the same versions, so compare the list with your friends before you play.
+Everyone gets the exact mod versions that Versus was tested with, even if a mod has been updated since. Newer mod versions come with Versus updates.
 
 ### With your own mods
 
@@ -86,11 +86,13 @@ Your colony is saved under your player name. If you want a new name, change it i
 - Versus works only with RimWorld 1.7.5028. A game update can break it.
 - Start Versus with a new game. Saves from version 0.1 still open, but a new game works best. Saves from the original Multiplayer mod don't load.
 - Most mod settings are locked during a multiplayer game. Change them before you host.
-- A mod update can stop you from hosting or joining. The message names the mod. Avoid running `Update mods.cmd` right before you play.
+- If you use your own mods, a mod update can stop you from hosting or joining. The message names the mod.
 
 ## Build from source
 
 See [Build Versus](docs/local-build.md). To make the release zip from a build, run `powershell -ExecutionPolicy Bypass -File modpack\Package.ps1 artifacts\local-mod\Multiplayer -Version 0.3.0` with the new version number. The release tag must match it, such as `v0.3.0`.
+
+To move the modpack to the latest Workshop versions, run `modpack\Update-Pack.ps1`, then run `modpack\Setup.ps1 -Record` from a packaged copy and test the game before you release it.
 
 ## Credits
 

@@ -1,6 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$VersusFolder,
       [Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version)
 . "$PSScriptRoot\Check.ps1"
+if ([IO.File]::ReadAllText("$PSScriptRoot\tested.txt") -match ':pending') { throw 'Test the new mod versions first: run Setup with -Record.' }
 $src = (Get-Item -LiteralPath $VersusFolder).FullName
 if (([xml][IO.File]::ReadAllText("$src\About\About.xml")).ModMetaData.packageId -ne 'rwmt.multiplayer' -or
     !(Test-Path -LiteralPath "$src\1.7\AssembliesCustom\Multiplayer.dll")) { throw 'Choose the built Versus Multiplayer folder.' }
@@ -19,7 +20,7 @@ try {
     $digest = Fingerprint $mod
     [IO.File]::WriteAllText("$pack\Versus.sha256",$digest)
     [IO.File]::WriteAllText("$pack\version.txt",$Version)
-    foreach ($file in 'Setup.cmd','Update mods.cmd','Setup.ps1','Play.ps1','Check.ps1','Download.ps1','Settings.ps1','README.txt','mods.json','ModsConfig.xml','tested.txt','TexturesAbout.xml','TexturesPatch.xml','XmlExtensions.xml') {
+    foreach ($file in 'Setup.cmd','Setup.ps1','Play.ps1','Check.ps1','Download.ps1','Settings.ps1','README.txt','mods.json','ModsConfig.xml','tested.txt','TexturesAbout.xml','TexturesPatch.xml','XmlExtensions.xml') {
         Copy-Item -LiteralPath "$PSScriptRoot\$file" -Destination $pack
     }
     $zip = "$out\RimWorld-Versus.zip"

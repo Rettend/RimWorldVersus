@@ -2,12 +2,14 @@
   {
     "id": "brrainz.harmony",
     "name": "Harmony",
-    "folder": "2009463077"
+    "folder": "2009463077",
+    "version": "2123993332821278711"
   },
   {
     "id": "m00nl1ght.GeologicalLandforms",
     "name": "Geological Landforms",
-    "folder": "2773943594"
+    "folder": "2773943594",
+    "version": "6440257757492998097"
   },
   {
     "id": "rwmt.Multiplayer",
@@ -17,621 +19,745 @@
   {
     "id": "imranfish.xmlextensions",
     "name": "XML Extensions",
-    "folder": "2574315206"
+    "folder": "2574315206",
+    "version": "6311977447873220196"
   },
   {
     "id": "Arylice.Rimworld.AutomaticStumpChopping",
     "name": "[ARY] Automatic Stump Chopping [1.5 to 1.7]",
-    "folder": "3357749890"
+    "folder": "3357749890",
+    "version": "1021774674159323776"
   },
   {
     "id": "FrozenSnowFox.BetterExplorationLoot",
     "name": "[FSF] Better Exploration Loot",
-    "folder": "3526957922"
+    "folder": "3526957922",
+    "version": "9098467466746426220"
   },
   {
     "id": "FrozenSnowFox.NoDefaultShelfStorage",
     "name": "[FSF] No Default Shelf Storage",
-    "folder": "945085502"
+    "folder": "945085502",
+    "version": "1760891688773448474"
   },
   {
     "id": "brrainz.achtung",
     "name": "Achtung!",
-    "folder": "730936602"
+    "folder": "730936602",
+    "version": "7763153298306359437"
   },
   {
     "id": "Kattalisk.AllProductionXP",
     "name": "All Production Gives XP",
-    "folder": "3539744423"
+    "folder": "3539744423",
+    "version": "5733173958370178667"
   },
   {
     "id": "NinaGoblin.AlliesAreHelpful",
     "name": "Allies are Helpful",
-    "folder": "3534920369"
+    "folder": "3534920369",
+    "version": "3128480212841419591"
   },
   {
     "id": "AndrewRaphaelLukasik.AllowDeadAnimals",
     "name": "Allow Dead Animals",
-    "folder": "2403873031"
+    "folder": "2403873031",
+    "version": "7072480064717661398"
   },
   {
     "id": "duz.almosttherefork",
     "name": "Almost There! Fork",
-    "folder": "3515165298"
+    "folder": "3515165298",
+    "version": "8695568570931137873"
   },
   {
     "id": "ColossalFossil.AnimalsAreFunContinued",
     "name": "Animals are fun! (Continued)",
-    "folder": "3245454244"
+    "folder": "3245454244",
+    "version": "3919988397094928283"
   },
   {
     "id": "com.bymarcin.ArchitectIcons",
     "name": "Architect Icons",
-    "folder": "1195427067"
+    "folder": "1195427067",
+    "version": "4814654737112374113"
   },
   {
     "id": "MRK.architectmenuoptimizer",
     "name": "Architect Menu Optimizer",
-    "folder": "3697920753"
+    "folder": "3697920753",
+    "version": "954101076461750093"
   },
   {
     "id": "Meltup.BeautifulOutdoors",
     "name": "Beautiful Outdoors",
-    "folder": "2011794898"
+    "folder": "2011794898",
+    "version": "6988880049743055242"
   },
   {
     "id": "Dillyo.BetterScrollBars",
     "name": "Better Scroll Bars",
-    "folder": "3579237751"
+    "folder": "3579237751",
+    "version": "4785130954720662625"
   },
   {
     "id": "Creeper.BetterInfoCard",
     "name": "BetterInfoCard",
-    "folder": "2890920739"
+    "folder": "2890920739",
+    "version": "7834382843526481646"
   },
   {
     "id": "tk421storm.BetterInspectCard",
     "name": "BetterInspectCard",
-    "folder": "3538143191"
+    "folder": "3538143191",
+    "version": "8521506462974595559"
   },
   {
     "id": "Linnun.bettersliders",
     "name": "BetterSliders Continued",
-    "folder": "3663410182"
+    "folder": "3663410182",
+    "version": "5185211484831041762"
   },
   {
     "id": "Kopp.CaravanFormationImprovements",
     "name": "Caravan Formation Improvements",
-    "folder": "2927335733"
+    "folder": "2927335733",
+    "version": "5397176175384707706"
   },
   {
     "id": "Kopp.CaravanItemSelectionEnhanced",
     "name": "Caravan Item Selection Enhanced",
-    "folder": "2854310627"
+    "folder": "2854310627",
+    "version": "8239745255976539161"
   },
   {
     "id": "TSA.CaravanSkillSort",
     "name": "Caravan Skill Sort",
-    "folder": "3676122231"
+    "folder": "3676122231",
+    "version": "7189049464321605876"
   },
   {
     "id": "zylle.ChildrensDrawings",
     "name": "Childrens Drawings",
-    "folder": "2918817041"
+    "folder": "2918817041",
+    "version": "7494801658726124297"
   },
   {
     "id": "Cerule.CleaningAreaRelaunched",
     "name": "Cleaning Area Relaunched",
-    "folder": "3586697885"
+    "folder": "3586697885",
+    "version": "7937251426612921918"
   },
   {
     "id": "avilmask.CommonSense",
     "name": "Common Sense",
-    "folder": "1561769193"
+    "folder": "1561769193",
+    "version": "3509214851507018209"
   },
   {
     "id": "Yoann.CommonSenseOpportunisticCleaningPatch",
     "name": "Common Sense - opportunistic cleaning patch",
-    "folder": "2822058610"
+    "folder": "2822058610",
+    "version": "8644370129764537150"
   },
   {
     "id": "FrozenSnowFox.FrozenSnowFoxTweaks",
     "name": "[FSF] FrozenSnowFox Tweaks",
-    "folder": "2893432492"
+    "folder": "2893432492",
+    "version": "5114805134867537723"
   },
   {
     "id": "Sea.ConsistentGeneInheritanceContinued",
     "name": "Consistent Gene Inheritance (1.6 VERSION)",
-    "folder": "3225695697"
+    "folder": "3225695697",
+    "version": "4818450569380574166"
   },
   {
     "id": "kathanon.FloatSubMenu",
     "name": "Float Sub-Menus",
-    "folder": "2864015430"
+    "folder": "2864015430",
+    "version": "6128542600466631320"
   },
   {
     "id": "kathanon.CraftWithColor",
     "name": "Craft with Color",
-    "folder": "2795998250"
+    "folder": "2795998250",
+    "version": "7197501559090455205"
   },
   {
     "id": "Mlie.CustomPrisonerInteractions",
     "name": "Custom Prisoner Interactions",
-    "folder": "2841231775"
+    "folder": "2841231775",
+    "version": "4821024383650928152"
   },
   {
     "id": "CaesarV6.DamageIndicators",
     "name": "Damage Indicators [1.7]",
-    "folder": "2016331497"
+    "folder": "2016331497",
+    "version": "4793732821032762535"
   },
   {
     "id": "davai.sortedcategories",
     "name": "Davai's Sorted Categories",
-    "folder": "3419053173"
+    "folder": "3419053173",
+    "version": "563285074627259511"
   },
   {
     "id": "GonDragon.DefensivePositions",
     "name": "Defensive Positions - Forked",
-    "folder": "3550360467"
+    "folder": "3550360467",
+    "version": "5418244035701292181"
   },
   {
     "id": "Lornath.DiseaseImmunityProgressTracker",
     "name": "Disease Immunity Progress Tracker",
-    "folder": "3659005144"
+    "folder": "3659005144",
+    "version": "6662945602092389665"
   },
   {
     "id": "Owlchemist.DoorClearance",
     "name": "Door Clearance",
-    "folder": "3261310587"
+    "folder": "3261310587",
+    "version": "7677944769623093589"
   },
   {
     "id": "telardo.DragSelect",
     "name": "DragSelect",
-    "folder": "2599942235"
+    "folder": "2599942235",
+    "version": "6078822941544809473"
   },
   {
     "id": "Mlie.DressForTheWeather",
     "name": "Dress for the Weather (Continued)",
-    "folder": "3607724833"
+    "folder": "3607724833",
+    "version": "4042744754097986695"
   },
   {
     "id": "Dubwise.DubsApparelTweaks",
     "name": "Dubs Apparel Tweaks",
-    "folder": "2296697286"
+    "folder": "2296697286",
+    "version": "7532998325867733646"
   },
   {
     "id": "Dubwise.DubsMintMenus",
     "name": "Dubs Mint Menus",
-    "folder": "1446523594"
+    "folder": "1446523594",
+    "version": "4473351283410350201"
   },
   {
     "id": "dubwise.dubsmintminimap",
     "name": "Dubs Mint Minimap",
-    "folder": "1662119905"
+    "folder": "1662119905",
+    "version": "9214491100345345794"
   },
   {
     "id": "zeracronius.dynamictradeinterface",
     "name": "Dynamic Trade Interface",
-    "folder": "3020706506"
+    "folder": "3020706506",
+    "version": "9198994909193979124"
   },
   {
     "id": "Hawkwood.FloorsAreAlmostWorthless",
     "name": "Floors Are (Absolutely) Worthless",
-    "folder": "2960126462"
+    "folder": "2960126462",
+    "version": "2320174828854522371"
   },
   {
     "id": "Mlie.FoodAlert",
     "name": "Food Alert (Continued)",
-    "folder": "2017538067"
+    "folder": "2017538067",
+    "version": "3250763682779002603"
   },
   {
     "id": "seekiworksmod.no18",
     "name": "Forced Rearmament",
-    "folder": "3232549170"
+    "folder": "3232549170",
+    "version": "8809729316874694738"
   },
   {
     "id": "stevezero.FullArmorHandsFeet",
     "name": "Full Armor - Hands and Feet [1.7]",
-    "folder": "3530977354"
+    "folder": "3530977354",
+    "version": "5199256192932822080"
   },
   {
     "id": "ka.functionalroom.latest",
     "name": "Functional Room [Continued]",
-    "folder": "3534334227"
+    "folder": "3534334227",
+    "version": "67686538125583570"
   },
   {
     "id": "sicafe.chair.overhaul",
     "name": "Graphic Chair Overhaul 2",
-    "folder": "2982680251"
+    "folder": "2982680251",
+    "version": "8481571637370689838"
   },
   {
     "id": "SuperPox.GravshipBiofuelRefineryRetexture",
     "name": "Gravship Biofuel Refinery Retexture",
-    "folder": "3553790634"
+    "folder": "3553790634",
+    "version": "928707066947649263"
   },
   {
     "id": "Jdalt.GMMSN",
     "name": "Growth Moments Make Sense Now",
-    "folder": "3264556972"
+    "folder": "3264556972",
+    "version": "6665219885231378214"
   },
   {
     "id": "Syrus.HeatMap",
     "name": "Heat Map (Continued)",
-    "folder": "2552838384"
+    "folder": "2552838384",
+    "version": "2361348459163314168"
   },
   {
     "id": "AmCh.ImprovedNeedIndicator",
     "name": "Improved Need Indicator",
-    "folder": "3211635205"
+    "folder": "3211635205",
+    "version": "3128757725070295494"
   },
   {
     "id": "lebek.insidezone",
     "name": "Inside Zone",
-    "folder": "3721183728"
+    "folder": "3721183728",
+    "version": "3174263735347171535"
   },
   {
     "id": "Mlie.JustPutItOverThere",
     "name": "Just Put It Over There",
-    "folder": "2856471776"
+    "folder": "2856471776",
+    "version": "7545068944099515075"
   },
   {
     "id": "Linnun.KeepConverting",
     "name": "Keep Converting",
-    "folder": "3461478214"
+    "folder": "3461478214",
+    "version": "8244503942730833147"
   },
   {
     "id": "Conit.KPDL",
     "name": "Kidnapped Pawns Die Less",
-    "folder": "3308076464"
+    "folder": "3308076464",
+    "version": "2857009179379344500"
   },
   {
     "id": "7h0m4s.RimWorld.RimworldLetterGravShipReady",
     "name": "Letter Gravship Ready",
-    "folder": "3534224324"
+    "folder": "3534224324",
+    "version": "3806605823398120883"
   },
   {
     "id": "Buggy.RimWorld.LetterPermanentInjury",
     "name": "Letter Permanent Injury",
-    "folder": "2592535960"
+    "folder": "2592535960",
+    "version": "5141067199619286855"
   },
   {
     "id": "Krafs.LevelUp",
     "name": "Level Up!",
-    "folder": "1701592470"
+    "folder": "1701592470",
+    "version": "3573527433714951810"
   },
   {
     "id": "m00nl1ght.MapPreview",
     "name": "Map Preview",
-    "folder": "2800857642"
+    "folder": "2800857642",
+    "version": "4682935567493394356"
   },
   {
     "id": "Memegoddess.MealsOnWheels",
     "name": "Meals On Wheels - Continued",
-    "folder": "3538082807"
+    "folder": "3538082807",
+    "version": "4955551609712104431"
   },
   {
     "id": "rabiosus.minesight",
     "name": "Mine Sight",
-    "folder": "3769804600"
+    "folder": "3769804600",
+    "version": "6876883718058272420"
   },
   {
     "id": "Uuugggg.MiningPriority",
     "name": "Mining Priority (Continued)",
-    "folder": "3610712721"
+    "folder": "3610712721",
+    "version": "8506456711791803707"
   },
   {
     "id": "Arkymn.MoreTraitSlots",
     "name": "More Trait Slots",
-    "folder": "3639215530"
+    "folder": "3639215530",
+    "version": "2704389814881338385"
   },
   {
     "id": "IssacZhuang.MuzzleFlash",
     "name": "Muzzle Flash",
-    "folder": "2917732219"
+    "folder": "2917732219",
+    "version": "2576846649421833762"
   },
   {
     "id": "Andromeda.NiceBillTab",
     "name": "Nice Bill Tab",
-    "folder": "3520130671"
+    "folder": "3520130671",
+    "version": "8747170358935443164"
   },
   {
     "id": "HICON.NiceBillTabExpansion",
     "name": "Nice Bill Tab - Expansion",
-    "folder": "3721023311"
+    "folder": "3721023311",
+    "version": "2723434937504851127"
   },
   {
     "id": "Andromeda.NiceInventoryTab",
     "name": "Nice Inventory Tab",
-    "folder": "3609897594"
+    "folder": "3609897594",
+    "version": "2448078814745224822"
   },
   {
     "id": "Vesper.NotMyFault",
     "name": "Not My Fault",
-    "folder": "2870045856"
+    "folder": "2870045856",
+    "version": "5142309476111531821"
   },
   {
     "id": "llunak.NoDefaultGatherSpot",
     "name": "No Default Gather Spot",
-    "folder": "2901774438"
+    "folder": "2901774438",
+    "version": "8387791009411440730"
   },
   {
     "id": "Mehni.Numbers",
     "name": "Numbers",
-    "folder": "1414302321"
+    "folder": "1414302321",
+    "version": "4836065549619080392"
   },
   {
     "id": "seohyeon.OptimizationMeats",
     "name": "Optimization: Meats - C# Edition",
-    "folder": "2542931556"
+    "folder": "2542931556",
+    "version": "8277639083596963065"
   },
   {
     "id": "DarthSergeant.NurseJobWardens",
     "name": "Nurse Job - Prisoners",
-    "folder": "3606988458"
+    "folder": "3606988458",
+    "version": "359371978302862326"
   },
   {
     "id": "KLAVY.OverWallCoolerAndVent",
     "name": "Over Wall Cooler and Vent",
-    "folder": "3764198254"
+    "folder": "3764198254",
+    "version": "5888979881936606865"
   },
   {
     "id": "Mlie.PawnNameVariety",
     "name": "Pawn Name Variety (Continued)",
-    "folder": "3548290568"
+    "folder": "3548290568",
+    "version": "17218113940411862"
   },
   {
     "id": "zal.personaldoors",
     "name": "Personal Doors (Continued)",
-    "folder": "3592669060"
+    "folder": "3592669060",
+    "version": "1683267054029262340"
   },
   {
     "id": "Fluffy.Pharmacist",
     "name": "Pharmacist: Represcribed",
-    "folder": "3527418098"
+    "folder": "3527418098",
+    "version": "8664419297563310843"
   },
   {
     "id": "Keksa.Pharmacist.Icon",
     "name": "Pharmacist Icon",
-    "folder": "3593612390"
+    "folder": "3593612390",
+    "version": "825085711768197736"
   },
   {
     "id": "Mehni.PickUpAndHaul",
     "name": "Pick Up And Haul",
-    "folder": "1279012058"
+    "folder": "1279012058",
+    "version": "8415086779356677541"
   },
   {
     "id": "seekiworksmod.no10",
     "name": "Prioritize Meals over Preserved Foods",
-    "folder": "2899127245"
+    "folder": "2899127245",
+    "version": "8249577651607753531"
   },
   {
     "id": "tk421storm.PriorityTreatmentRessurected",
     "name": "Priority Treatment Ressurected",
-    "folder": "3009738919"
+    "folder": "3009738919",
+    "version": "4821611436958718716"
   },
   {
     "id": "Mlie.ProstheticNoMissingBodyParts",
     "name": "Prosthetic No Missing Body Parts (Continued)",
-    "folder": "2739055353"
+    "folder": "2739055353",
+    "version": "1725904318291260035"
   },
   {
     "id": "DawnsGlow.qualcolor",
     "name": "Quality Colors (Continued)",
-    "folder": "3513846773"
+    "folder": "3513846773",
+    "version": "3709508317908650919"
   },
   {
     "id": "sdknm2.QualityOfBuilding",
     "name": "Quality Of Building",
-    "folder": "2101676323"
+    "folder": "2101676323",
+    "version": "8800815532858507562"
   },
   {
     "id": "hatti.qualitybuilder",
     "name": "QualityBuilder Unofficial 1.6",
-    "folder": "3512466087"
+    "folder": "3512466087",
+    "version": "3503433164910148992"
   },
   {
     "id": "brrainz.rangefinder",
     "name": "Range Finder",
-    "folder": "1332119637"
+    "folder": "1332119637",
+    "version": "7593966403947250936"
   },
   {
     "id": "Mlie.RelevantStatsInDescription",
     "name": "Relevant Stats In Description",
-    "folder": "2692669482"
+    "folder": "2692669482",
+    "version": "5630685467782078141"
   },
   {
     "id": "Jaxe.RimHUD",
     "name": "RimHUD",
-    "folder": "1508850027"
+    "folder": "1508850027",
+    "version": "1457600625123129311"
   },
   {
     "id": "TheLordDrake.RoomFood",
     "name": "Room Food",
-    "folder": "3530729319"
+    "folder": "3530729319",
+    "version": "1263707482550672757"
   },
   {
     "id": "crtdgd.RoomQualityColors",
     "name": "Room Quality Colors",
-    "folder": "3407965871"
+    "folder": "3407965871",
+    "version": "320771246992141119"
   },
   {
     "id": "bellodhr.SeamlessDoors",
     "name": "Seamless Doors",
-    "folder": "3694533072"
+    "folder": "3694533072",
+    "version": "1540016435229004631"
   },
   {
     "id": "MemeGoddess.SearchAndDestroy",
     "name": "Search and Destroy (Continued)",
-    "folder": "3232242247"
+    "folder": "3232242247",
+    "version": "5316962328437943415"
   },
   {
     "id": "sicefe.senseofdepth",
     "name": "Sense Of Depth For Tall Buildings",
-    "folder": "3246956515"
+    "folder": "3246956515",
+    "version": "7891498733976580474"
   },
   {
     "id": "sensiblebedownership.1trickPwnyta",
     "name": "Sensible Bed Ownership",
-    "folder": "3328702448"
+    "folder": "3328702448",
+    "version": "3382071059366544841"
   },
   {
     "id": "nmeijer.settlementinventory",
     "name": "Settlement Inventory",
-    "folder": "2083067219"
+    "folder": "2083067219",
+    "version": "7627454862317746706"
   },
   {
     "id": "BP.ShowBuildableMaterialCount",
     "name": "Show Buildable Material Count",
-    "folder": "3245101540"
+    "folder": "3245101540",
+    "version": "2124892337298185643"
   },
   {
     "id": "Spacemoth.ShowKnownTechprints",
     "name": "Show Known Techprints",
-    "folder": "2920370783"
+    "folder": "2920370783",
+    "version": "5333191516111175391"
   },
   {
     "id": "Mlie.ShowMeYourHands",
     "name": "Show Me Your Hands",
-    "folder": "2475965842"
+    "folder": "2475965842",
+    "version": "7717233389567164762"
   },
   {
     "id": "kathanon.ShowWeaponTallies",
     "name": "Show Weapon Tallies",
-    "folder": "2901520677"
+    "folder": "2901520677",
+    "version": "6819917883157389556"
   },
   {
     "id": "SunshineyDays.SimpleBlinkingAnimation",
     "name": "Simple Blinking Animation",
-    "folder": "3529626689"
+    "folder": "3529626689",
+    "version": "2803313338104820528"
   },
   {
     "id": "ray1203.SimpleCameraSetting",
     "name": "SimpleCameraSetting",
-    "folder": "3232415388"
+    "folder": "3232415388",
+    "version": "8916145586152685040"
   },
   {
     "id": "Shilica.SmallerPlanet",
     "name": "Smaller Planet",
-    "folder": "3530924236"
+    "folder": "3530924236",
+    "version": "1491431846421156264"
   },
   {
     "id": "sarg.smartspeed",
     "name": "Smart Speed",
-    "folder": "1504723424"
+    "folder": "1504723424",
+    "version": "1986418115395304183"
   },
   {
     "id": "Mlie.SmarterDeconstructionAndMining",
     "name": "Smarter Deconstruction and Mining (Continued)",
-    "folder": "3261302741"
+    "folder": "3261302741",
+    "version": "7529040271651329797"
   },
   {
     "id": "Krelinos.SocialEXPFromTrade",
     "name": "Social Experience from Trade",
-    "folder": "3400608063"
+    "folder": "3400608063",
+    "version": "4249958073477073537"
   },
   {
     "id": "Wemd.SoilContrast",
     "name": "Soil Contrast",
-    "folder": "1561838700"
+    "folder": "1561838700",
+    "version": "8585931835610573810"
   },
   {
     "id": "Defi.StabilizeBleeding",
     "name": "Stabilize Bleeding",
-    "folder": "3521178066"
+    "folder": "3521178066",
+    "version": "5439178459542839954"
   },
   {
     "id": "Scherub.StonecuttingExtended",
     "name": "Stonecutting Extended",
-    "folder": "2571676542"
+    "folder": "2571676542",
+    "version": "8512589331438192605"
   },
   {
     "id": "cyanobot.TalkingIsntEverything",
     "name": "Talking Isn't Everything",
-    "folder": "3265662295"
+    "folder": "3265662295",
+    "version": "7355961097052052044"
   },
   {
     "id": "archie.turrettargetpatch",
     "name": "Turrets Shoot Hunting Predators",
-    "folder": "3221646589"
+    "folder": "3221646589",
+    "version": "3007849595327732160"
   },
   {
     "id": "marvinkosh.ughyougotme",
     "name": "Ugh You Got Me",
-    "folder": "1542424705"
+    "folder": "1542424705",
+    "version": "3456823959807818390"
   },
   {
     "id": "uglytogether.leeh",
     "name": "Ugly Together",
-    "folder": "2884233923"
+    "folder": "2884233923",
+    "version": "864453537595042968"
   },
   {
     "id": "Fuu.UsefulTerror",
     "name": "Useful Terror",
-    "folder": "2636462610"
+    "folder": "2636462610",
+    "version": "89490974591929387"
   },
   {
     "id": "visibleraidpoints.1trickPwnyta",
     "name": "Visible Raid Points",
-    "folder": "2562730174"
+    "folder": "2562730174",
+    "version": "2642499388722499882"
   },
   {
     "id": "visiblewealth.1trickPwnyta",
     "name": "Visible Wealth",
-    "folder": "3461137081"
+    "folder": "3461137081",
+    "version": "6843770658748606296"
   },
   {
     "id": "bodlosh.WeaponStats",
     "name": "WeaponStats",
-    "folder": "974066449"
+    "folder": "974066449",
+    "version": "8253448530726254322"
   },
   {
     "id": "co.uk.epicguru.whatsthatmod",
     "name": "What's That Mod",
-    "folder": "2258431182"
+    "folder": "2258431182",
+    "version": "5577531487364439541"
   },
   {
     "id": "Tixiv.WhoShotMyLegOff",
     "name": "Who shot my leg off?",
-    "folder": "3491552121"
+    "folder": "3491552121",
+    "version": "5458433931295029467"
   },
   {
     "id": "winggar.meaningfulparties",
     "name": "Wing's Meaningful Parties",
-    "folder": "3504909699"
+    "folder": "3504909699",
+    "version": "2061750662160249899"
   },
   {
     "id": "seohyeon.yart",
     "name": "Yet Another Research Tree (YART)",
-    "folder": "3745434121"
+    "folder": "3745434121",
+    "version": "6416234538793317835"
   },
   {
     "id": "ai.improved.icons",
     "name": "Architect Icons: Improved",
-    "folder": "2879451234"
+    "folder": "2879451234",
+    "version": "5600819638111660310"
   },
   {
     "id": "keyz182.KeyzAllowUtilities",
     "name": "Keyz' Allow Utilities",
-    "folder": "3524716849"
+    "folder": "3524716849",
+    "version": "2306405673133280769"
   },
   {
     "id": "versus.local.vtetextures",
     "name": "Vanilla Textures Expanded (without framework)",
-    "folder": "versus.local.vtetextures"
+    "folder": "versus.local.vtetextures",
+    "version": "1161605181022819368"
   },
   {
     "id": "ferny.BetterArchitect",
     "name": "Better Architect Menu",
-    "folder": "3563882422"
+    "folder": "3563882422",
+    "version": "4801261157015807535"
   },
   {
     "id": "ferny.consistenttext",
     "name": "Consistent Text",
-    "folder": "3578462306"
+    "folder": "3578462306",
+    "version": "7360713885733236837"
   },
   {
     "id": "dhultgren.smarterconstruction",
     "name": "Smarter Construction",
-    "folder": "2202185773"
+    "folder": "2202185773",
+    "version": "3355610644864053477"
   }
 ]
