@@ -53,7 +53,7 @@ public class RitualSession : SemiPersistentSession, ITickingSession
                 job.bestower == data.organizer && Present(job.target) && job.target.Faction == owner &&
                 job.targetSpot.ToTargetInfo(map) == data.target;
 
-        return data.ritual?.behavior != null && (data.ritual.ideo == null ||
+        return data.ritual?.behavior != null && Factions.ColonyIdeology.Allowed(data.ritual, owner) && (data.ritual.ideo == null ||
             data.ritual.ideo.PreceptsListForReading.Contains(data.ritual));
     }
 
@@ -137,6 +137,10 @@ public class RitualSession : SemiPersistentSession, ITickingSession
             foreach (var pawn in old.AssignedPawns(role))
             {
                 if (!Present(pawn) || !current.AllCandidatePawns.Contains(pawn)) return null;
+                if (role is RitualRoleConvertee && Factions.PlayerRelations.Active &&
+                    (Factions.PlayerRelations.Player(Factions.IdeologyEquipment.Host(pawn)) &&
+                     Factions.IdeologyEquipment.Host(pawn) != owner ||
+                     !Factions.IdeologyEquipment.CanConvert(old.FirstAssignedPawn("moralist"), pawn))) return null;
                 if (old.Forced(pawn))
                 {
                     if (current.PawnNotAssignableReason(pawn, role) != null) return null;
@@ -145,7 +149,7 @@ public class RitualSession : SemiPersistentSession, ITickingSession
             }
         foreach (var pawn in old.SpectatorsForReading)
             if (!Present(pawn) || !current.AllCandidatePawns.Contains(pawn) || !current.TryAssignSpectate(pawn)) return null;
-        if (old.RoleChangeSelection is { } selection && (!selection.active ||
+        if (old.RoleChangeSelection is { } selection && (!selection.active || !Factions.ColonyIdeology.Allowed(selection, owner) ||
             !old.Participants.Any(pawn => old.RoleForPawn(pawn) is RitualRoleIdeoRoleChanger &&
                 selection.RequirementsMet(pawn)))) return null;
         current.SetRoleChangeSelection(old.RoleChangeSelection);

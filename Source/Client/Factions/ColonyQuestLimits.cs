@@ -28,6 +28,8 @@ internal static class ColonyQuestLimits
         yield return AccessTools.Method(typeof(QuestNode_QuestUnique), nameof(QuestNode.TestRunInt));
         yield return AccessTools.Method(typeof(QuestNode_GetFaction), nameof(QuestNode_GetFaction.IsGoodFaction));
         yield return AccessTools.Method(typeof(QuestNode_Root_Gravship_Wreckage), nameof(QuestNode.TestRunInt));
+        yield return AccessTools.Method(typeof(RitualAttachableOutcomeEffectWorker_DiscoverAncientComplex),
+            nameof(RitualAttachableOutcomeEffectWorker_DiscoverAncientComplex.CanApplyNow));
         yield return AccessTools.Method(typeof(NaturalRandomQuestChooser), nameof(NaturalRandomQuestChooser.GetNaturalRandomSelectionWeight));
     }
 
@@ -132,7 +134,7 @@ internal static class ColonyQuestLimits
         {
             var props = comp.Props;
             int now = Find.TickManager.TicksGame;
-            if (Age(now) / 1000 < props.fireAfterDaysPassed * 60) return false;
+            if (Age(now) / 1000 < props.fireAfterDaysPassed * 60 || SharedIntroQuests.Taken(quest)) return false;
             foreach (var existing in Find.QuestManager.QuestsListForReading)
                 if (Blocks(existing, quest, now, Find.Storyteller.storytellerComps) && Mine(existing)) return false;
 

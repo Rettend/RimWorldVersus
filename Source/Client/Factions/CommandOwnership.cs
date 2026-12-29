@@ -94,6 +94,8 @@ static class CommandOwnership
     {
         if (!PlayerRelations.Active) return true;
         var actor = TickPatch.currentExecutingCmdFaction;
+        if (method.DeclaringType == typeof(IdeoDevelopmentUtility) && method.Name == nameof(IdeoDevelopmentUtility.ApplyChangesToIdeo))
+            return args is [Ideo live, Ideo draft] && IdeoOwnership.CanApply(live, draft, actor);
         foreach (var arg in args)
             if (arg is Thing item && NeutralItems.Owner(item, actor) != null ||
                 arg is LocalTargetInfo local && NeutralItems.Owner(local.Thing, actor) != null ||
@@ -115,7 +117,9 @@ static class CommandOwnership
                    CommandTarget.Allowed(participant, actor);
         if (firstArgumentTargets.Contains(method.DeclaringType) || method.DeclaringType == typeof(MapPortalSession) && method.IsStatic)
             return args.Length > 0 && CommandTarget.Allowed(args[0], actor);
-        if (method.IsStatic && args is [Patches.StylingData style, ..]) return CommandTarget.Allowed(style.pawn, actor);
+        if (method.IsStatic && args is [Patches.StylingData style, ..])
+            return CommandTarget.Allowed(style.pawn, actor) && CommandTarget.Allowed(style.stylingStation, actor) &&
+                (style.apparelColors == null || style.apparelColors.Keys.All(a => a?.Wearer == style.pawn));
         if (method.IsStatic && args is [Verse.AI.Pawn_JobTracker jobs, ..]) return CommandTarget.Allowed(jobs, actor);
         if (method.DeclaringType == typeof(CaravanFormingUtility))
             return args.All(arg => CommandTarget.Allowed(arg, actor));

@@ -247,7 +247,9 @@ namespace Multiplayer.Client
                 .TransformTarget(Serializer.SimpleReader(() => Find.Storyteller.difficulty));
 
             SyncMethod.Register(typeof(IdeoDevelopmentUtility), nameof(IdeoDevelopmentUtility.ApplyChangesToIdeo))
-                .ExposeParameter(1);
+                .ExposeParameter(1)
+                .CancelIfAnyArgNull()
+                .SetPreInvoke((_, args) => Factions.IdeoOwnership.Prepare((Ideo)args[0], (Ideo)args[1]));
 
             // A lot of dev mode gizmos
             SyncMethod.Register(typeof(CompPawnSpawnOnWakeup), nameof(CompPawnSpawnOnWakeup.Spawn)).SetDebugOnly();
@@ -730,8 +732,9 @@ namespace Multiplayer.Client
                     if (precept.ID < 0)
                         precept.ID = Find.UniqueIDsManager.GetNextPreceptID();
 
-                ideo.development.ideo = ideo;
+                if (ideo.development != null) ideo.development.ideo = ideo;
                 ideo.style.ideo = ideo;
+                Factions.IdeoOwnership.Rebind(ideo);
             }
         }
 

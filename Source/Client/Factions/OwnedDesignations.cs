@@ -13,7 +13,7 @@ static class OwnedDesignations
     internal static readonly Type[] Designators =
     [
         typeof(Designator_EjectFuel), typeof(Designator_Open), typeof(Designator_Uninstall),
-        typeof(Designator_Strip), typeof(Designator_ExtractSkull), typeof(Designator_ExtractTree),
+        typeof(Designator_Strip), typeof(Designator_ExtractSkull), typeof(Designator_ExtractTree), typeof(Designator_PlantsCut),
         typeof(Designator_Haul), typeof(Designator_FillIn), typeof(Designator_PaintBuilding),
         typeof(Designator_RemovePaint), typeof(Designator_ReleaseAnimalToWild), typeof(Designator_Slaughter),
         typeof(Designator_Hunt), typeof(Designator_Tame), typeof(Designator_Adopt)

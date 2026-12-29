@@ -171,7 +171,7 @@ namespace Multiplayer.Client
                 (ByteReader data) => {
                     var ritual = ReadSync<Precept_Ritual>(data);
                     var id = data.ReadInt32();
-                    return ritual?.activeObligations.FirstOrDefault(r => r.ID == id);
+                    return ritual?.activeObligations?.FirstOrDefault(r => r.ID == id);
                 },
                 true
             },
@@ -196,9 +196,8 @@ namespace Multiplayer.Client
                 },
                 (ByteReader data) => {
                     var assignments = (MpRitualAssignments)ReadSync<RitualRoleAssignments>(data);
-                    if (assignments == null) return null;
-
-                    var ritual = ReadSync<Precept_Ritual>(data); // todo handle ritual becoming null?
+                    var ritual = ReadSync<Precept_Ritual>(data);
+                    if (assignments?.session?.data == null || assignments.session.data.ritual != ritual) return null;
                     return new PawnRitualRoleSelectionWidget(assignments, ritual, assignments.session.data.target, assignments.session.data.outcome);
                 }
             },
@@ -210,9 +209,8 @@ namespace Multiplayer.Client
                 },
                 (ByteReader data) => {
                     var assignment = (MpRitualAssignments)ReadSync<RitualRoleAssignments>(data);
-                    if (assignment == null) return null;
-
-                    var ritual = ReadSync<Precept_Ritual>(data); // todo handle ritual becoming null?
+                    var ritual = ReadSync<Precept_Ritual>(data);
+                    if (assignment?.session?.data == null || assignment.session.data.ritual != ritual) return null;
                     return new Dialog_BeginRitual(assignment, ritual, assignment.ritualTarget, assignment.session.data.outcome);
                 }
             },

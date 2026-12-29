@@ -487,20 +487,24 @@ static class RecacheColonistBelieverCountPatch
         foreach (var inst in insts)
         {
             if (inst.operand as MethodInfo == allColonists)
+            {
+                yield return new CodeInstruction(OpCodes.Ldarg_0);
                 inst.operand = AccessTools.Method(typeof(RecacheColonistBelieverCountPatch), nameof(ColonistsAllPlayerFactions));
+            }
             yield return inst;
         }
     }
 
     private static List<Pawn> colonistsAllFactions = new();
 
-    private static List<Pawn> ColonistsAllPlayerFactions()
+    private static List<Pawn> ColonistsAllPlayerFactions(Ideo ideo)
     {
+        var owner = ColonyIdeology.Owner(ideo);
         colonistsAllFactions.Clear();
 
         foreach (var p in PawnsFinder.AllMapsCaravansAndTravellingTransporters_Alive)
         {
-            if (IsColonistAnyFaction(p) && p.HostFaction == null && !p.InCryptosleep)
+            if ((owner == null || p.Faction == owner) && IsColonistAnyFaction(p) && p.HostFaction == null && !p.InCryptosleep)
                 colonistsAllFactions.Add(p);
         }
 

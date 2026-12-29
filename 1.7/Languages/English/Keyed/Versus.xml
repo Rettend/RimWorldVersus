@@ -84,5 +84,6 @@
   <MpPingAttack>Attack</MpPingAttack>
   <MpPingTrade>Trade</MpPingTrade>
   <MpPingTile>Tile {0}</MpPingTile>
+  <MpVersusEquipmentOtherColony>This belongs to another colony.</MpVersusEquipmentOtherColony>
   <MpVersusChooseKit>Choose your kit</MpVersusChooseKit>
 </LanguageData>

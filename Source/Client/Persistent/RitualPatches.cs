@@ -66,7 +66,7 @@ namespace Multiplayer.Client.Persistent
                     ? bestowal.target.Faction
                     : actor ?? tempDialog.organizer?.Faction ?? Faction.OfPlayer;
                 if (Factions.PlayerRelations.Active && (!Factions.PlayerRelations.Player(owner) ||
-                    actor != null && actor != owner)) return false;
+                    actor != null && actor != owner || !Factions.ColonyIdeology.Allowed(tempDialog.ritual, owner))) return false;
 
                 tempDialog.PostOpen(); // Completes initialization
 
