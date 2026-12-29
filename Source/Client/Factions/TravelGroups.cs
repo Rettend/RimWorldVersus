@@ -34,16 +34,27 @@ public sealed class TravelGroups(World world) : WorldComponent(world)
         Scribe_Collections.Look(ref groups, "versusTravelGroups", LookMode.Deep);
         groups ??= [];
         if (Scribe.mode != LoadSaveMode.PostLoadInit) return;
-        foreach (var group in groups) group.Members.RemoveAll(c => c == null);
-        groups.RemoveAll(g => g.Members.Count < 2);
+        var restored = new HashSet<Caravan>();
         foreach (var group in groups)
+        {
+            group.Members.RemoveAll(c => c == null || !restored.Add(c));
+            if (group.Members.Count < 2)
+            {
+                restored.ExceptWith(group.Members);
+                continue;
+            }
             foreach (var member in group.Members)
+            {
+                membership.Remove(member);
                 membership.Add(member, group);
+            }
+        }
+        groups.RemoveAll(g => g.Members.Count < 2);
     }
 
     internal static bool CanFollow(Caravan caravan, Caravan target) =>
         caravan is { Spawned: true, Shuttle: null } && target is { Spawned: true, Shuttle: null } &&
-        PlayerRelations.Allied(caravan.Faction, target.Faction) &&
+        target.pather.ArrivalAction is not JoinCaravan && PlayerRelations.Allied(caravan.Faction, target.Faction) &&
         (Of(target) is not { } group || !group.Members.Contains(caravan) &&
             group.Members.All(c => c.Faction == caravan.Faction || PlayerRelations.Allied(caravan.Faction, c.Faction)));
 
@@ -56,7 +67,7 @@ public sealed class TravelGroups(World world) : WorldComponent(world)
 
     internal static void Approach(Caravan caravan, Caravan target)
     {
-        if (!CanFollow(caravan, target)) return;
+        if (Of(caravan) != null || !CanFollow(caravan, target)) return;
         if (caravan.Tile != target.Tile)
         {
             caravan.pather.StartPath(target.Tile, new JoinCaravan { target = target });
@@ -96,9 +107,10 @@ public sealed class TravelGroups(World world) : WorldComponent(world)
         if (!PlayerRelations.Active) return;
         foreach (var caravan in Find.WorldObjects.Caravans)
         {
-            if (caravan.Faction?.loadID != factionId) continue;
-            if (caravan.pather.ArrivalAction is JoinCaravan) caravan.pather.StopDead();
-            Leave(caravan);
+            bool leaving = caravan.Faction?.loadID == factionId;
+            if (caravan.pather.ArrivalAction is JoinCaravan join && (leaving || join.target?.Faction?.loadID == factionId))
+                caravan.pather.StopDead();
+            if (leaving) Leave(caravan);
         }
     }
 
