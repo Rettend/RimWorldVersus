@@ -7,7 +7,7 @@
     <order>10</order>
     <focus>Food &amp; textiles</focus>
     <quote>The landlord died three centuries ago. His orbital collection system still expects half the harvest.</quote>
-    <opening>Plant devilstrand on the first good growing day. The field hand gives +160% Plant Work Speed but costs 8% Moving. Keep the grower nearby. Foam spray fights fires.</opening>
+    <opening>Plant devilstrand on the first good growing day. The field hand gives +160% Plant Work Speed but costs 8% Moving. Keep the grower near the fields. Foam spray fights fires.</opening>
     <weaknessShort>One devilstrand grower</weaknessShort>
     <signatureItem>FieldHand</signatureItem>
     <signature>Field hand implant</signature>
@@ -474,7 +474,7 @@
     <order>30</order>
     <focus>Mining &amp; industry</focus>
     <quote>The salvage contract paid by the tonne. Nobody thought to ask whether the machine was dead.</quote>
-    <opening>The cell gives 400 W without fuel. Damage can trigger a large explosion. Keep it well away from the workshop. Bring EMP grenades to the mechlink fight.</opening>
+    <opening>The power cell gives 400 W without fuel. Damage can trigger a large explosion. Keep it well away from the workshop. Bring EMP grenades to the mechlink fight.</opening>
     <weaknessShort>No cooling research</weaknessShort>
     <signatureItem>UnstablePowerCell</signatureItem>
     <signature>Unstable power cell</signature>
