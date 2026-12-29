@@ -45,12 +45,29 @@ public sealed class PlayerRelations(World world) : WorldComponent(world)
             RemoveEliminated();
     }
 
+    internal System.Action Snapshot()
+    {
+        var restoreOffers = offers.Snapshot();
+        var eliminated = Multiplayer.WorldComp.eliminatedOwners.ToList();
+        return () =>
+        {
+            Multiplayer.WorldComp.eliminatedOwners = eliminated;
+            restoreOffers();
+        };
+    }
+
     void RemoveEliminated(AllianceGroups arrival = null)
     {
         AllianceGroups groups = arrival;
-        foreach (var f in Players.Where(f => !Participating(f)))
+        var eliminated = Multiplayer.WorldComp.eliminatedOwners;
+        foreach (var f in Players)
         {
-            var eliminated = Multiplayer.WorldComp.eliminatedOwners;
+            if (Participating(f))
+            {
+                if (eliminated.Contains(f.loadID) && !ColonyOwnership.Instance.Retired(f.loadID))
+                    eliminated.Remove(f.loadID);
+                continue;
+            }
             if (!eliminated.Contains(f.loadID)) eliminated.Add(f.loadID);
             offers.Retire(f.loadID);
             if (Players.Any(other => other != f && f.RelationKindWith(other) != FactionRelationKind.Neutral))

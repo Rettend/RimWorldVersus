@@ -280,6 +280,37 @@ internal static class BuildingChecks
                             Removed(drag ? "Drag" : "Reverse designator");
                         }
                     }
+                    if (name == "RemoveFoundation")
+                    {
+                        var terrain = New(G("TerrainDef"));
+                        var gridLayers = New(G("TerrainGrid"));
+                        foreach (var layer in new[] { "topGrid", "underGrid", "foundationGrid" })
+                        {
+                            var array = Array.CreateInstance(G("TerrainDef"), 1);
+                            array.SetValue(terrain, 0);
+                            Set(gridLayers, layer, array);
+                        }
+                        Set(map, "terrainGrid", gridLayers);
+                        var ledger = Activator.CreateInstance(Client("Factions.TerrainOwnership"));
+                        Set(comp, "terrainOwnership", ledger);
+                        void Own(string layer, int id) => AccessTools.Method(ledger.GetType(), "Set").Invoke(ledger,
+                            [0, Enum.Parse(Client("Factions.TerrainLayer"), layer), terrain, id]);
+                        foreach (var (top, foundation) in new[] { (2, 1), (1, 2), (1, 1) })
+                        {
+                            Own("Top", top);
+                            Own("Foundation", foundation);
+                            Add(local);
+                            bool lost = top == 2 || foundation == 2;
+                            var work = Client("Factions.BuildingWork");
+                            if ((bool)AccessTools.Method(work, "FormerFloor").Invoke(null, [map, cell, def, owner]) != lost)
+                                throw new Exception("Priority work ignored a foundation removal layer");
+                            AccessTools.Method(work, "Separate").Invoke(null, [map, actor, owner]);
+                            if ((Find(local) == null) != lost)
+                                throw new Exception("Separation mishandled layered foundation removal");
+                        }
+                        Set(comp, "terrainOwnership", null);
+                        Set(map, "terrainGrid", null);
+                    }
                     if (name is "Open" or "Flick")
                     {
                         Add(local);
@@ -365,10 +396,18 @@ internal static class BuildingChecks
                         queue.Add(Target(0));
                         Set(job, "targetA", AccessTools.PropertyGetter(G("LocalTargetInfo"), "Invalid").Invoke(null, []));
                         Set(job, "targetQueueA", queue);
-                        Set(job, "countQueue", new List<int> { 2 });
+                        var counts = new List<int>();
+                        Set(job, "countQueue", counts);
+                        Set(job, "count", 2);
+                        if ((bool)AccessTools.Method(Client("AlliedJobs"), "Allowed").Invoke(null, [map, actor, job]) != shared ||
+                            queue.Count != 2 || !queue.Contains(Target(1)) || counts.Count != 0 ||
+                            (int)AccessTools.Field(job.GetType(), "count").GetValue(job) != 2)
+                            throw new Exception($"Lost target or dye during {name} interruption: {kind}");
+                        counts.Add(2);
                         object[] args = [pawn, Cell(0), job];
                         AccessTools.Method(Client("BuildingWork+PaintJobs"), "Postfix").Invoke(null, args);
-                        if (args[2] == null || queue.Count != (shared ? 2 : 1) || !queue.Contains(Target(0)))
+                        if (args[2] == null || queue.Count != (shared ? 2 : 1) || !queue.Contains(Target(0)) ||
+                            name == "PaintFloor" && counts[0] != queue.Count)
                             throw new Exception($"Wrong {kind} neighbors for {name}");
                     }
                 }

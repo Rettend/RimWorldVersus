@@ -31,6 +31,7 @@ static class OpponentBlueprints
 
         var source = designator.MiniToInstallOrBuildingToReinstall;
         return source != null && (Factions.ColonyGravEngine.Foreign(source) ||
+            source is MinifiedThing && !Factions.AlliedJobs.CanInstall(Faction.OfPlayer, Factions.ItemOwnership.Get(source)) ||
             source is Building && Factions.ColonyProperty.BuildingProtected(source, Faction.OfPlayer) ||
             IsReadOnlyForCurrentFaction(InstallBlueprintUtility.ExistingBlueprintFor(source)));
     }

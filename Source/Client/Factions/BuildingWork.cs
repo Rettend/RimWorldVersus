@@ -37,13 +37,17 @@ static class BuildingWork
             data.designationManager.DesignationAt(cell, def)?.designationManager == data.designationManager;
     }
 
+    internal static bool FormerFloor(Map map, IntVec3 cell, DesignationDef order, Faction former) =>
+        FloorOrder(order) && (ColonyProperty.FloorOwner(map, cell, false) == former.loadID ||
+            order == DesignationDefOf.RemoveFoundation && ColonyProperty.FloorOwner(map, cell, true) == former.loadID);
+
     internal static void Separate(Map map, Faction actor, Faction former)
     {
         foreach (var order in map.designationManager.AllDesignations.ToList())
         {
             if (BuildingOrder(order.def) && (order.def != DesignationDefOf.Open || order.target.Thing is Building) &&
                 order.target.Thing?.GetInnerIfMinified()?.Faction == former ||
-                FloorOrder(order.def) && ColonyProperty.FloorOwner(map, order.target.Cell, order.def == DesignationDefOf.RemoveFoundation) == former.loadID)
+                FormerFloor(map, order.target.Cell, order.def, former))
                 order.Delete();
         }
         foreach (var plan in map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint)
@@ -57,7 +61,7 @@ static class BuildingWork
         var def = job.def;
         if (job.targetC.Thing is Blueprint or Frame && !AlliedJobs.CanUse(actor, job.targetC.Thing.Faction)) return false;
         if (def == JobDefOf.HaulToContainer && job.targetB.Thing is Blueprint_Install install)
-            return install.Spawned && AlliedJobs.CanUse(actor, AlliedConstruction.InstallOwner(install));
+            return install.Spawned && AlliedJobs.CanInstall(actor, AlliedConstruction.InstallOwner(install));
         if (def == JobDefOf.Open)
             return job.targetA.Thing is not Building building || AlliedJobs.CanUse(actor, building.Faction);
         if (def == JobDefOf.Repair || def == JobDefOf.FixBrokenDownBuilding || def == JobDefOf.FinishFrame ||
@@ -72,12 +76,8 @@ static class BuildingWork
         bool Lost(LocalTargetInfo spot) => buildings ? !AlliedJobs.CanUse(actor, spot.Thing?.Faction) :
             spot.IsValid && ProtectedFloor(map, spot.Cell, def == JobDefOf.RemoveFoundation, actor);
 
-        if (Lost(job.targetA)) return false;
-        if (job.targetQueueA is not { Count: > 0 } queue) return true;
-        int removed = queue.RemoveAll(Lost);
-        if (removed > 0 && (def == JobDefOf.PaintBuilding || def == JobDefOf.PaintFloor) && job.countQueue is { Count: > 0 })
-            job.countQueue[0] = System.Math.Max(0, job.countQueue[0] - removed);
-        return queue.Count > 0 || job.targetA.IsValid;
+        // Started jobs already hold reservations. Reject the whole job so EndCurrentJob releases them.
+        return !Lost(job.targetA) && job.targetQueueA?.Exists(Lost) != true;
     }
 
     // The paint givers queue the requested target and then sort it together with nearby targets.
@@ -113,8 +113,20 @@ static class BuildingWork
         static void Postfix(Pawn pawn, object __1, ref Job __result)
         {
             if (__result == null || !PlayerRelations.Active || !PlayerRelations.Player(pawn.Faction)) return;
-            if (__1 is Thing building && !AlliedJobs.CanUse(pawn.Faction, building.Faction) ||
-                !Allowed(pawn.Map, pawn.Faction, __result)) __result = null;
+            var actor = pawn.Faction;
+            var map = pawn.Map;
+            bool Lost(LocalTargetInfo spot) => spot.HasThing ? !AlliedJobs.CanUse(actor, spot.Thing.Faction) :
+                ProtectedFloor(map, spot.Cell, false, actor);
+            if (__1 is Thing building && !AlliedJobs.CanUse(actor, building.Faction))
+            {
+                __result = null;
+                return;
+            }
+            if (__result.targetQueueA is not { Count: > 0 } queue) return;
+            int removed = queue.RemoveAll(Lost);
+            if (removed > 0 && (__result.def == JobDefOf.PaintBuilding || __result.def == JobDefOf.PaintFloor) &&
+                __result.countQueue is { Count: > 0 } counts)
+                counts[0] = System.Math.Max(0, counts[0] - removed);
         }
     }
 

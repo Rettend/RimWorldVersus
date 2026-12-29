@@ -24,17 +24,21 @@ internal static class NativeFloorWealth
         wealth = default;
     }
 
-    internal static MultiplayerMapComp MapComp(Map map)
+    internal static MultiplayerMapComp MapComp(Map map, bool terrainWrite = false)
     {
         if (Multiplayer.Client == null || Multiplayer.game?.gameComp?.multifaction != true || map == null)
             return null;
-        // The general MpComp extension uses a capturing LINQ predicate. These
-        // stores also maintain previously saved records with zero-value mods,
-        // so keep this lookup allocation-free.
-        var comps = Multiplayer.game.mapComps;
+        var game = Multiplayer.game;
+        var comps = game.mapComps;
+        // Only remember a slot. Always validate it against the current list, including after rollback.
+        if (terrainWrite && game.terrainWriteIndex < comps.Count && comps[game.terrainWriteIndex].map == map)
+            return comps[game.terrainWriteIndex];
         for (int i = 0; i < comps.Count; i++)
             if (comps[i].map == map)
+            {
+                if (terrainWrite) game.terrainWriteIndex = i;
                 return comps[i];
+            }
         return null;
     }
 
@@ -98,7 +102,7 @@ internal static class NativeFloorWealth
     {
         if ((!retainedOwnership && construction == null) || array is not TerrainDef[] terrains ||
             (array != grid.topGrid && array != grid.underGrid && array != grid.foundationGrid) ||
-            MapComp(grid.map) is not { } comp || construction == null && comp.terrainOwnership == null)
+            MapComp(grid.map, terrainWrite: true) is not { } comp || construction == null && comp.terrainOwnership == null)
         {
             array[index] = value;
             return;

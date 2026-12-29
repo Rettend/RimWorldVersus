@@ -199,6 +199,7 @@ namespace RimWorld
     }
     class Frame : Building { }
     class Building : Thing { }
+    sealed class MinifiedThing : Thing { }
     class Blueprint : Thing { public virtual IEnumerable<Gizmo> GetGizmos() => []; }
     sealed class Blueprint_Build : Blueprint { public void ChangeStyleOfAllSelected() { } }
     sealed class Designator_Cancel : Designator { }
@@ -326,6 +327,8 @@ namespace Multiplayer.Client.Util
 
 namespace Multiplayer.Client.Factions
 {
+    static class ItemOwnership { public static RimWorld.Faction Get(Verse.Thing item) => item.Faction; }
+    static class AlliedJobs { public static bool CanInstall(RimWorld.Faction actor, RimWorld.Faction owner) => owner == null || actor == owner; }
     static class BuildingAccess { public static bool Shared(Verse.Thing thing, RimWorld.Faction faction) => false; }
     static class ColonyProperty { public static bool BuildingProtected(Verse.Thing thing, RimWorld.Faction faction) => false; }
     static class ColonyGravEngine { public static bool Foreign(Verse.Thing source) => false; }

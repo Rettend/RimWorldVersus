@@ -291,10 +291,16 @@ internal static class SharedWorkChecks
                                 queue.Clear();
                                 queue.Add(Target(building));
                                 queue.Add(Target(localBuilding));
-                                Set(job, "countQueue", new List<int> { 2 });
-                                if (!(bool)accept.Invoke(null, [null, own, job]) || queue.Count != (status == "Ally" ? 2 : 1) ||
-                                    !queue.Contains(Target(localBuilding)) || name == "PaintBuilding" &&
-                                    ((List<int>)Field(job, "countQueue").GetValue(job))[0] != queue.Count)
+                                var counts = new List<int> { 2 };
+                                Set(job, "countQueue", counts);
+                                if ((bool)accept.Invoke(null, [null, own, job]) != (status == "Ally") ||
+                                    queue.Count != 2 || counts[0] != 2)
+                                    throw new Exception($"Validation changed a reserved {name} job: {status}");
+                                object[] created = [worker, localBuilding, job];
+                                Rule("BuildingWork+PaintJobs", "Postfix").Invoke(null, created);
+                                if (created[2] == null || !(bool)accept.Invoke(null, [null, own, job]) ||
+                                    queue.Count != (status == "Ally" ? 2 : 1) || !queue.Contains(Target(localBuilding)) ||
+                                    name == "PaintBuilding" && counts[0] != queue.Count)
                                     throw new Exception($"Wrong queued targets for {name}: {status}");
                                 Set(job, "targetA", Target(building));
                             }

@@ -1188,6 +1188,30 @@ internal static class FloorChecks
         using (scope) grid.SetTerrain(Cell(1), floor);
         Check(Owner(comp, 1, TerrainLayer.Top) == host.loadID && comp.terrainOwnership.Count == 1,
             "A zero-value floor belongs to its frame owner when an ally finishes it.");
+        var fresh = Map();
+        var maps = Mp.game.mapComps;
+        var slot = maps.IndexOf(fresh);
+        var freshGrid = fresh.map.terrainGrid;
+        NativeTerrainStores.StoreSetTerrain(freshGrid.topGrid, 1, soil, freshGrid);
+        Check(Mp.game.terrainWriteIndex == slot && fresh.terrainOwnership == null,
+            "Generation remembers the new map slot without creating a ledger.");
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 125000; ++i)
+            NativeTerrainStores.StoreSetTerrain(freshGrid.topGrid, 1, soil, freshGrid);
+        Check(GC.GetAllocatedBytesForCurrentThread() == allocated && fresh.terrainOwnership == null,
+            "Terrain writes on a second map stay allocation-free while the first has owners.");
+        var replacement = new MultiplayerMapComp(fresh.map);
+        maps[slot] = replacement;
+        Check(NativeFloorWealth.MapComp(fresh.map, terrainWrite: true) == replacement,
+            "Replacing a component at the same slot cannot return the old one.");
+        maps.RemoveAt(slot);
+        Check(NativeFloorWealth.MapComp(fresh.map, terrainWrite: true) == null,
+            "A rolled back map no longer resolves to its old component.");
+        maps.Insert(0, fresh);
+        Check(NativeFloorWealth.MapComp(fresh.map, terrainWrite: true) == fresh && Mp.game.terrainWriteIndex == 0,
+            "A moved component is found in its new slot.");
+        maps.RemoveAt(0);
+        maps.Add(fresh);
         comp.map.thingGrid = new ThingGrid(comp.map);
         foreach (var kind in new[] { FactionRelationKind.Ally, FactionRelationKind.Hostile, FactionRelationKind.Neutral })
         {
