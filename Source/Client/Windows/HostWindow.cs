@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Xml;
 using Multiplayer.Client.Factions;
 using Multiplayer.Client.Networking;
 using Multiplayer.Client.Util;
@@ -68,7 +69,8 @@ namespace Multiplayer.Client
             serverSettings.asyncTime = file?.asyncTime ?? Multiplayer.game?.gameComp.asyncTime ?? false;
             serverSettings.multifaction = file?.multifaction ?? Multiplayer.game?.gameComp.multifaction ?? false;
 
-            serverSettings.sharedFinds = file?.sharedFinds ?? Multiplayer.game?.gameComp.sharedFinds ??
+            serverSettings.sharedFinds = file is { replay: false } ? HasStartingKit(file) :
+                file?.sharedFinds ?? Multiplayer.game?.gameComp.sharedFinds ??
                 (Current.Game?.World != null && ColonyKits.Of(Faction.OfPlayerSilentFail) is { Open: false });
 
             if (serverSettings.asyncTime)
@@ -84,6 +86,22 @@ namespace Multiplayer.Client
             {
                 serverSettings.debugMode = true;
                 serverSettings.desyncTraces = true;
+            }
+        }
+
+        private static bool HasStartingKit(SaveFile save)
+        {
+            try
+            {
+                using var stream = save.file.OpenRead();
+                using var reader = XmlReader.Create(stream);
+                return KitRules.SavedKit(reader) is { Length: > 0 } name &&
+                    DefDatabase<ColonyKitDef>.GetNamedSilentFail(name) is { Open: false };
+            }
+            catch (Exception e) when (e is IOException or XmlException or UnauthorizedAccessException)
+            {
+                Log.Warning($"Could not read the starting kit from {save.displayName}: {e.Message}");
+                return false;
             }
         }
 
