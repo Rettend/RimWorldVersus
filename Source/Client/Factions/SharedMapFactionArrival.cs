@@ -336,6 +336,9 @@ public static class SharedMapFactionArrival
         {
             var pawn = pawns[i];
             pawn.SetFactionDirect(faction);
+            // The import placeholder was never a belief held by this founder.
+            if (kit != null && pawn.Ideo != faction.ideos.PrimaryIdeo && !pawn.DevelopmentalStage.Baby())
+                pawn.ideo.ideo = null;
             pawn.ideo.SetIdeo(faction.ideos.PrimaryIdeo);
             PawnComponentsUtility.AddAndRemoveDynamicComponents(pawn);
             pawn.outfits.CurrentApparelPolicy = Current.Game.outfitDatabase.DefaultOutfit();
