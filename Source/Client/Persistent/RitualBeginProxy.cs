@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using RimWorld;
 using UnityEngine;
@@ -48,8 +48,11 @@ public class RitualBeginProxy : Dialog_BeginRitual, ISwitchToMap
 
         soundClose = SoundDefOf.TabClose;
 
-        // This gets cancelled in the base constructor if called from ticking/cmd in DontClearDialogBeginRitualCache
-        // Note that: cachedRoles is a static field, cachedRoles is only used for UI drawing
+        RefreshRoles();
+    }
+
+    private void RefreshRoles()
+    {
         cachedRoles.Clear();
         if (ritual is { ideo: not null })
         {
@@ -76,6 +79,7 @@ public class RitualBeginProxy : Dialog_BeginRitual, ISwitchToMap
                 return;
             }
 
+            RefreshRoles();
             // Make space for the "Switch to map" button
             inRect.yMin += 20f;
 
