@@ -212,7 +212,7 @@ internal sealed class KitDetails(KitCard card)
                 Widgets.DrawBoxSolid(r, new Color(1, 1, 1, .06f));
                 Widgets.DrawBoxSolid(new Rect(r.x, r.y, r.width * skill.minLevel / 20, r.height), new Color(accent.r, accent.g, accent.b, .34f));
                 KitStyle.Label(new Rect(r.x + 5, r.y, r.width - 10, r.height), skill.skill.LabelCap, Color.white, TextAnchor.MiddleLeft);
-                KitStyle.Label(new Rect(r.x + 5, r.y, r.width - 10, r.height), skill.minLevel.ToString(), Color.white, TextAnchor.MiddleRight);
+                KitStyle.Label(new Rect(r.x + 5, r.y, r.width - 10, r.height), skill.minLevel + "+", Color.white, TextAnchor.MiddleRight);
                 TooltipHandler.TipRegion(r, skill.skill.description);
             });
         }
