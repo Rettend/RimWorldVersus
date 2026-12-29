@@ -84,6 +84,17 @@ You can change relations in **Factions**, which you open from the chat window, o
 
 Stored items go to whoever owns the storage. Other items stay with the colony that owns them. Shared work stops, and loading a caravan or transport pod is canceled if the supplies are no longer yours.
 
+## Travelling together
+
+Select your caravan, right-click an ally's caravan and choose **Travel with**. Your caravan catches up while the other one continues on its way. If you're already on the same tile, you can also use the button on your caravan.
+
+- The lead caravan chooses the route. Everyone moves at the slowest caravan's pace and waits if anyone needs to stop or rest.
+- Each caravan uses its own food and medicine first. If it runs out, it can use supplies from the others.
+- You can trade one at a time using goods and silver from the whole group. Purchases go to the caravan that made the trade. For a settlement's trade request, the colony with the quest makes the delivery and gets the reward.
+- The colony that meets another caravan answers for the group. If there's a trader, select your caravan to trade before the group moves on. An ambush brings everyone into the same battle.
+- When the lead caravan visits a site or attacks a settlement, everyone enters together. You control your own people and decide whether to fight. Reform separately, then choose **Travel with** again if you want to stay together.
+- Choose **Travel alone** to leave, or give a following caravan its own destination. Returning home, leaving the alliance or disconnecting also separates your caravan. If the leader leaves, the remaining caravans stop and the next in line leads.
+
 ## Raids and events
 
 - **Each colony has its own storyteller,** so your raids depend on your own wealth and colonists. The storyteller type and difficulty are the same for everyone.
