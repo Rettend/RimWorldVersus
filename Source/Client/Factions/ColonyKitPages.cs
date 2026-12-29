@@ -9,7 +9,7 @@ static class ColonyKitPages
 {
     static void Postfix(Scenario __instance, Page __result)
     {
-        if (!ColonyKits.Supported(__instance)) return;
+        if (!ColonyKits.Choosable(__instance)) return;
         var site = __result;
         while (site != null && site is not Page_SelectStartingSite) site = site.next;
         if (site?.next is not Page_ChooseIdeoPreset ideology || ideology.next is not Page_ConfigureStartingPawns pawns)

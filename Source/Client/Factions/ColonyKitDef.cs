@@ -51,6 +51,7 @@ public class KitAnimal
     public PawnKindDef kind;
     public Gender gender;
     public bool newborn;
+    public float age = 4f;
 }
 
 public class KitIdeology

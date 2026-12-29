@@ -141,6 +141,8 @@ static class SharedMapFactionPages
 
         SharedMapKitPage picker = null;
         if (ColonyKits.Supported(Find.Scenario))
+            init.kit = ColonyKits.All.First(k => k.Open);
+        if (ColonyKits.Choosable(Find.Scenario))
         {
             picker = new SharedMapKitPage
             {

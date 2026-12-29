@@ -22,6 +22,9 @@ public static partial class ColonyKits
 {
     internal static bool Supported(Scenario scenario) => scenario.AllParts.Any(p => p is ScenPart_ColonyKit);
 
+    // The seven kits need every expansion they use, so there may be nothing to choose from.
+    internal static bool Choosable(Scenario scenario) => Supported(scenario) && All.Any(k => !k.Open);
+
     public static ColonyKitDef Of(Faction faction) =>
         faction != null && Find.World.GetComponent<ColonyKitHistory>().kits.TryGetValue(faction.loadID, out var kit) ? kit : null;
 
@@ -122,9 +125,10 @@ public class ScenPart_ColonyKit : ScenPart_ConfigPage_ConfigureStartingPawns
 
         foreach (var animal in kit.animals)
         {
+            float age = animal.newborn ? 0f : animal.age;
             var pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(animal.kind, faction,
                 forceGenerateNewPawn: true, canGeneratePawnRelations: false, fixedGender: animal.gender,
-                fixedBiologicalAge: animal.newborn ? 0f : null, fixedChronologicalAge: animal.newborn ? 0f : null,
+                fixedBiologicalAge: age, fixedChronologicalAge: age,
                 developmentalStages: animal.newborn ? DevelopmentalStage.Newborn : DevelopmentalStage.Adult));
             yield return pawn;
         }
