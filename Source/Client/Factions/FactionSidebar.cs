@@ -92,8 +92,16 @@ namespace Multiplayer.Client
                 if (i % 2 == 0)
                     Widgets.DrawAltRect(entryRect);
 
+                var nameRect = entryRect;
+                nameRect.xMax -= 114f;
+                if (ColonyKits.Of(playerFaction) is { Open: false } kit)
+                {
+                    nameRect.xMax -= 92f;
+                    if (Widgets.ButtonText(new Rect(nameRect.xMax, y + 6f, 88f, 28f), kit.LabelCap))
+                        Find.WindowStack.Add(new ColonyKitWindow(kit));
+                }
                 using (MpStyle.Set(TextAnchor.MiddleLeft))
-                    LabelWithIcon(entryRect, playerFaction.Name, playerFaction.def.FactionIcon, playerFaction.Color, 0.6f);
+                    LabelWithIcon(nameRect, playerFaction.Name.Truncate(nameRect.width - 40f), playerFaction.def.FactionIcon, playerFaction.Color, 0.6f);
 
                 Rect joinButton = new Rect(entryRect.xMax - 75, entryRect.y + 5, 70, 40 - 10);
                 if (Widgets.ButtonText(joinButton, "MpJoin".Translate()))

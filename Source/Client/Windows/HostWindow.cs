@@ -68,7 +68,8 @@ namespace Multiplayer.Client
             serverSettings.asyncTime = file?.asyncTime ?? Multiplayer.game?.gameComp.asyncTime ?? false;
             serverSettings.multifaction = file?.multifaction ?? Multiplayer.game?.gameComp.multifaction ?? false;
 
-            serverSettings.sharedFinds = file?.sharedFinds ?? Multiplayer.game?.gameComp.sharedFinds ?? false;
+            serverSettings.sharedFinds = file?.sharedFinds ?? Multiplayer.game?.gameComp.sharedFinds ??
+                (Current.Game?.World != null && ColonyKits.Of(Faction.OfPlayerSilentFail) is { Open: false });
 
             if (serverSettings.asyncTime)
                 asyncTimeLocked = true; // Once enabled in a save, cannot be disabled

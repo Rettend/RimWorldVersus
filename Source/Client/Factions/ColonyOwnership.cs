@@ -20,6 +20,10 @@ public class ColonyOwnership(World world) : WorldComponent(world)
         owners ??= new List<SavedOwner>();
     }
 
+    internal IEnumerable<string> PickedBy(ColonyKitDef kit) =>
+        owners.Where(e => !e.retired && ColonyKits.Of(Find.FactionManager.GetById(e.factionId)) == kit)
+            .Select(e => e.name);
+
     internal int JoinedTick(int factionId) => owners.Find(entry => entry.factionId == factionId)?.joinedTick ?? 0;
 
     internal void Set(int factionId, ColonyOwner owner, int? founded = null)

@@ -38,7 +38,7 @@ public class ColonyKitWindow(ColonyKitDef kit) : Window
     public override void DoWindowContents(Rect rect) => Widgets.Label(rect, kit.LabelCap);
 }
 
-public static class ColonyKits
+public static partial class ColonyKits
 {
     public static IEnumerable<ColonyKitDef> All =>
         DefDatabase<ColonyKitDef>.AllDefsListForReading.OrderBy(kit => kit.order);

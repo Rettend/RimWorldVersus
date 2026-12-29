@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using Multiplayer.Client.Util;
 using Multiplayer.Common.Networking.Packet;
@@ -68,6 +68,9 @@ public class FactionsWindow : Window
 
                 using (MpStyle.Set(GameFont.Medium))
                     Layouter.Label(faction.Name);
+
+                if (ColonyKits.Of(faction) is { Open: false } kit && Layouter.Button(kit.LabelCap, 88f, 26f))
+                    Find.WindowStack.Add(new ColonyKitWindow(kit));
 
                 var colorRect = Layouter.Rect(20f, 20f);
                 Widgets.DrawBoxSolid(colorRect.ContractedBy(2f), faction.Color);

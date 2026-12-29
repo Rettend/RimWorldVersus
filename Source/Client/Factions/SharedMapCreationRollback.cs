@@ -127,6 +127,7 @@ sealed class SharedMapCreationRollback
             {
                 foreach (var existingMap in Find.Maps)
                     existingMap.attackTargetsCache.Notify_FactionRemoved(faction);
+                ColonyKits.Set(faction, null);
                 faction.RemoveAllRelations();
                 Find.FactionManager.allFactions.Remove(faction);
                 Find.FactionManager.toRemove.Remove(faction);

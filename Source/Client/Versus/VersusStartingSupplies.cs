@@ -24,8 +24,6 @@ namespace RimWorldVersus
             (thing.ParentHolder as VersusStartingSuppliesPodInfo)?.startingFaction ??
             (immediateSupplies?.Contains(thing) == true ? arrivalFaction : null);
 
-        // Only the native initial arrival of this exact scenario definition.
-        // No label matching, load-time repair, or map-wide un-forbidding.
         internal static void DropStartingGroups(IntVec3 dropCenter, Map map,
             List<List<Thing>> thingsGroups, int openDelay, bool instaDrop, bool leaveSlag,
             bool canRoofPunch, bool forbid, bool allowFogged, bool canTransfer, Faction faction)
@@ -33,8 +31,8 @@ namespace RimWorldVersus
             Faction previous = arrivalFaction;
             HashSet<Thing> previousSupplies = immediateSupplies;
             Scenario scenario = DefDatabase<ScenarioDef>.GetNamedSilentFail("VersusCrashlanded")?.scenario;
-            arrivalFaction = Find.GameInitData != null && scenario != null &&
-                ReferenceEquals(Find.Scenario, scenario) ? Faction.OfPlayer : null;
+            arrivalFaction = Find.GameInitData != null && Find.Scenario != null &&
+                (ReferenceEquals(Find.Scenario, scenario) || ColonyKits.Supported(Find.Scenario)) ? Faction.OfPlayer : null;
             immediateSupplies = null;
             try
             {
