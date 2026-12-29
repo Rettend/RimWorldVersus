@@ -195,7 +195,53 @@ internal static class PlacementChecks
                 if (blocker.Invoke(null, [null, center, map, true]) != (visible ? plan : null))
                     throw new Exception($"Wrong hauling blocker: {kind}");
             }
-            Console.WriteLine("ALLIES native placement, identical plans, rotation, traps, interaction cells, wipes and hauling");
+            var install = New("RimWorld.Blueprint_Install");
+            var item = New("RimWorld.MinifiedThing");
+            Set(install, "miniToInstall", item);
+            Set(install, "factionInt", actor);
+            var contents = Activator.CreateInstance(G("Verse.ThingOwner`1").MakeGenericType(G("Verse.Thing")), [item]);
+            ((IList)AccessTools.Field(contents.GetType(), "innerList").GetValue(contents)).Add(solid);
+            Set(item, "innerContainer", contents);
+            var groups = (Array)AccessTools.Field(G("Verse.ListerThings"), "listsByGroup")
+                .GetValue(AccessTools.Field(G("Verse.Map"), "listerThings").GetValue(map));
+            var plans = (IList)Activator.CreateInstance(groups.GetType().GetElementType());
+            plans.Add(install);
+            int index = Convert.ToInt32(Enum.Parse(G("Verse.ThingRequestGroup"), "Blueprint"));
+            groups.SetValue(plans, index);
+            var haul = AccessTools.Field(G("RimWorld.JobDefOf"), "HaulToContainer");
+            var previous = haul.GetValue(null);
+            var job = New("Verse.AI.Job");
+            Set(job, "targetB", Activator.CreateInstance(G("Verse.LocalTargetInfo"), [install]));
+            var work = Client("Factions.BuildingWork");
+            var defs = (IList)AccessTools.PropertyGetter(G("Verse.DefDatabase`1").MakeGenericType(G("Verse.DesignationDef")),
+                "AllDefsListForReading").Invoke(null, []);
+            var placeholder = New("Verse.DesignationDef");
+            Set(placeholder, "index", (ushort)defs.Count);
+            defs.Add(placeholder);
+            try
+            {
+                Set(map, "designationManager", Activator.CreateInstance(G("Verse.DesignationManager"), [map]));
+                haul.SetValue(null, New("Verse.JobDef"));
+                Set(job, "def", haul.GetValue(null));
+                foreach (var owner in new[] { actor, other })
+                {
+                    Set(solid, "factionInt", owner == actor ? other : actor);
+                    AccessTools.Method(Client("Factions.ItemOwnership"), "Record").Invoke(null, [item, owner]);
+                    bool allowed = (bool)AccessTools.Method(work, "Allowed").Invoke(null, [map, actor, job]);
+                    removals = 0;
+                    AccessTools.Method(work, "Separate").Invoke(null, [map, actor, other]);
+                    if (allowed != (owner == actor) || removals != (owner == actor ? 0 : 1))
+                        throw new Exception("Install job or separation used the old inner faction");
+                }
+            }
+            finally
+            {
+                defs.Remove(placeholder);
+                groups.SetValue(null, index);
+                haul.SetValue(null, previous);
+                Set(map, "designationManager", null);
+            }
+            Console.WriteLine("ALLIES native placement, identical plans, rotation, traps, interaction cells, wipes, hauling and install ownership");
         }
         finally
         {

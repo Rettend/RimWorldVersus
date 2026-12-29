@@ -48,7 +48,7 @@ static class BuildingWork
         }
         foreach (var plan in map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint)
                      .OfType<Blueprint_Install>().Where(b => b.Faction == actor).OrderBy(b => b.thingIDNumber).ToList())
-            if (plan.Spawned && plan.ThingToInstall?.Faction == former)
+            if (plan.Spawned && AlliedConstruction.InstallOwner(plan) == former)
                 plan.Destroy(DestroyMode.Cancel);
     }
 
@@ -57,7 +57,7 @@ static class BuildingWork
         var def = job.def;
         if (job.targetC.Thing is Blueprint or Frame && !AlliedJobs.CanUse(actor, job.targetC.Thing.Faction)) return false;
         if (def == JobDefOf.HaulToContainer && job.targetB.Thing is Blueprint_Install install)
-            return install.Spawned && AlliedJobs.CanUse(actor, install.ThingToInstall?.Faction);
+            return install.Spawned && AlliedJobs.CanUse(actor, AlliedConstruction.InstallOwner(install));
         if (def == JobDefOf.Open)
             return job.targetA.Thing is not Building building || AlliedJobs.CanUse(actor, building.Faction);
         if (def == JobDefOf.Repair || def == JobDefOf.FixBrokenDownBuilding || def == JobDefOf.FinishFrame ||

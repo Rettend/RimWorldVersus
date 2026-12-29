@@ -206,6 +206,8 @@ static class ItemOwnership
             var faction = Holder(holder);
             if (!PlayerRelations.Player(faction)) return;
             if (holder is CompTransporter && Get(item) != null) return;
+            if (item is MinifiedThing && holder is Pawn_CarryTracker carry &&
+                carry.pawn.CurJob?.targetB.Thing is Blueprint_Install plan && plan.miniToInstall == item) return;
             Set(item, faction);
         }
     }
