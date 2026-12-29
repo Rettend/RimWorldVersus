@@ -49,7 +49,8 @@ static class IdeologyEquipment
         if (initiator == null || recipient == null) return false;
 
         var host = Host(recipient);
-        if (!PlayerRelations.Player(host)) return true;
+        if (!PlayerRelations.Player(host))
+            return !PlayerRelations.Pair(Colony(initiator), recipient.Faction);
 
         return Colony(initiator) == host &&
             host.ideos?.PrimaryIdeo is { } primary &&
