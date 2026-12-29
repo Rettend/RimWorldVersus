@@ -127,7 +127,7 @@ static class TravelMovement
             TravelGroups.Leave(caravan);
             return true;
         }
-        if (group.Leader != caravan) return false;
+        if (group.Leader != caravan || TravelEncounter.Waiting(group)) return false;
         foreach (var companion in group.Members)
             if (companion != caravan && companion.CantMove) return false;
         return true;
@@ -165,7 +165,7 @@ static class TravelRest
     static void Postfix(Caravan_PathFollower __instance, ref bool __result)
     {
         if (TravelGroups.Of(__instance.caravan) is not { } group) return;
-        __result = group.Leader.pather.Moving;
+        __result = group.Leader.pather.Moving && !TravelEncounter.Waiting(group);
         foreach (var member in group.Members)
             if (member.CantMove) __result = false;
     }

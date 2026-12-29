@@ -182,6 +182,7 @@ namespace Multiplayer.Client
             (demands == null || demands.TrueForAll(d => d.Thing != null && d.Thing.stackCount >= d.Count &&
                 ThingOwnerUtility.GetAnyParent<Caravan>(d.Thing) == caravan)));
 
+        internal bool Meeting => trader != null;
         internal bool Trading => trader != null && Multiplayer.WorldComp.trading.Any(t => t.trader == trader);
 
         internal void Expire()
@@ -735,6 +736,8 @@ namespace Multiplayer.Client
                 if (session.encounter) session.BindEncounter();
                 session.owner = caravan?.Faction ?? Faction.OfPlayer;
                 Multiplayer.WorldComp.worldDialogs.Add(session);
+                if (session.encounter)
+                    Factions.TravelEncounter.Notify(caravan, session.Meeting ? "MpVersusTravelMeeting" : "MpVersusTravelDemand");
                 return false;
             }
 
