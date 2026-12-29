@@ -17,6 +17,7 @@ static class AlliedZones
         yield return AccessTools.EnumeratorMoveNext(AccessTools.Method(typeof(WorkGiver_Grower), "PotentialWorkCellsGlobal"));
         yield return AccessTools.Method(typeof(WorkGiver_GrowerSow), "JobOnCell");
         yield return AccessTools.Method(typeof(WorkGiver_GrowerHarvest), "HasJobOnCell");
+        yield return AccessTools.Method(typeof(HaulAIUtility), "HaulablePlaceValidator");
         yield return AccessTools.Method(typeof(WorkGiver_Fish), "NonScanJob");
         yield return MpMethodUtil.GetLambda(typeof(JobDriver_Fish), "MakeNewToils");
         yield return MpMethodUtil.GetLambda(typeof(JobDriver_Fish), "CompleteFishingToil");
@@ -36,6 +37,13 @@ static class AlliedZones
             }
             if (instruction.Calls(AccessTools.Method(typeof(GridsUtility), nameof(GridsUtility.GetZone))))
                 instruction.operand = AccessTools.Method(typeof(AlliedZones), fish ? nameof(Fishing) : nameof(Growing));
+            if (instruction.Calls(AccessTools.Method(typeof(ZoneManager), nameof(ZoneManager.ZoneAt))))
+            {
+                instruction.opcode = OpCodes.Call;
+                instruction.operand = AccessTools.Method(typeof(AlliedZones), nameof(ClearOf));
+            }
+            if (instruction.Calls(AccessTools.Method(typeof(GridsUtility), nameof(GridsUtility.GetPlantToGrowSettable))))
+                instruction.operand = AccessTools.Method(typeof(AlliedZones), nameof(Planter));
             yield return instruction;
         }
     }
@@ -49,6 +57,10 @@ static class AlliedZones
                 if (zone is Zone_Growing or Zone_Fishing) list.Add(zone);
         return list;
     }
+
+    static Zone ClearOf(ZoneManager manager, IntVec3 c) => Growing(c, manager.map);
+    static IPlantToGrowSettable Planter(IntVec3 c, Map map) =>
+        c.GetPlantToGrowSettable(map) ?? Growing(c, map) as IPlantToGrowSettable;
 
     static Zone Growing(IntVec3 c, Map map) => Find<Zone_Growing>(c, map);
     static Zone Fishing(IntVec3 c, Map map) => Find<Zone_Fishing>(c, map);
