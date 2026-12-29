@@ -81,6 +81,7 @@ internal static class AllianceChecks
             Console.WriteLine("ALLIES bill access and fish carriers: own, allied, neutral");
             var enemy = Colony();
             Link(a, enemy, "Hostile");
+            SharedWorkChecks.Check(game, mp, a, b, c, enemy);
             Ownership(game, mp, a, b, c, enemy);
             Link(b, c, "Ally");
             Link(c, b, "Ally");

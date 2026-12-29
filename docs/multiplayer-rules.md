@@ -70,6 +70,8 @@ You can change relations in **Factions**, which you open from the chat window, o
 - **Growing, fishing and other zones:** colonists work in each other's zones, and any ally can change what they do. Only the owner can rename, move, resize or delete a zone.
 - **Trade and caravans:** you can sell, spend or load anything in the alliance's stock, including silver.
 - **Care:** doctors help allied patients, and colonists put out allied fires, after taking care of their own.
+- **Building work:** colonists deliver materials, build, repair and maintain each other's buildings and floors. They do their own colony's work first unless you give a direct order. The colony that placed the blueprint owns the result. Moving a building keeps its owner.
+- **Beds:** colonists can sleep in allied beds and use allied medical beds. They prefer their own colony's beds when the options are equally good. You can assign your colonists to free places in allied beds. Only the colonist's player can remove their assignment. Prisoner and slave beds stay separate.
 - **Teaching:** allied colonists who do childcare can teach your children, and children can use each other's school desks. Each colony's teachers help their own children first.
 - **Dining and recreation:** colonists use each other's tables, chairs and recreation.
 - **Research:** see below.
@@ -79,9 +81,8 @@ You can change relations in **Factions**, which you open from the chat window, o
 - Colonists, prisoners, slaves, animals and mechs
 - Babies. Only your own colonists feed them and play with them, and nobody can adopt them while your colony is alive.
 - Work priorities, schedules and policies
-- Mining, cutting, hunting and building orders. Your colonists don't do an ally's orders on their own.
+- Mining, cutting and hunting orders. Your colonists don't do an ally's orders on their own.
 - Allowed areas and home areas
-- Beds, except when an ally is rescued or treated
 - Colony wealth and raids
 - The research queue
 
@@ -95,7 +96,7 @@ You can change relations in **Factions**, which you open from the chat window, o
 
 ### When someone leaves
 
-Stored items go to whoever owns the storage. Other items stay with the colony that owns them. Shared work stops, and loading a caravan or transport pod is canceled if the supplies are no longer yours.
+Stored items go to whoever owns the storage. Other items stay with the colony that owns them. Colonists leave their former allies' beds and lose those assignments. Orders to work on or move a former ally's buildings are canceled. Shared work stops, and loading a caravan or transport pod is canceled if the supplies are no longer yours.
 
 ## Travelling together
 
