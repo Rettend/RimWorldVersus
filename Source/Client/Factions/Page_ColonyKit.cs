@@ -1,12 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using RimWorld;
 using UnityEngine;
 using Verse;
 using Verse.Sound;
 
 namespace Multiplayer.Client.Factions;
+
+[HarmonyPatch(typeof(LearningReadout), nameof(LearningReadout.LearningReadoutOnGUI))]
+static class HideLearningHelperOverKits
+{
+    static bool Prefix() => !Find.WindowStack.IsOpen<Page_ColonyKit>() && !Find.WindowStack.IsOpen<ColonyKitWindow>();
+}
 
 public class Page_ColonyKit : Page
 {
