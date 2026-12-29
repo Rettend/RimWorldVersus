@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
@@ -35,4 +36,21 @@ static class TravelMedicine
             return;
         }
     }
+}
+
+[HarmonyPatch(typeof(Caravan_NeedsTracker), nameof(Caravan_NeedsTracker.AnyPawnOutOfFood))]
+static class TravelFoodWarning
+{
+    static List<Thing> Supplies(Caravan caravan)
+    {
+        if (TravelGroups.Of(caravan) is not { } group) return CaravanInventoryUtility.AllInventoryItems(caravan);
+        var supplies = new List<Thing>();
+        foreach (var member in group.Members)
+            supplies.AddRange(CaravanInventoryUtility.AllInventoryItems(member));
+        return supplies;
+    }
+
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) =>
+        instructions.MethodReplacer(AccessTools.Method(typeof(CaravanInventoryUtility), nameof(CaravanInventoryUtility.AllInventoryItems)),
+            AccessTools.Method(typeof(TravelFoodWarning), nameof(Supplies)));
 }
